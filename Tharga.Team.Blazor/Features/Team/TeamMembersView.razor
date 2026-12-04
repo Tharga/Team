@@ -132,7 +132,7 @@ else
                     </RadzenDataGridColumn>
                     <RadzenDataGridColumn Title="@_ctx.Text[TeamComponentText.ColumnAccessLevel]" Property="@nameof(ITeamMember.AccessLevel)">
                         <Template>
-                            @if (_ctx.User.Key == context.Key || context.AccessLevel == AccessLevel.Owner) //Cannot change self or owner.
+                            @if (_ctx.IsCurrentUser(context.Key) || context.AccessLevel == AccessLevel.Owner) //Cannot change self or owner.
                             {
                                 <RadzenText>@(context.AccessLevel?.ToString() ?? _ctx.Text[TeamComponentText.NoAccessLevel])</RadzenText>
                             }
@@ -154,7 +154,7 @@ else
                     </RadzenDataGridColumn>
                     <RadzenDataGridColumn Title="@_ctx.Text[TeamComponentText.ColumnRoles]" Width="200px" Visible="@(InColumns && OffersRoles)">
                         <Template>
-                            @if (_ctx.CanManageMembersOn(_team) && _ctx.User.Key != context.Key && context.AccessLevel != AccessLevel.Owner)
+                            @if (_ctx.CanManageMembersOn(_team) && !_ctx.IsCurrentUser(context.Key) && context.AccessLevel != AccessLevel.Owner)
                             {
                                 <RoleEditor Roles="@_ctx.GetVisibleRoles(_team.Key)"
                                             Selected="@(context.TenantRoles ?? Array.Empty<string>())"
@@ -168,7 +168,7 @@ else
                     </RadzenDataGridColumn>
                     <RadzenDataGridColumn Title="@_ctx.Text[TeamComponentText.ColumnScopeOverrides]" Width="200px" Visible="@(InColumns && OffersScopeOverrides)">
                         <Template>
-                            @if (_ctx.CanManageMembersOn(_team) && _ctx.User.Key != context.Key && context.AccessLevel != AccessLevel.Owner)
+                            @if (_ctx.CanManageMembersOn(_team) && !_ctx.IsCurrentUser(context.Key) && context.AccessLevel != AccessLevel.Owner)
                             {
                                 <ScopeOverrideEditor AllScopes="_ctx.AllScopeNames"
                                                      Descriptions="_ctx.ScopeDescriptions"
@@ -563,7 +563,7 @@ else
 
     private void OnMemberRowRender(RowRenderEventArgs<TMember> args)
     {
-        if (MemberHighlight.IsCurrentMember(args.Data?.Key, _ctx.User?.Key))
+        if (_ctx.IsCurrentUser(args.Data?.Key))
         {
             // Marker attribute only: the tint must be applied to the cells (see the style block above). Radzen's cells carry
             // their own background and would paint over a background set on the row, so a row-level style is invisible.
@@ -598,7 +598,7 @@ else
         if (_ctx.CanManageMembersOn(_team) && member.Invitation != null) actions.Add((MemberActionValues.CopyInvite, text[TeamComponentText.ActionCopyInviteLink], "link"));
         if (ShowAuditLogButton && _ctx.CanReadMemberAudit(_team)) actions.Add((MemberActionValues.MemberAudit, text[TeamComponentText.ActionAuditLog], "manage_search"));
         if (ShowAuditLogButton && _ctx.CanReadMemberAudit(_team)) actions.Add((MemberActionValues.MemberAuditSubject, text[TeamComponentText.ActionAuditSubject], "manage_search"));
-        if (_ctx.CanManageMembersOn(_team) && _ctx.User.Key != member.Key && member.AccessLevel != AccessLevel.Owner)
+        if (_ctx.CanManageMembersOn(_team) && !_ctx.IsCurrentUser(member.Key) && member.AccessLevel != AccessLevel.Owner)
         {
             // The rows the column editors are editable on, when the grid has no columns for them (Tharga/Team#577).
             if (!InColumns && (OffersRoles || OffersScopeOverrides))

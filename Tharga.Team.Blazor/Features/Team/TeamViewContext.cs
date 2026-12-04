@@ -185,12 +185,18 @@ public sealed class TeamViewContext
     internal IReadOnlySet<string> GetHiddenScopes(string teamKey)
         => _hiddenScopesByTeam.TryGetValue(teamKey, out var hidden) ? hidden : NoHiddenScopes;
 
+    /// <summary>
+    /// Whether <paramref name="memberKey"/> is the caller's own. Never when the host resolved no user for the caller, and never for
+    /// a member with no key, so such a caller is a member of no team and no member's self (Tharga/Team#605).
+    /// </summary>
+    internal bool IsCurrentUser(string memberKey) => MemberHighlight.IsCurrentMember(memberKey, User?.Key);
+
     internal bool IsMemberOf<TMember>(ITeam<TMember> team) where TMember : class, ITeamMember
-        => team.Members.Any(x => x.Key == User.Key && x.State == MembershipState.Member);
+        => team.Members.Any(x => IsCurrentUser(x.Key) && x.State == MembershipState.Member);
 
     internal bool HasAccessLevel<TMember>(ITeam<TMember> team, AccessLevel accessLevel) where TMember : class, ITeamMember
     {
-        var member = team.Members.FirstOrDefault(x => x.Key == User.Key);
+        var member = team.Members.FirstOrDefault(x => IsCurrentUser(x.Key));
         // Explicit rather than left to the lifted <=, which is false for null by accident: an unset level is below every
         // level, and before 4.0 it read as Owner.
         if (member?.AccessLevel is not { } level) return false;
@@ -204,7 +210,7 @@ public sealed class TeamViewContext
     /// </summary>
     internal AccessLevel? MyAccessLevel<TMember>(ITeam<TMember> team) where TMember : class, ITeamMember
     {
-        var member = team.Members?.FirstOrDefault(x => x.Key == User?.Key && x.State == MembershipState.Member);
+        var member = team.Members?.FirstOrDefault(x => IsCurrentUser(x.Key) && x.State == MembershipState.Member);
         if (member != null) return member.SuspendedAt == null ? member.AccessLevel : null;
 
         return TeamGrantResolver.ConsentLevel(team, CallerRoles, ConsentDefaultLevel, DateTime.UtcNow);

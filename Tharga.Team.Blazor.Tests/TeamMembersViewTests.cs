@@ -69,9 +69,11 @@ public class TeamMembersViewTests : BunitContext
     private readonly Mock<ITeamLifecycleService> _lifecycle = new();
     private readonly Mock<ITeamDirectoryService> _directory = new();
 
-    private void Setup(Team[] teams, string selected = Acme, bool allowCreation = true, string createPath = null)
+    private void Setup(Team[] teams, string selected = Acme, bool allowCreation = true, string createPath = null, bool resolvesUser = true, bool seesAllTeams = false)
     {
         _directory.Setup(x => x.GetTeamsAsync<Member>()).Returns(() => Stream<ITeam<Member>>(teams));
+        var oversight = new Mock<ITeamOversightService>();
+        oversight.Setup(x => x.GetAllTeamsAsync<Member>()).Returns(() => Stream<ITeam<Member>>(teams));
 
         var selectedTeam = selected == null ? null : teams.First(x => x.Key == selected);
         var state = new Mock<ITeamStateService>();
@@ -83,7 +85,7 @@ public class TeamMembersViewTests : BunitContext
             Mock.Of<IUser>(u => u.Key == Bob && u.EMail == "bob@acme.test" && u.Name == "Bob")
         };
         var userService = new Mock<IUserService>();
-        userService.Setup(x => x.GetCurrentUserAsync(It.IsAny<ClaimsPrincipal>())).ReturnsAsync(users[0]);
+        userService.Setup(x => x.GetCurrentUserAsync(It.IsAny<ClaimsPrincipal>())).ReturnsAsync(resolvesUser ? users[0] : null);
         userService.Setup(x => x.GetTeamMemberUsersAsync()).ReturnsAsync(users);
 
         var claims = new List<Claim>
@@ -92,10 +94,11 @@ public class TeamMembersViewTests : BunitContext
             new(TeamClaimTypes.Scope, TeamScopes.Manage),
             new(TeamClaimTypes.Scope, TeamScopes.MemberManage)
         };
+        if (seesAllTeams) claims.Add(new Claim(TeamClaimTypes.SystemScope, SystemTeamScopes.Read));
 
         Services.AddSingleton(_directory.Object);
         Services.AddSingleton(_lifecycle.Object);
-        Services.AddSingleton(Mock.Of<ITeamOversightService>());
+        Services.AddSingleton(oversight.Object);
         var management = new Mock<ITeamManagementService>();
         management.Setup(x => x.GetAccessRequestsAsync(It.IsAny<string>())).ReturnsAsync((IReadOnlyList<TeamAccessRequest>)[]);
         Services.AddSingleton(management.Object);
@@ -208,6 +211,31 @@ public class TeamMembersViewTests : BunitContext
         var view = Render<TeamMembersView<Member>>();
 
         view.WaitForAssertion(() => Assert.Single(view.FindAll("tr[data-tharga-current-member]")));
+    }
+
+    // --- A signed-in caller whose user the host could not resolve (Tharga/Team#605) ---
+
+    [Fact]
+    public void WithNoResolvedUser_TheMembersAreListed_AndNoneIsTheCallers()
+    {
+        Setup([AcmeTeam()], resolvesUser: false);
+
+        var view = Render<TeamMembersView<Member>>();
+
+        view.WaitForAssertion(() => Assert.Equal(2, Rows(view).Length));
+        Assert.Empty(view.FindAll("tr[data-tharga-current-member]"));
+    }
+
+    [Fact]
+    public void WithNoResolvedUser_EveryTeamIsListed_AsOneTheCallerIsNotAMemberOf()
+    {
+        Setup([AcmeTeam(), GlobexTeam()], resolvesUser: false, seesAllTeams: true);
+
+        var list = Render<TeamComponent<Member>>();
+
+        list.WaitForAssertion(() => Assert.Contains("Globex", list.Markup));
+        Assert.Contains("Acme", list.Markup);
+        Assert.Equal(2, list.FindComponents<RadzenBadge>().Count(x => x.Instance.Text == TeamComponentText.NotAMember.Default));
     }
 
     // --- TeamComponent draws its teams with the same view ---
