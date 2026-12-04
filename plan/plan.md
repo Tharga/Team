@@ -26,6 +26,11 @@ Branch: `fix/605-team-component-null-user` (from `master` at 96d3b80f)
 
 ## Notes
 
+## Last session (2026-12-04)
+
+Steps 1-6 done and pushed to `origin/fix/605-team-component-null-user` (`fdc69ab6` deps, `0efd6eaa` fix). Waiting on the
+user to test from the branch. Next: step 7 close-out once the user says it is done. No PR yet.
+
 ## README / docs changes needed
 
 None expected: internal behaviour only.
