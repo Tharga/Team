@@ -492,7 +492,10 @@ else
 
     private async Task RefreshAsync(ApiKeyModel context)
     {
-        var result = await DialogService.Confirm(_text.Format(ApiKeyViewText.ConfirmRegenerate, context.Name), _text[ApiKeyViewText.ConfirmRegenerateTitle]);
+        var result = await DialogService.Confirm(
+            _text.Format(ApiKeyViewText.ConfirmRegenerate, context.Name),
+            _text[ApiKeyViewText.ConfirmRegenerateTitle],
+            new ConfirmOptions { OkButtonText = _text[ApiKeyViewText.ConfirmRegenerateAccept], CancelButtonText = _text[ApiKeyViewText.Cancel] });
         if (result != true) return;
 
         var refreshed = await _apiKeyManagementService.RefreshKeyAsync(_selectedTeam.Key, context.Key);
@@ -614,7 +617,10 @@ else
 
     private async Task LockKeyAsync(ApiKeyModel context)
     {
-        var result = await DialogService.Confirm(_text.Format(ApiKeyViewText.ConfirmLock, context.Name), _text[ApiKeyViewText.ConfirmLockTitle]);
+        var result = await DialogService.Confirm(
+            _text.Format(ApiKeyViewText.ConfirmLock, context.Name),
+            _text[ApiKeyViewText.ConfirmLockTitle],
+            new ConfirmOptions { OkButtonText = _text[ApiKeyViewText.ConfirmLockAccept], CancelButtonText = _text[ApiKeyViewText.Cancel] });
         if (result != true) return;
 
         await _apiKeyManagementService.LockKeyAsync(_selectedTeam.Key, context.Key);
@@ -631,7 +637,8 @@ else
         {
             var result = await DialogService.Confirm(
                 _text.Format(ApiKeyViewText.ConfirmDisable, context.Name),
-                _text[ApiKeyViewText.ConfirmDisableTitle]);
+                _text[ApiKeyViewText.ConfirmDisableTitle],
+                new ConfirmOptions { OkButtonText = _text[ApiKeyViewText.ConfirmDisableAccept], CancelButtonText = _text[ApiKeyViewText.Cancel] });
             if (result != true) return;
         }
 
@@ -649,7 +656,10 @@ else
 
     private async Task DeleteAsync(ApiKeyModel context)
     {
-        var result = await DialogService.Confirm(_text.Format(ApiKeyViewText.ConfirmDelete, context.Name), _text[ApiKeyViewText.ConfirmDeleteTitle]);
+        var result = await DialogService.Confirm(
+            _text.Format(ApiKeyViewText.ConfirmDelete, context.Name),
+            _text[ApiKeyViewText.ConfirmDeleteTitle],
+            new ConfirmOptions { OkButtonText = _text[ApiKeyViewText.ConfirmDeleteAccept], CancelButtonText = _text[ApiKeyViewText.Cancel] });
         if (result != true) return;
 
         try
@@ -711,7 +721,7 @@ else
                                          Style="width: 100%;" />
                 }
                 <RadzenStack Orientation="Orientation.Horizontal" JustifyContent="JustifyContent.End" Gap="0.5rem">
-                    <RadzenButton Text="@_text[ApiKeyViewText.Save]" ButtonStyle="ButtonStyle.Primary"
+                    <RadzenButton Text="@_text[ApiKeyViewText.Ok]" ButtonStyle="ButtonStyle.Primary"
                                   Click="@(async () => { await SaveEditAsync(context, showRoles ? selectedRoles.ToArray() : null, showScopes ? selectedScopes.ToArray() : null); ds.Close(); })" />
                     <RadzenButton Text="@_text[ApiKeyViewText.Cancel]" ButtonStyle="ButtonStyle.Light" Click="@(() => ds.Close())" />
                 </RadzenStack>

@@ -67,7 +67,7 @@
         </RadzenStack>
 
         <RadzenStack Orientation="Orientation.Horizontal" JustifyContent="JustifyContent.End">
-            <RadzenButton Text="@_text[UserNameDialogText.Save]" ButtonStyle="ButtonStyle.Primary" Disabled="@(_busy || _reading)" Click="@SaveAsync" data-save />
+            <RadzenButton Text="@_text[UserNameDialogText.Ok]" ButtonStyle="ButtonStyle.Primary" Disabled="@(_busy || _reading)" Click="@SaveAsync" data-save />
             <CancelButton Click="@CloseAsync" />
         </RadzenStack>
     }

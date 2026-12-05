@@ -491,7 +491,10 @@ else
         if (member == null) return;
 
         var email = member.Invitation?.EMail ?? user?.EMail;
-        var response = await DialogService.Confirm(_ctx.Text.Format(TeamComponentText.ConfirmRemoveMember, email, _team.Name));
+        var response = await DialogService.Confirm(
+            _ctx.Text.Format(TeamComponentText.ConfirmRemoveMember, email, _team.Name),
+            _ctx.Text[TeamComponentText.ConfirmRemoveMemberTitle],
+            new ConfirmOptions { OkButtonText = _ctx.Text[TeamComponentText.ConfirmRemoveMemberAccept], CancelButtonText = _ctx.Text[TeamComponentText.Cancel] });
         if (response != true) return;
 
         await TeamManagementService.RemoveMemberAsync(_team.Key, member.Key);
@@ -697,7 +700,8 @@ else
         {
             var confirmed = await DialogService.Confirm(
                 _ctx.Text[TeamComponentText.ConfirmSuspendDetail],
-                _ctx.Text[TeamComponentText.ConfirmSuspendTitle]);
+                _ctx.Text[TeamComponentText.ConfirmSuspendTitle],
+                new ConfirmOptions { OkButtonText = _ctx.Text[TeamComponentText.ConfirmSuspendAccept], CancelButtonText = _ctx.Text[TeamComponentText.Cancel] });
             if (confirmed != true) return;
         }
 

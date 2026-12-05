@@ -139,11 +139,11 @@ public class UserEmailDialogRenderTests : BunitContext
         var view = Render(texts: new Translating(new Dictionary<string, string>
         {
             [UserEmailDialogText.Email.Key] = "E-postadress",
-            [UserEmailDialogText.Save.Key] = "Spara"
+            [UserEmailDialogText.Ok.Key] = "Verkställ"
         }));
 
         Assert.Contains("E-postadress", view.Markup);
-        Assert.Contains("Spara", view.Markup);
+        Assert.Contains("Verkställ", view.Markup);
     }
 
     private sealed class Translating(Dictionary<string, string> texts) : IThargaTextProvider

@@ -57,9 +57,19 @@ public static class TeamComponentText
     public static readonly TextKey ConfirmRemoveMember = new("team.component.confirmRemoveMember",
         "User '{0}' will be removed from the team '{1}'.");
 
+    public static readonly TextKey ConfirmRemoveMemberTitle = new("team.component.confirmRemoveMemberTitle", "Remove member");
+
+    /// <summary>The confirming button: the action's verb, since the member loses the team (Tharga/Team#606).</summary>
+    public static readonly TextKey ConfirmRemoveMemberAccept = new("team.component.confirmRemoveMemberAccept", "Remove member");
+
     /// <summary><c>{0}</c> is the team name.</summary>
     public static readonly TextKey ConfirmLeaveTeam = new("team.component.confirmLeaveTeam",
         "You will be removed from the team '{0}'.");
+
+    public static readonly TextKey ConfirmLeaveTeamTitle = new("team.component.confirmLeaveTeamTitle", "Leave team");
+
+    /// <summary>The confirming button: the action's verb, since only an invitation brings the caller back (Tharga/Team#606).</summary>
+    public static readonly TextKey ConfirmLeaveTeamAccept = new("team.component.confirmLeaveTeamAccept", "Leave team");
 
     public static readonly TextKey MemberNotFound = new("team.component.memberNotFound", "Member not found");
     public static readonly TextKey MemberNotFoundDetail = new("team.component.memberNotFoundDetail",
@@ -123,9 +133,15 @@ public static class TeamComponentText
     /// <summary><c>{0}</c> is the team name.</summary>
     public static readonly TextKey ConfirmDeleteTeam = new("team.component.confirmDeleteTeam", "Team '{0}' will be deleted.");
 
+    public static readonly TextKey ConfirmDeleteTeamTitle = new("team.component.confirmDeleteTeamTitle", "Delete team");
+
+    /// <summary>The confirming button: the action's verb, since a deleted team cannot be brought back (Tharga/Team#606).</summary>
+    public static readonly TextKey ConfirmDeleteTeamAccept = new("team.component.confirmDeleteTeamAccept", "Delete");
+
     public static readonly TextKey ConfirmSuspendTitle = new("team.component.confirmSuspendTitle", "Suspend access to this team?");
     public static readonly TextKey ConfirmSuspendDetail = new("team.component.confirmSuspendDetail",
         "They keep their membership, access level and history, and still see the team -- but can do nothing in it until access is restored.");
+    public static readonly TextKey ConfirmSuspendAccept = new("team.component.confirmSuspendAccept", "OK");
 
     public static readonly TextKey CouldNotSuspend = new("team.component.couldNotSuspend", "Could not suspend access");
     public static readonly TextKey CouldNotRestore = new("team.component.couldNotRestore", "Could not restore access");
@@ -167,7 +183,10 @@ public static class TeamComponentText
     /// <summary>The title of the dialog <see cref="ActionEditRolesAndScopes"/> opens. <c>{0}</c> is the member's name.</summary>
     public static readonly TextKey EditRolesAndScopesTitle = new("team.component.editRolesAndScopesTitle", "Roles & scopes — {0}");
 
-    /// <summary>The confirming button of that dialog.</summary>
+    /// <summary>The confirming button of that dialog (Tharga/Team#606).</summary>
+    public static readonly TextKey EditRolesAndScopesOk = new("team.component.editRolesAndScopesOk", "OK");
+
+    /// <summary>No longer shown: the dialog says <see cref="EditRolesAndScopesOk"/> since Tharga/Team#606. Kept so a host's translation of it still compiles.</summary>
     public static readonly TextKey Save = new("team.component.save", "Save");
 
     public static readonly TextKey CouldNotChangeRolesAndScopes = new("team.component.couldNotChangeRolesAndScopes", "Could not change roles and scopes");
@@ -177,15 +196,17 @@ public static class TeamComponentText
     [
         PagingSummary, PageSize, ColumnTeam, ColumnYourAccess, YourAccessTooltip, YourConsentAccessTooltip, ColumnConsent, ColumnMembers,
         NoTeamsCanCreate, NoTeams, CreateTeam, RenameTitle, IconTitle, InviteUserTitle, InvitationSent,
-        EmailSentTo, EmailFailed, CouldNotSendEmail, InviteLinkCopied, ConfirmRemoveMember, ConfirmLeaveTeam, MemberNotFound,
+        EmailSentTo, EmailFailed, CouldNotSendEmail, InviteLinkCopied, ConfirmRemoveMember, ConfirmRemoveMemberTitle, ConfirmRemoveMemberAccept,
+        ConfirmLeaveTeam, ConfirmLeaveTeamTitle, ConfirmLeaveTeamAccept, MemberNotFound,
         MemberNotFoundDetail, NoEligibleMembers, NoEligibleMembersDetail, TransferOwnershipTitle, Transfer,
         Cancel, OwnershipTransferred, ColumnEmail, ColumnName, ClearNameOverride, NameOverrideTooltip,
         EditDisplayName, ColumnAccessLevel, ColumnRoles, ColumnScopeOverrides, ColumnScopes, ColumnStatus,
         InvitedAt, Suspended, ColumnLastSeen, NotAMember, NotAMemberTooltip, ConsentTooltip, NoAccess, NoAccessLevel,
-        ConsentAccessFor, ConfirmDeleteTeam, ConfirmSuspendTitle, ConfirmSuspendDetail, CouldNotSuspend,
+        ConsentAccessFor, ConfirmDeleteTeam, ConfirmDeleteTeamTitle, ConfirmDeleteTeamAccept, ConfirmSuspendTitle, ConfirmSuspendDetail,
+        ConfirmSuspendAccept, CouldNotSuspend,
         CouldNotRestore, SuspendedTooltip, SuspendedByTooltip, ActionCopyInviteLink, ActionAuditLog, ActionAuditSubject,
         ActionRestoreAccess, ActionSuspendAccess, ActionRemoveMember, ActionInviteUser, ActionSetIcon,
         ActionTransferOwnership, ActionLeaveTeam, ActionDeleteTeam, ActionRenameTeam, AuditLogTitle, AuditSubjectTitle, HideNoAccessTeams, ShowAllTeams,
-        ActionEditRolesAndScopes, EditRolesAndScopesTitle, Save, CouldNotChangeRolesAndScopes
+        ActionEditRolesAndScopes, EditRolesAndScopesTitle, EditRolesAndScopesOk, Save, CouldNotChangeRolesAndScopes
     ];
 }

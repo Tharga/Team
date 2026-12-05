@@ -1,5 +1,3 @@
-using System.Text.RegularExpressions;
-
 namespace Tharga.Team.Blazor.Tests;
 
 /// <summary>
@@ -11,55 +9,19 @@ namespace Tharga.Team.Blazor.Tests;
 /// invisible at the point of writing a dialog, four of them had drifted, and the two that were right
 /// were right only because they use the shared <c>CancelButton</c> component.
 /// <para>
-/// Scope is deliberately narrow — a horizontal <c>RadzenStack</c> containing a cancel button. That is the
-/// shape every dialog footer in this codebase uses, and widening it would start reporting toolbars and
-/// grid cells where the rule does not apply.
+/// Scope is deliberately narrow — a dialog's footer: a horizontal <c>RadzenStack</c> with a cancel button, in a dialog
+/// (<see cref="DialogMarkup.IsDialogFooter"/>). That is the shape every dialog footer in this codebase uses, and widening it
+/// reports toolbars where the rule does not apply: the users list's toolbar has a cancel that stops a read in progress, in an
+/// <c>if</c> branch whose <c>else</c> holds the button after it. Rows are paired by depth and a cancel labelled through a text key
+/// counts (<see cref="DialogMarkup"/>), so a footer nested in an outer stack, or one with a hand-rolled cancel, is checked too.
 /// </para>
 /// </remarks>
 public class DialogButtonOrderTests
 {
-    private static readonly Regex ButtonStack = new(
-        @"<RadzenStack[^>]*Orientation\.Horizontal.*?</RadzenStack>",
-        RegexOptions.Singleline | RegexOptions.Compiled);
-
-    private static readonly Regex AnyButton = new(
-        @"<(RadzenButton|CancelButton)\b",
-        RegexOptions.Compiled);
-
-    private static bool IsCancel(string markup, int buttonStart)
-    {
-        // The tag runs to the next '/>' or '>' -- enough to see its Text, and CancelButton needs no Text.
-        var end = markup.IndexOf("/>", buttonStart, StringComparison.Ordinal);
-        var tag = end < 0 ? markup[buttonStart..] : markup[buttonStart..end];
-        return tag.Contains("<CancelButton", StringComparison.Ordinal)
-               || tag.Contains("Text=\"Cancel\"", StringComparison.Ordinal)
-               || tag.Contains("title=\"Cancel\"", StringComparison.Ordinal);
-    }
-
-    private static DirectoryInfo RepoRoot()
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir != null && !dir.GetDirectories("Tharga.Team.Blazor").Any()) dir = dir.Parent;
-        return dir;
-    }
-
     public static TheoryData<string> RazorFiles()
     {
-        var root = RepoRoot();
-        Assert.NotNull(root);
-
         var data = new TheoryData<string>();
-        foreach (var project in new[] { "Tharga.Team.Blazor", "Tharga.Team.Sample" })
-        {
-            var dir = Path.Combine(root.FullName, project);
-            if (!Directory.Exists(dir)) continue;
-
-            foreach (var file in Directory.EnumerateFiles(dir, "*.razor", SearchOption.AllDirectories))
-            {
-                if (file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}")) continue;
-                data.Add(Path.GetRelativePath(root.FullName, file));
-            }
-        }
+        foreach (var file in DialogMarkup.SourceFiles("*.razor")) data.Add(file);
         return data;
     }
 
@@ -67,19 +29,13 @@ public class DialogButtonOrderTests
     [MemberData(nameof(RazorFiles))]
     public void CancelIsTheRightmostButtonInItsRow(string relativePath)
     {
-        var markup = File.ReadAllText(Path.Combine(RepoRoot().FullName, relativePath));
-
-        foreach (Match stack in ButtonStack.Matches(markup))
+        foreach (var row in DialogMarkup.Rows(relativePath, DialogMarkup.Read(relativePath)).Where(DialogMarkup.IsDialogFooter))
         {
-            var buttons = AnyButton.Matches(stack.Value).Select(m => m.Index).ToArray();
-            if (buttons.Length < 2) continue;
+            var cancelIndex = row.CancelIndex;
 
-            var cancelIndex = Array.FindIndex(buttons, i => IsCancel(stack.Value, i));
-            if (cancelIndex < 0) continue;
-
-            Assert.True(cancelIndex == buttons.Length - 1,
-                $"{relativePath}: the cancel button is at position {cancelIndex + 1} of {buttons.Length} " +
-                $"in its row; it must be last so it sits on the far right.\n\n{stack.Value.Trim()}");
+            Assert.True(cancelIndex == row.Buttons.Count - 1,
+                $"{row}: the cancel button is at position {cancelIndex + 1} of {row.Buttons.Count} " +
+                $"in its row; it must be last so it sits on the far right.\n\n{row.Markup.Trim()}");
         }
     }
 
@@ -93,6 +49,23 @@ public class DialogButtonOrderTests
         Assert.NotEmpty(RazorFiles());
     }
 
+    /// <summary>And the dialog footers, including the ones the scan used to miss; a page's toolbar is not one.</summary>
+    [Fact]
+    public void TheGuard_FindsTheDialogFooters()
+    {
+        var rows = DialogMarkup.SourceFiles("*.razor")
+            .SelectMany(f => DialogMarkup.Rows(f, DialogMarkup.Read(f)))
+            .Where(DialogMarkup.IsDialogFooter)
+            .Select(r => Path.GetFileName(r.File))
+            .ToArray();
+
+        Assert.Contains("TeamDialog.razor", rows);
+        Assert.Contains("UserEmailDialog.razor", rows);       // a hand-rolled cancel, labelled through a text key
+        Assert.Contains("TeamActionsMenu.razor", rows);       // a dialog built inline
+        Assert.DoesNotContain("UsersListView.razor", rows);
+        Assert.True(rows.Length >= 15, $"Only {rows.Length} dialog footers were found, so the scan is missing some.");
+    }
+
     /// <summary>And that it actually rejects the shape it exists to catch.</summary>
     [Fact]
     public void TheGuard_DetectsACancelButtonThatIsNotLast()
@@ -104,15 +77,11 @@ public class DialogButtonOrderTests
             </RadzenStack>
             """;
 
-        var stack = ButtonStack.Match(bad);
-        Assert.True(stack.Success);
+        var row = Assert.Single(DialogMarkup.Rows("Bad.razor", bad));
 
-        var buttons = AnyButton.Matches(stack.Value).Select(m => m.Index).ToArray();
-        var cancelIndex = Array.FindIndex(buttons, i => IsCancel(stack.Value, i));
-
-        Assert.Equal(2, buttons.Length);
-        Assert.Equal(0, cancelIndex);          // found it...
-        Assert.NotEqual(buttons.Length - 1, cancelIndex);   // ...and it is not last, so the theory would fail
+        Assert.Equal(2, row.Buttons.Count);
+        Assert.Equal(0, row.CancelIndex);          // found it...
+        Assert.NotEqual(row.Buttons.Count - 1, row.CancelIndex);   // ...and it is not last, so the theory would fail
     }
 
     /// <summary>The shared <c>CancelButton</c> component counts as a cancel button, not just a Radzen one.</summary>
@@ -126,11 +95,52 @@ public class DialogButtonOrderTests
             </RadzenStack>
             """;
 
-        var stack = ButtonStack.Match(good);
-        var buttons = AnyButton.Matches(stack.Value).Select(m => m.Index).ToArray();
-        var cancelIndex = Array.FindIndex(buttons, i => IsCancel(stack.Value, i));
+        var row = Assert.Single(DialogMarkup.Rows("Good.razor", good));
 
-        Assert.Equal(2, buttons.Length);
-        Assert.Equal(buttons.Length - 1, cancelIndex);
+        Assert.Equal(2, row.Buttons.Count);
+        Assert.Equal(row.Buttons.Count - 1, row.CancelIndex);
+    }
+
+    /// <summary>A cancel labelled through a text key counts too; four hand-rolled ones were invisible to the guard before.</summary>
+    [Fact]
+    public void TheGuard_RecognisesACancelLabelledThroughATextKey()
+    {
+        const string bad = """
+            <RadzenStack Orientation="Orientation.Horizontal" JustifyContent="JustifyContent.End">
+                <RadzenButton Text="@_text[UserEmailDialogText.Cancel]" Click="@(() => DialogService.Close(false))" />
+                <RadzenButton Text="@_text[UserEmailDialogText.Ok]" ButtonType="ButtonType.Submit" />
+            </RadzenStack>
+            """;
+
+        var row = Assert.Single(DialogMarkup.Rows("Bad.razor", bad));
+
+        Assert.Equal(0, row.CancelIndex);
+    }
+
+    /// <summary>
+    /// A row nested in an outer stack is found, and only its own buttons count. A non-greedy match would end at the inner
+    /// <c>&lt;/RadzenStack&gt;</c> and read the outer stack's first part as the row.
+    /// </summary>
+    [Fact]
+    public void TheGuard_FindsARowNestedInAnOuterStack()
+    {
+        const string bad = """
+            <RadzenStack Orientation="Orientation.Horizontal" Gap="1rem">
+                <RadzenButton Text="Help" />
+                <RadzenStack Orientation="Orientation.Vertical">
+                    <RadzenLabel Text="Name" />
+                </RadzenStack>
+                <RadzenStack Orientation="Orientation.Horizontal" JustifyContent="JustifyContent.End">
+                    <CancelButton Click="CloseDialog" />
+                    <RadzenButton Text="OK" ButtonType="ButtonType.Submit" />
+                </RadzenStack>
+            </RadzenStack>
+            """;
+
+        var rows = DialogMarkup.Rows("Bad.razor", bad).ToArray();
+
+        var footer = Assert.Single(rows, r => r.CancelIndex >= 0);
+        Assert.Equal(2, footer.Buttons.Count);
+        Assert.Equal(0, footer.CancelIndex);
     }
 }

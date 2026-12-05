@@ -291,7 +291,10 @@
 
     private async Task RefreshAsync(SystemApiKeyModel context)
     {
-        var result = await DialogService.Confirm(_text.Format(ApiKeyViewText.ConfirmRegenerate, context.Name), _text[ApiKeyViewText.ConfirmRegenerateTitle]);
+        var result = await DialogService.Confirm(
+            _text.Format(ApiKeyViewText.ConfirmRegenerate, context.Name),
+            _text[ApiKeyViewText.ConfirmRegenerateTitle],
+            new ConfirmOptions { OkButtonText = _text[ApiKeyViewText.ConfirmRegenerateAccept], CancelButtonText = _text[ApiKeyViewText.Cancel] });
         if (result != true) return;
 
         var refreshed = await _apiKeyManagementService.RefreshSystemKeyAsync(context.Key);
@@ -397,7 +400,8 @@
         {
             var result = await DialogService.Confirm(
                 _text.Format(SystemApiKeyViewText.ConfirmDisable, context.Name),
-                _text[ApiKeyViewText.ConfirmDisableTitle]);
+                _text[ApiKeyViewText.ConfirmDisableTitle],
+                new ConfirmOptions { OkButtonText = _text[ApiKeyViewText.ConfirmDisableAccept], CancelButtonText = _text[ApiKeyViewText.Cancel] });
             if (result != true) return;
         }
 
@@ -446,7 +450,10 @@
 
     private async Task LockKeyAsync(SystemApiKeyModel context)
     {
-        var result = await DialogService.Confirm(_text.Format(ApiKeyViewText.ConfirmLock, context.Name), _text[ApiKeyViewText.ConfirmLockTitle]);
+        var result = await DialogService.Confirm(
+            _text.Format(ApiKeyViewText.ConfirmLock, context.Name),
+            _text[ApiKeyViewText.ConfirmLockTitle],
+            new ConfirmOptions { OkButtonText = _text[ApiKeyViewText.ConfirmLockAccept], CancelButtonText = _text[ApiKeyViewText.Cancel] });
         if (result != true) return;
 
         await _apiKeyManagementService.LockSystemKeyAsync(context.Key);
@@ -455,7 +462,10 @@
 
     private async Task DeleteAsync(SystemApiKeyModel context)
     {
-        var result = await DialogService.Confirm(_text.Format(SystemApiKeyViewText.ConfirmDelete, context.Name), _text[ApiKeyViewText.ConfirmDeleteTitle]);
+        var result = await DialogService.Confirm(
+            _text.Format(SystemApiKeyViewText.ConfirmDelete, context.Name),
+            _text[ApiKeyViewText.ConfirmDeleteTitle],
+            new ConfirmOptions { OkButtonText = _text[ApiKeyViewText.ConfirmDeleteAccept], CancelButtonText = _text[ApiKeyViewText.Cancel] });
         if (result != true) return;
 
         try

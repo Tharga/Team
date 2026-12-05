@@ -29,7 +29,7 @@
         <span class="validation-message" data-error>@_error</span>
 
         <RadzenStack Orientation="Orientation.Horizontal" JustifyContent="JustifyContent.Right" Gap="0.5rem">
-            <RadzenButton ButtonType="ButtonType.Submit" Text="@_text[UserEmailDialogText.Save]" ButtonStyle="ButtonStyle.Primary" Disabled="@_busy" />
+            <RadzenButton ButtonType="ButtonType.Submit" Text="@_text[UserEmailDialogText.Ok]" ButtonStyle="ButtonStyle.Primary" Disabled="@_busy" />
             <RadzenButton Text="@_text[UserEmailDialogText.Cancel]" ButtonStyle="ButtonStyle.Light" Click="@(() => DialogService.Close(false))" />
         </RadzenStack>
     </RadzenStack>

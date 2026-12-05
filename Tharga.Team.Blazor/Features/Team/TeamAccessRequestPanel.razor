@@ -105,7 +105,7 @@
     {
         var warning = TeamAccessRequestGate.ApprovalWarning(BlazorOptions.Value.Consent.Roles, request, Team.Name, _text);
         var confirmed = await DialogService.Confirm(warning, _text[TeamAccessRequestText.ApproveTitle],
-            new ConfirmOptions { OkButtonText = _text[TeamAccessRequestText.Approve] });
+            new ConfirmOptions { OkButtonText = _text[TeamAccessRequestText.Approve], CancelButtonText = _text[TeamAccessRequestText.Cancel] });
 
         if (confirmed != true) return;
 

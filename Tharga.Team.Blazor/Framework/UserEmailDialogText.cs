@@ -17,10 +17,14 @@ public static class UserEmailDialogText
 
     public static readonly TextKey Invalid = new("team.userEmail.invalid", "Enter a valid email address.");
 
+    /// <summary>The confirming button (Tharga/Team#606).</summary>
+    public static readonly TextKey Ok = new("team.userEmail.ok", "OK");
+
+    /// <summary>No longer shown: the dialog says <see cref="Ok"/> since Tharga/Team#606. Kept so a host's translation of it still compiles.</summary>
     public static readonly TextKey Save = new("team.userEmail.save", "Save");
 
     public static readonly TextKey Cancel = new("team.userEmail.cancel", "Cancel");
 
     /// <summary>Every key here, for the component building its <see cref="TextSet"/>.</summary>
-    public static readonly TextKey[] All = [Help, DirectoryNote, Email, Required, Invalid, Save, Cancel];
+    public static readonly TextKey[] All = [Help, DirectoryNote, Email, Required, Invalid, Ok, Save, Cancel];
 }

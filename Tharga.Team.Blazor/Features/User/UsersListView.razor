@@ -912,7 +912,8 @@ else
         {
             var confirmed = await DialogService.Confirm(
                 _text.Format(UsersListViewText.ConfirmDisable, user.Name ?? user.EMail),
-                _text[UsersListViewText.ConfirmDisableTitle]);
+                _text[UsersListViewText.ConfirmDisableTitle],
+                new ConfirmOptions { OkButtonText = _text[UsersListViewText.ConfirmDisableAccept], CancelButtonText = _text[UsersListViewText.Cancel] });
             if (confirmed != true) return;
         }
 
