@@ -220,6 +220,20 @@ register what you changed it to.
 > your application. A dead end rather than an exception, which is why it is easy to miss and worth setting up
 > before you first test sign-out.
 
+#### The `login_hint` optional claim (Entra)
+
+Add one optional claim on the same app registration: **Token configuration** → **Add optional claim** → token
+type **ID** → `login_hint`.
+
+Signing out then tells Entra whose session is leaving: the library sends the claim back as `logout_hint` on the
+end-session request. Without it, Entra does not know which session to end. It asks which account to sign out, and
+on Entra External ID it then stays on its own "signed out" page instead of returning to
+`/signout-callback-oidc`, even with that address registered.
+
+The claim travels in the sign-in cookie, so it takes effect from each user's next sign-in. Nothing else is needed,
+and without the claim sign-out works as it did before. A `logout_hint` your own
+`OnRedirectToIdentityProviderForSignOut` handler sets is kept.
+
 ### Program.cs
 
 ```csharp
@@ -1648,9 +1662,9 @@ Before an idle sign-out, `SessionWatch` asks **"Are you still there?"** with a c
   the idle moment has not come: an answer that arrives too late writes nothing, and never brings an ended or over-limit session back.
   While it is open, using the page is not an answer: activity reports are held, so only "Yes" keeps the session.
 - **"Sign out"** ends the session as `signedout`, audited once and announced once. With the library's own sign-in (`AddThargaAuth`), the tab goes to
-  `/logout?reason=signedout` with the session still running, and the endpoint ends it: the cookie still says who is signing out, which the identity
-  provider's sign-out takes its hint from, so the provider is signed out too (with `FederatedSignOut`) rather than asking which account, which matters on
-  a shared machine. It lands on `Sessions.EndedPath?reason=signedout`. A host that signs people in by its own means has the circuit end the session, and
+  `/logout?reason=signedout` with the session still running, and the endpoint ends it: the cookie still says who is signing out, and with the
+  [`login_hint` optional claim](#the-login_hint-optional-claim-entra) the provider's sign-out is told so. The provider then signs that session out too
+  (with `FederatedSignOut`) rather than asking which account, which matters on a shared machine. It lands on `Sessions.EndedPath?reason=signedout`. A host that signs people in by its own means has the circuit end the session, and
   the tab goes straight to the ended page. The other tabs land on `?reason=signedout` as soon as they hear of the end.
 - **No answer**: the countdown runs out, the circuit ends the session as `idle` a second later, and every tab lands on `?reason=idle`. The countdown in the
   browser is only a display of what the server said was left, ticking only while the question is open; it decides nothing. When the server moves the idle
