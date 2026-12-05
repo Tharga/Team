@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.Server;
 using Microsoft.Extensions.DependencyInjection;
@@ -45,10 +46,20 @@ internal sealed class TeamRevalidatingAuthenticationStateProvider : Revalidating
 
     private readonly ITeamEntryNotifier _entryNotifier;
 
+    /// <summary>The circuit's user key, with the principal it was looked up for (Tharga/Team#575).</summary>
+    private sealed record KnownUser(ClaimsPrincipal Principal, string Key);
+
+    private volatile KnownUser _knownUser;
+
     /// <summary>
     /// Brings this circuit's team claims up to date now, when the answer that changed is for its own user. Never throws: it runs on whatever thread told the
     /// library, and a failure leaves the next interval to catch up.
     /// </summary>
+    /// <remarks>
+    /// <b>A notice for someone else costs nothing</b> (Tharga/Team#575). Every notice reaches every circuit on the instance, relayed ones too, so the user is
+    /// looked up once and the key remembered with the principal it was looked up for. A circuit handed another principal looks up again; a lookup that found
+    /// nobody, or failed, is not remembered.
+    /// </remarks>
     private async void OnEntryInvalidated(object sender, TeamEntryInvalidatedEventArgs e)
     {
         try
@@ -59,18 +70,47 @@ internal sealed class TeamRevalidatingAuthenticationStateProvider : Revalidating
             if (state.User.Identity?.IsAuthenticated != true) return;
 #pragma warning restore BL0013
 
+            var userKey = KnownKeyOf(state.User);
+            if (userKey != null && userKey != e.UserKey) return;
+
             await using var scope = _scopeFactory.CreateAsyncScope();
-            var users = scope.ServiceProvider.GetService<IUserService>();
-            var user = users == null ? null : await users.GetCurrentUserAsync(state.User, recordActivity: false);
-            if (user?.Key == null || user.Key != e.UserKey) return;
+            if (userKey == null)
+            {
+                var users = scope.ServiceProvider.GetService<IUserService>();
+                var user = users == null ? null : await users.GetCurrentUserAsync(state.User, recordActivity: false);
+                if (user?.Key == null) return;
+
+                userKey = user.Key;
+                _knownUser = new KnownUser(state.User, userKey);
+                if (userKey != e.UserKey) return;
+            }
 
             var refreshed = await scope.ServiceProvider.GetRequiredService<TeamClaimRevalidator>().TryRefreshAsync(state.User);
-            if (refreshed != null) SetAuthenticationState(Task.FromResult(new AuthenticationState(refreshed)));
+            if (refreshed != null) SetRefreshed(state.User, refreshed);
         }
         catch
         {
             // The next interval retries.
         }
+    }
+
+    /// <summary>The key remembered for this very principal, or null when none is.</summary>
+    private string KnownKeyOf(ClaimsPrincipal principal)
+    {
+        var known = _knownUser;
+        return known != null && ReferenceEquals(known.Principal, principal) ? known.Key : null;
+    }
+
+    /// <summary>
+    /// Pushes claims the library refreshed. The refresh is the same person with new team claims, so a key remembered for the principal it was built from
+    /// carries over to it.
+    /// </summary>
+    private void SetRefreshed(ClaimsPrincipal from, ClaimsPrincipal refreshed)
+    {
+        var key = KnownKeyOf(from);
+        if (key != null) _knownUser = new KnownUser(refreshed, key);
+
+        SetAuthenticationState(Task.FromResult(new AuthenticationState(refreshed)));
     }
 
     protected override void Dispose(bool disposing)
@@ -104,7 +144,7 @@ internal sealed class TeamRevalidatingAuthenticationStateProvider : Revalidating
         {
             // Push the refreshed claims and keep the user signed in. Setting a new state cancels this
             // revalidation loop and starts a fresh one bound to the updated principal.
-            SetAuthenticationState(Task.FromResult(new AuthenticationState(refreshed)));
+            SetRefreshed(authenticationState.User, refreshed);
         }
 
         // Team-claim changes never force a sign-out — the app session is still valid, only team access moved.

@@ -1494,8 +1494,8 @@ builder.Services.AddScoped<ITeamEntryGuard, RequireBankId>();
       with { ReasonKey = "entry.bankid.reason", BadgeKey = "entry.bankid.badge" };
   ```
 - **When the answer changes**, tell the library once, on the instance where it changed: `ITeamEntryGuardState.InvalidateAsync(userKey, teamKey)`.
-  Cached answers are forgotten and every open circuit of that user **on this instance** re-evaluates at once, instead of at the next interval. The change
-  is announced through `ITeamEntryNotifier`; on several instances **relay `ITeamEntryNotifier`** as [Several instances](#several-instances) shows, and the
+  Cached answers are forgotten and every open circuit of that user **on this instance** re-evaluates at once, instead of at the next interval. Every other
+  circuit hears the notice too, but sets it aside without a lookup: a circuit remembers whose it is after its first. The change is announced through `ITeamEntryNotifier`; on several instances **relay `ITeamEntryNotifier`** as [Several instances](#several-instances) shows, and the
   other instances forget their answers and re-evaluate too. Without a relay another instance catches up when its cached answer expires. A **step-up is
   never answered from the cache**, so one completed on another instance counts on the next request wherever it lands: only an allow or a deny can be out
   of date.
