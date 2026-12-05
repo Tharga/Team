@@ -1493,12 +1493,15 @@ builder.Services.AddScoped<ITeamEntryGuard, RequireBankId>();
   TeamEntryDecision.StepUp("/step-up/bankid?return={returnUrl}", "This organisation requires BankID.", "BankID required")
       with { ReasonKey = "entry.bankid.reason", BadgeKey = "entry.bankid.badge" };
   ```
-- **When the answer changes**, tell the library once, on the instance where it changed: `ITeamEntryGuardState.InvalidateAsync(userKey, teamKey)`.
-  Cached answers are forgotten and every open circuit of that user **on this instance** re-evaluates at once, instead of at the next interval. Every other
-  circuit hears the notice too, but sets it aside without a lookup: a circuit remembers whose it is after its first. The change is announced through `ITeamEntryNotifier`; on several instances **relay `ITeamEntryNotifier`** as [Several instances](#several-instances) shows, and the
-  other instances forget their answers and re-evaluate too. Without a relay another instance catches up when its cached answer expires. A **step-up is
-  never answered from the cache**, so one completed on another instance counts on the next request wherever it lands: only an allow or a deny can be out
-  of date.
+- **When the answer changes**, tell the library once, on the instance where it changed, with the narrowest call that covers it:
+  `ITeamEntryGuardState.InvalidateAsync(userKey, teamKey)` for a person, `InvalidateTeamAsync(teamKey)` when a team's own setting changed (it now
+  requires a stronger sign-in, say), and `InvalidateAllAsync()` when a default every team inherits changed. Cached answers are forgotten and every open
+  circuit concerned **on this instance** re-evaluates at once, instead of at the next interval: that user's circuits, the circuits working in that team,
+  or every signed-in circuit, each of which asks the guard again. Every other circuit hears the notice too, but sets it aside without a lookup: a circuit
+  remembers whose it is after its first, and knows its team from its claims. The change is announced through `ITeamEntryNotifier`; on several instances
+  **relay `ITeamEntryNotifier`** as [Several instances](#several-instances) shows, and the other instances forget their answers and re-evaluate too.
+  Without a relay another instance catches up when its cached answer expires. A **step-up is never answered from the cache**, so one completed on another
+  instance counts on the next request wherever it lands: only an allow or a deny can be out of date.
 - **Audited**: a refusal is recorded (`team` / `entry-denied`, the team, the outcome and the reason), once per cache window per session and team, so a
   refused caller reloading the page leaves one entry and not one per request.
 - **API keys and MCP are not sessions** and stay governed by the team context middleware; a host that wants the same rule there calls its guard from its own
@@ -1685,7 +1688,9 @@ Before an idle sign-out, `SessionWatch` asks **"Are you still there?"** with a c
 
 A notification reaches the instance it was raised on. With one instance there is nothing to do. With several, **relay both notifiers** over whatever your
 instances already share (a SignalR backplane, Redis, a service bus): publish what is raised here, and hand what arrives from the others back with
-`FromRemote` set. A relayed notification is never published again, so nothing echoes.
+`FromRemote` set. A relayed notification is never published again, so nothing echoes. Copy an entry notice's `UserKey` and `TeamKey` as they are: one
+for a whole team has no user, and one for everyone has neither. Accept only what your own instances published, since a notice for everyone has every
+signed-in circuit ask the guard again.
 
 ```csharp
 public sealed class SessionRelay(IUserSessionNotifier sessions, ITeamEntryNotifier entries, IMyBackplane backplane) : IHostedService

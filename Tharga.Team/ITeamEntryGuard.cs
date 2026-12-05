@@ -113,15 +113,27 @@ public enum TeamEntryOutcome
     StepUp
 }
 
-/// <summary>Lets the host tell the library that the guard's answer for a user changed, so the change does not wait for the cache or the next revalidation.</summary>
+/// <summary>Lets the host tell the library that the guard's answer changed, for a user, a whole team or everyone, so the change does not wait for the cache or the next revalidation.</summary>
 /// <remarks>
-/// <b>Narrow on purpose</b>: it forgets what was decided and asks the guard again, and every live circuit of that user on this instance re-evaluates at
+/// <b>Narrow on purpose</b>: it forgets what was decided and asks the guard again, and every live circuit it concerns on this instance re-evaluates at
 /// once. It does not issue or remove anything itself. Call it once, on the instance where the answer changed: it is announced through
 /// <see cref="ITeamEntryNotifier"/>, and on several instances a host that relays that notifier reaches every other instance's circuits too
 /// (Tharga/Team#471). Without a relay another instance catches up when its cached answer expires.
+/// <para>
+/// <b>Pick the narrowest call that covers the change</b> (Tharga/Team#568). A person's answer changed: <see cref="InvalidateAsync"/>. A team's setting
+/// changed, such as a stronger sign-in it now requires: <see cref="InvalidateTeamAsync"/>. A default every team inherits changed:
+/// <see cref="InvalidateAllAsync"/>, which has every signed-in circuit on the instance ask the guard again at once.
+/// </para>
 /// </remarks>
 public interface ITeamEntryGuardState
 {
     /// <summary>Forgets the answers for <paramref name="userKey"/>, in <paramref name="teamKey"/> only, or in every team when null, and has their circuits re-evaluate now.</summary>
     Task InvalidateAsync(string userKey, string teamKey = null, CancellationToken cancellationToken = default);
+
+    /// <summary>Forgets every user's answers in <paramref name="teamKey"/>, and has the circuits working in that team re-evaluate now. A blank team does nothing.</summary>
+    Task InvalidateTeamAsync(string teamKey, CancellationToken cancellationToken = default);
+
+    /// <summary>Forgets every answer, for every user and team, and has every signed-in circuit re-evaluate now.</summary>
+    /// <remarks>Each of those circuits asks the guard again, so keep it for a change that concerns everyone, such as a default every team inherits.</remarks>
+    Task InvalidateAllAsync(CancellationToken cancellationToken = default);
 }
