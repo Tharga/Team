@@ -63,6 +63,9 @@ internal class TeamStateService : ITeamStateService, IDisposable
     /// <summary>The step-up the selection waits for, and the page the circuit was on then; going to another page does it (Tharga/Team#602).</summary>
     private AwaitedStepUp _awaited;
 
+    /// <summary>One while subscribed to <see cref="NavigationManager.LocationChanged"/>, which happens the first time a step-up waits (Tharga/Team#611).</summary>
+    private int _listening;
+
     private sealed record AwaitedStepUp(TeamEntryRefusal Refusal, string On);
 
     public TeamStateService(ITeamService teamService, NavigationManager navigationManager, ILocalStorageService localStorageService, IJSRuntime jSRuntime, AuthenticationStateProvider authenticationStateProvider, IOptions<ThargaBlazorOptions> options, ILogger<TeamStateService> logger = null, ITeamEntryService teamEntry = null, TimeProvider timeProvider = null, ThargaAuthOptions authOptions = null)
@@ -77,8 +80,6 @@ internal class TeamStateService : ITeamStateService, IDisposable
         _options = options.Value;
         _logger = logger;
         _stepUpExemptPaths = TeamEntryNavigation.ExemptPaths(_options, authOptions);
-
-        if (_teamEntry != null && _options.TeamEntry.StepUpOnNavigation) _navigationManager.LocationChanged += OnLocationChanged;
 
         _teamService.TeamsListChangedEvent += (s, e) => { TeamsListChangedEvent?.Invoke(s, e); };
 
@@ -303,7 +304,30 @@ internal class TeamStateService : ITeamStateService, IDisposable
     /// entered team, a deny or no team.
     /// </summary>
     private void WaitFor(TeamEntryRefusal refusal)
-        => _awaited = refusal?.Decision.Outcome == TeamEntryOutcome.StepUp ? new AwaitedStepUp(refusal, CurrentPath()) : null;
+    {
+        _awaited = refusal?.Decision.Outcome == TeamEntryOutcome.StepUp ? new AwaitedStepUp(refusal, CurrentPath()) : null;
+        if (_awaited != null) ListenForNavigation();
+    }
+
+    /// <summary>
+    /// Starts following navigation, once, when a step-up first waits for it. Not in the constructor: the service is also resolved on a plain request,
+    /// by middleware and authorization handlers, where the <see cref="NavigationManager"/> is not initialised and subscribing throws (Tharga/Team#611).
+    /// </summary>
+    private void ListenForNavigation()
+    {
+        if (_teamEntry == null || !_options.TeamEntry.StepUpOnNavigation) return;
+        if (Interlocked.CompareExchange(ref _listening, 1, 0) != 0) return;
+
+        try
+        {
+            _navigationManager.LocationChanged += OnLocationChanged;
+        }
+        catch (InvalidOperationException)
+        {
+            // Not initialised yet: the next step-up that waits tries again.
+            Interlocked.Exchange(ref _listening, 0);
+        }
+    }
 
     private void OnLocationChanged(object sender, LocationChangedEventArgs e)
     {
@@ -350,7 +374,10 @@ internal class TeamStateService : ITeamStateService, IDisposable
         return string.Equals(address + "/", root, StringComparison.OrdinalIgnoreCase) ? string.Empty : null;
     }
 
-    public void Dispose() => _navigationManager.LocationChanged -= OnLocationChanged;
+    public void Dispose()
+    {
+        if (Interlocked.Exchange(ref _listening, 0) == 1) _navigationManager.LocationChanged -= OnLocationChanged;
+    }
 
     /// <summary>How long after being sent to step up for a team on arrival a browser is not sent again, but shown the notice.</summary>
     internal static readonly TimeSpan StepUpOnArrivalPause = TimeSpan.FromMinutes(2);
