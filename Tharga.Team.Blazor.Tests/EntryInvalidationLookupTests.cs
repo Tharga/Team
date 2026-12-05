@@ -11,7 +11,8 @@ namespace Tharga.Team.Blazor.Tests;
 
 /// <summary>
 /// A notice that someone's team entry answers were forgotten reaches every circuit on the instance. Only that person's circuits act on it, so the others
-/// must find out it is not for them without looking anybody up (Tharga/Team#575).
+/// must find out it is not for them without looking anybody up (Tharga/Team#575). A notice for a whole team, or for everyone, is decided from the circuit's
+/// own claims (Tharga/Team#568).
 /// </summary>
 /// <remarks>
 /// Each circuit remembers its user's key with the principal it was looked up for. A notice for someone else is then answered from memory; a new principal,
@@ -129,6 +130,58 @@ public class EntryInvalidationLookupTests
         Notify(UserKey);
         Notify(OtherUser);
 
+        Assert.Equal(0, _users.Lookups);
+    }
+
+    // ---- a whole team, or everyone (Tharga/Team#568): decided from the circuit's own claims, so nobody is looked up
+
+    private void NotifyTeam(string teamKey) => _notifier.Notify(new TeamEntryInvalidatedEventArgs { UserKey = null, TeamKey = teamKey });
+
+    private void NotifyEveryone() => _notifier.Notify(new TeamEntryInvalidatedEventArgs { UserKey = null });
+
+    [Fact]
+    public void ATeamNotice_RefreshesACircuitWorkingInThatTeam_WithNoLookup()
+    {
+        SignIn(Principal());
+
+        NotifyTeam(TeamKey);
+
+        var refreshed = Assert.Single(_changes.Skip(1));
+        Assert.Contains(refreshed.Claims, x => x.Type == TeamClaimTypes.TeamKey && x.Value == TeamKey);
+        Assert.Equal(0, _users.Lookups);
+    }
+
+    [Fact]
+    public void ATeamNotice_ForAnotherTeam_LeavesTheCircuitAlone()
+    {
+        SignIn(Principal());
+
+        NotifyTeam("globex");
+
+        Assert.Empty(_changes.Skip(1));
+        Assert.Equal(0, _users.Lookups);
+    }
+
+    [Fact]
+    public void ANoticeForEveryone_RefreshesASignedInCircuit_WithNoLookup()
+    {
+        SignIn(Principal());
+
+        NotifyEveryone();
+
+        Assert.Single(_changes.Skip(1));
+        Assert.Equal(0, _users.Lookups);
+    }
+
+    [Fact]
+    public void ASignedOutCircuit_IgnoresTeamAndEveryoneNotices()
+    {
+        SignIn(new ClaimsPrincipal(new ClaimsIdentity()));
+
+        NotifyTeam(TeamKey);
+        NotifyEveryone();
+
+        Assert.Empty(_changes.Skip(1));
         Assert.Equal(0, _users.Lookups);
     }
 

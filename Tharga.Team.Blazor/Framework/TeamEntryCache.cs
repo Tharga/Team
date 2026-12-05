@@ -21,7 +21,7 @@ internal sealed class TeamEntryCache(TimeProvider timeProvider, ILogger<TeamEntr
 {
     private readonly ConcurrentDictionary<Key, Entry> _entries = new();
 
-    /// <summary>Raised after answers were forgotten for a user, with the team when only one was, so a live circuit can re-evaluate now.</summary>
+    /// <summary>Raised after answers were forgotten for a user, a team or everyone (see <see cref="TeamEntryInvalidatedEventArgs"/>), so a live circuit can re-evaluate now.</summary>
     public event EventHandler<TeamEntryInvalidatedEventArgs> Invalidated;
 
     public bool TryGet(string userKey, string session, string teamKey, out TeamEntryDecision decision)
@@ -49,12 +49,13 @@ internal sealed class TeamEntryCache(TimeProvider timeProvider, ILogger<TeamEntr
     }
 
     /// <summary>
-    /// Forgets the person's remembered answers (for the one team, or every team) first, so a circuit that re-evaluates because of it asks the guard again,
-    /// then tells every handler in turn. A throwing handler is logged and skipped.
+    /// Forgets the remembered answers the notice names (a person, a team or everyone; see <see cref="TeamEntryInvalidatedEventArgs"/>) first, so a circuit
+    /// that re-evaluates because of it asks the guard again, then tells every handler in turn. A throwing handler is logged and skipped.
     /// </summary>
+    /// <remarks>A user key or team key that is set but blank names nobody, so the notice is ignored rather than read as "everyone".</remarks>
     public void Notify(TeamEntryInvalidatedEventArgs args)
     {
-        if (string.IsNullOrWhiteSpace(args?.UserKey)) return;
+        if (args == null || IsBlank(args.UserKey) || (args.UserKey == null && IsBlank(args.TeamKey))) return;
 
         Forget(args.UserKey, args.TeamKey);
 
@@ -83,6 +84,25 @@ internal sealed class TeamEntryCache(TimeProvider timeProvider, ILogger<TeamEntr
         return Task.CompletedTask;
     }
 
+    public Task InvalidateTeamAsync(string teamKey, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(teamKey)) return Task.CompletedTask;
+
+        Notify(new TeamEntryInvalidatedEventArgs { UserKey = null, TeamKey = teamKey });
+
+        return Task.CompletedTask;
+    }
+
+    public Task InvalidateAllAsync(CancellationToken cancellationToken = default)
+    {
+        Notify(new TeamEntryInvalidatedEventArgs { UserKey = null, TeamKey = null });
+
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Set, but with nothing in it.</summary>
+    private static bool IsBlank(string value) => value != null && string.IsNullOrWhiteSpace(value);
+
     /// <summary>
     /// Tells the sign-in sessions of one person apart: the library's own session claim when there is one (Tharga/Team#471), issued by the server and unique
     /// per sign-in; else the identity provider's <c>sid</c>, which may be shared or absent; otherwise what the sign-in proved.
@@ -101,9 +121,10 @@ internal sealed class TeamEntryCache(TimeProvider timeProvider, ILogger<TeamEntr
             string.Join(',', (principal?.FindAll("amr") ?? []).Select(x => x.Value).Order(StringComparer.Ordinal)));
     }
 
+    /// <summary>Forgets the answers for <paramref name="userKey"/>, or everyone's when null, in <paramref name="teamKey"/>, or every team when null.</summary>
     private void Forget(string userKey, string teamKey)
     {
-        foreach (var key in _entries.Keys.Where(x => x.User == userKey && (teamKey == null || x.Team == teamKey)).ToArray())
+        foreach (var key in _entries.Keys.Where(x => (userKey == null || x.User == userKey) && (teamKey == null || x.Team == teamKey)).ToArray())
         {
             _entries.TryRemove(key, out _);
         }

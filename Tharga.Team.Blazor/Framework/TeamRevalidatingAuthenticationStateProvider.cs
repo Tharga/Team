@@ -52,13 +52,17 @@ internal sealed class TeamRevalidatingAuthenticationStateProvider : Revalidating
     private volatile KnownUser _knownUser;
 
     /// <summary>
-    /// Brings this circuit's team claims up to date now, when the answer that changed is for its own user. Never throws: it runs on whatever thread told the
-    /// library, and a failure leaves the next interval to catch up.
+    /// Brings this circuit's team claims up to date now, when the answers that changed concern it: its own user's, its team's, or everyone's. Never throws:
+    /// it runs on whatever thread told the library, and a failure leaves the next interval to catch up.
     /// </summary>
     /// <remarks>
     /// <b>A notice for someone else costs nothing</b> (Tharga/Team#575). Every notice reaches every circuit on the instance, relayed ones too, so the user is
     /// looked up once and the key remembered with the principal it was looked up for. A circuit handed another principal looks up again; a lookup that found
     /// nobody, or failed, is not remembered.
+    /// <para>
+    /// <b>A notice for a team, or for everyone, needs no lookup</b> (Tharga/Team#568): the team the circuit works in travels on its principal, which is also
+    /// the team a refresh re-evaluates. A circuit in another team, or in none, has nothing to refresh.
+    /// </para>
     /// </remarks>
     private async void OnEntryInvalidated(object sender, TeamEntryInvalidatedEventArgs e)
     {
@@ -70,11 +74,14 @@ internal sealed class TeamRevalidatingAuthenticationStateProvider : Revalidating
             if (state.User.Identity?.IsAuthenticated != true) return;
 #pragma warning restore BL0013
 
-            var userKey = KnownKeyOf(state.User);
+            var forEveryone = e.UserKey == null;
+            if (forEveryone && e.TeamKey != null && e.TeamKey != state.User.FindFirst(Constants.TeamKeyCookie)?.Value) return;
+
+            var userKey = forEveryone ? null : KnownKeyOf(state.User);
             if (userKey != null && userKey != e.UserKey) return;
 
             await using var scope = _scopeFactory.CreateAsyncScope();
-            if (userKey == null)
+            if (!forEveryone && userKey == null)
             {
                 var users = scope.ServiceProvider.GetService<IUserService>();
                 var user = users == null ? null : await users.GetCurrentUserAsync(state.User, recordActivity: false);
