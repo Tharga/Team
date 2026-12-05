@@ -29,6 +29,13 @@ public static class ThargaAuthRegistration
     private const string PromptParameterName = "prompt";
     private const string SelectAccountPrompt = "select_account";
 
+    /// <summary>
+    /// The claim Entra issues for a sign-in (the <c>login_hint</c> optional claim on the ID token) and the end-session parameter it is sent back as.
+    /// Protocol names, not ours.
+    /// </summary>
+    internal const string LoginHintClaimType = "login_hint";
+    internal const string LogoutHintParameterName = "logout_hint";
+
     /// <summary>The query parameter the login endpoint reads where to return to after sign-in.</summary>
     internal const string ReturnUrlParameterName = "returnUrl";
 
@@ -108,6 +115,24 @@ public static class ThargaAuthRegistration
                 };
             });
 
+        // The provider's sign-out is told whose session is leaving (Tharga/Team#601). Without a hint Entra asks which account to sign out and then stays on
+        // its own page instead of returning. A post-configure, so it runs after every configure action -- Microsoft.Identity.Web's and a host's alike --
+        // whatever order they were registered in, and only adds to what they did.
+        builder.Services.PostConfigure<OpenIdConnectOptions>(
+            OpenIdConnectDefaults.AuthenticationScheme,
+            oidc =>
+            {
+                oidc.Events ??= new OpenIdConnectEvents();
+
+                var inner = oidc.Events.OnRedirectToIdentityProviderForSignOut;
+                oidc.Events.OnRedirectToIdentityProviderForSignOut = async context =>
+                {
+                    if (inner != null) await inner(context);
+
+                    AddLogoutHint(context);
+                };
+            });
+
         builder.Services.AddAuthorization();
         builder.Services.AddCascadingAuthenticationState();
         builder.Services.AddHttpContextAccessor();
@@ -178,6 +203,26 @@ public static class ThargaAuthRegistration
 
         var endedPath = services.GetService<IOptions<ThargaBlazorOptions>>()?.Value.Sessions?.EndedPath;
         return SessionCookieEvents.EndedLocation(endedPath, HomePath, SessionEndReason.SignedOut);
+    }
+
+    /// <summary>
+    /// Sends the signed-in principal's <c>login_hint</c> claim as the end-session request's <c>logout_hint</c>, so Entra signs that session out without
+    /// asking which account, and returns to the application (Tharga/Team#601).
+    /// </summary>
+    /// <remarks>
+    /// Changes nothing when there is no such claim (the host has not added the optional claim, or nobody is signed in), when an earlier handler already
+    /// set a hint (the host's wins), or when it already handled the response. The principal is still the cookie's here: the endpoint signs the cookie out
+    /// first, which removes the cookie from the browser but leaves the request's user as it was.
+    /// </remarks>
+    internal static void AddLogoutHint(RedirectContext context)
+    {
+        if (context.Handled) return;
+        if (!string.IsNullOrEmpty(context.ProtocolMessage.GetParameter(LogoutHintParameterName))) return;
+
+        var hint = context.HttpContext.User?.FindFirst(LoginHintClaimType)?.Value;
+        if (string.IsNullOrEmpty(hint)) return;
+
+        context.ProtocolMessage.SetParameter(LogoutHintParameterName, hint);
     }
 
     /// <summary>Where sign-in returns to: <paramref name="returnUrl"/> when it is a path on this site, otherwise the start page.</summary>
