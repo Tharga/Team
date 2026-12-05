@@ -10,6 +10,12 @@ namespace Tharga.Team;
 /// </summary>
 public interface IUserService
 {
+    /// <summary>The user for <paramref name="claimsPrincipal"/>.</summary>
+    /// <param name="claimsPrincipal">The caller; null for the one on the current circuit.</param>
+    /// <returns>
+    /// The user, or <c>null</c> when there is none: nobody is signed in, the sign-in carries no identity the store matches, or
+    /// the store declines to resolve it. A caller with no user is a member of no team, and the team components render that way.
+    /// </returns>
     Task<IUser> GetCurrentUserAsync(ClaimsPrincipal claimsPrincipal = null);
 
     /// <summary>

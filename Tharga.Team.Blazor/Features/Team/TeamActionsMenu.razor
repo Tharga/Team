@@ -208,7 +208,7 @@
     {
         var team = Team;
         var eligibleMembers = team.Members
-            .Where(x => x.Key != ViewContext.User.Key && x.State == MembershipState.Member)
+            .Where(x => !ViewContext.IsCurrentUser(x.Key) && x.State == MembershipState.Member)
             .ToArray();
 
         if (eligibleMembers.Length == 0)
