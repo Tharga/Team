@@ -45,6 +45,11 @@ because both routes to holding one are legitimate. `mcp:discover` can therefore 
 **team** grant authorizes only alongside a `TeamKey` claim — a scope claim without a team context is not
 a grant, and is refused.
 
+**To grant it at another level**, override it: `o.ConfigureScopeOverrides = s => s.Override(McpScopes.Discover,
+AccessLevel.User);`. Registering it yourself in `ConfigureScopes` works too, whether `AddThargaTeam` runs before or after
+`AddThargaMcp`: as a team scope, `AddTeam()` registers it as a default that your own registration replaces. Before
+Tharga/Team#608, your registration failed at startup when `AddThargaTeam` ran second.
+
 ```csharp
 public sealed class MyTool(IMcpScopeChecker scopeChecker)
 {

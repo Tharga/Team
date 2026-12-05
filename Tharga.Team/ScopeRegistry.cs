@@ -14,6 +14,7 @@ namespace Tharga.Team;
 public class ScopeRegistry : IScopeRegistry
 {
     private readonly List<ScopeDefinition> _scopes = new();
+    private readonly HashSet<string> _defaults = new(StringComparer.Ordinal);
     private readonly Dictionary<string, ScopeOverride> _overrides = new(StringComparer.Ordinal);
     private IReadOnlyList<ScopeDefinition> _effective;
     private readonly List<ScopeGroup> _groups = new();
@@ -107,12 +108,35 @@ public class ScopeRegistry : IScopeRegistry
         Add(new ScopeDefinition(scopeName, AccessLevel.Custom, description, true, group));
     }
 
+    /// <summary>
+    /// Registers a scope a module offers by default (Tharga/Team#608). A host's own registration of the same name, by <see cref="Register(string,AccessLevel,string)"/>
+    /// or <see cref="RegisterGrantOnly(string,string)"/>, replaces it, whether it is made before or after; a default for a name already registered is skipped.
+    /// </summary>
+    /// <remarks>
+    /// <b>For a module, so the host's order against it cannot fail.</b> <see cref="Register(string,AccessLevel,string)"/> throws on a name already registered,
+    /// so a module registering a scope a host may register too would start in one order and fail in the other. The replaced scope keeps its place in the
+    /// catalogue. Of two defaults for one name the first stays. To change how a module's scope is granted without registering it, a host calls
+    /// <see cref="Override"/>, which applies to a default as to any scope.
+    /// </remarks>
+    /// <param name="scopeName">The scope name, as checked by <see cref="RequireScopeAttribute"/>.</param>
+    /// <param name="defaultMinimumLevel">The least-privileged level that is granted it automatically.</param>
+    /// <param name="description">Human-readable description, shown in the scope catalogue.</param>
+    public void RegisterDefault(string scopeName, AccessLevel defaultMinimumLevel, string description = null)
+    {
+        if (_scopes.Any(s => s.Name == scopeName)) return;
+
+        Add(new ScopeDefinition(scopeName, defaultMinimumLevel, description));
+        _defaults.Add(scopeName);
+    }
+
     private void Add(ScopeDefinition definition)
     {
-        if (_scopes.Any(s => s.Name == definition.Name))
+        var existing = _scopes.FindIndex(s => s.Name == definition.Name);
+        if (existing >= 0 && !_defaults.Remove(definition.Name))
             throw new InvalidOperationException($"Scope '{definition.Name}' is already registered.");
 
-        _scopes.Add(definition);
+        if (existing >= 0) _scopes[existing] = definition;
+        else _scopes.Add(definition);
         _effective = null;
     }
 

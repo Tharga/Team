@@ -36,6 +36,38 @@ public class AddTeamTests
         Assert.Null(Record.Exception(act));
     }
 
+    /// <summary>
+    /// The other order, which used to fail at startup with "Scope 'mcp:discover' is already registered.": <c>AddThargaTeam</c> applies the host's
+    /// <c>ConfigureScopes</c> when it runs, so a host calling it after <c>AddThargaMcp</c> registered the scope second (Tharga/Team#608). The host's
+    /// own registration wins in this order too.
+    /// </summary>
+    [Fact]
+    public void TheHostRegisteringDiscoverAsATeamScope_AfterAddTeam_Starts_AndItsOwnRegistrationWins()
+    {
+        var services = new ServiceCollection();
+        services.AddThargaMcp(mcp => mcp.AddTeam());
+
+        var act = () => services.AddThargaScopes(scopes => scopes.Register(McpScopes.Discover, AccessLevel.Administrator, "Host registration."));
+
+        Assert.Null(Record.Exception(act));
+        var registered = Assert.Single(services.BuildServiceProvider().GetRequiredService<IScopeRegistry>().All, x => x.Name == McpScopes.Discover);
+        Assert.Equal(AccessLevel.Administrator, registered.DefaultMinimumLevel);
+        Assert.Equal("Host registration.", registered.Description);
+    }
+
+    [Fact]
+    public void TheHostRegisteringDiscoverAsATeamScope_BeforeAddTeam_KeepsItsOwnRegistration()
+    {
+        var services = new ServiceCollection();
+        services.AddThargaScopes(scopes => scopes.Register(McpScopes.Discover, AccessLevel.Administrator, "Host registration."));
+
+        services.AddThargaMcp(mcp => mcp.AddTeam());
+
+        var registered = Assert.Single(services.BuildServiceProvider().GetRequiredService<IScopeRegistry>().All, x => x.Name == McpScopes.Discover);
+        Assert.Equal(AccessLevel.Administrator, registered.DefaultMinimumLevel);
+        Assert.Equal("Host registration.", registered.Description);
+    }
+
     /// <summary>The host's own description wins — the toolkit skips rather than replaces.</summary>
     [Fact]
     public void AddTeam_LeavesAnExistingRegistrationIntact()
