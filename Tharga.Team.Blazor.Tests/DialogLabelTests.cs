@@ -104,7 +104,9 @@ public class DialogLabelTests
             .ToArray();
 
         Assert.True(footers.Length >= 15, $"Only {footers.Length} dialog footers were found.");
-        Assert.True(confirms.Length >= 20, $"Only {confirms.Length} DialogService.Confirm calls were found.");
+        // A floor that shows the scan still finds them, not a count to keep: a confirmation that becomes a dialog of its own (changing a team's mail
+        // address, Tharga/Team#563) moves to the footers.
+        Assert.True(confirms.Length >= 15, $"Only {confirms.Length} DialogService.Confirm calls were found.");
         Assert.DoesNotContain(footers, f => f.File.EndsWith("UsersListView.razor", StringComparison.Ordinal)); // a page's toolbar is no dialog
     }
 

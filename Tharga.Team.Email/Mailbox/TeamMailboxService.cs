@@ -79,13 +79,20 @@ internal sealed class TeamMailboxService : ITeamMailboxService, ITeamMailboxProv
     private string ItemAddressOf(TeamMailAddresses addresses, string itemKey) =>
         addresses.Primary == null ? null : TeamMailAddress.ForItem(addresses.Primary.Key, itemKey, _options, addresses.Prefix);
 
-    public async Task<TeamMailAddresses> RotateKeyAsync(string teamKey, CancellationToken cancellationToken = default)
+    public Task<TeamMailAddresses> RotateKeyAsync(string teamKey, CancellationToken cancellationToken = default) =>
+        RotateAsync(teamKey, _options.RetirementPeriod, cancellationToken);
+
+    public Task<TeamMailAddresses> RotateKeyRetiringPreviousAsync(string teamKey, CancellationToken cancellationToken = default) =>
+        RotateAsync(teamKey, TimeSpan.Zero, cancellationToken);
+
+    /// <summary>A new primary, the current one kept as the secondary for <paramref name="keepPrevious"/>: none retires it in the same write.</summary>
+    private async Task<TeamMailAddresses> RotateAsync(string teamKey, TimeSpan keepPrevious, CancellationToken cancellationToken)
     {
         var current = await GetAddressesAsync(teamKey, cancellationToken);
         if (current.Primary == null) return await EnsureKeyAsync(teamKey, cancellationToken);
 
         var now = Now;
-        await _keys.RotateAsync(teamKey, await NewKeyAsync(teamKey, MailKeyRole.Primary, cancellationToken), now + _options.RetirementPeriod, now, cancellationToken);
+        await _keys.RotateAsync(teamKey, await NewKeyAsync(teamKey, MailKeyRole.Primary, cancellationToken), now + keepPrevious, now, cancellationToken);
 
         return await GetAddressesAsync(teamKey, cancellationToken);
     }

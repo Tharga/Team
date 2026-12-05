@@ -146,6 +146,10 @@ it retires.
   moment end with one key.
 - `RotateKeyAsync` makes a new primary and keeps the old one as the secondary for `RetirementPeriod` (default 90
   days). A secondary from an earlier rotation retires at once.
+- `RotateKeyRetiringPreviousAsync` makes a new primary and **retires the old one at once**, for an address that
+  leaked or attracts spam: the team keeps no secondary, and mail to the old address goes to the postmaster as
+  `RetiredKey` from that moment. It is a method of its own, under the same `mailbox:manage`, so the audit shows the
+  old address was stopped at once rather than retired after the period.
 - Mail to a secondary still reaches the team, marked `RetiringKey` with the retirement date, so the team can tell
   the sender the new address in time.
 - Retired keys are kept, never reissued: mail to an old address reaches the postmaster, never a team that drew the
@@ -255,7 +259,7 @@ under the same id.
 |---|---|---|
 | `mailbox:read` | Team | List and open the team's mail, see its addresses |
 | `mailbox:handle` | Team | Record what became of a mail |
-| `mailbox:manage` | Team | Issue and rotate the team's address, and set its own prefix |
+| `mailbox:manage` | Team | Issue and rotate the team's address (retiring the old one at once if asked), and set its own prefix |
 | `mailbox:postmaster:read` | System | List and open mail no team owns, and its files |
 | `mailbox:postmaster:manage` | System | Route such a mail to a team, or archive and restore it |
 
@@ -336,9 +340,10 @@ Both are in `Tharga.Team.Blazor` and take a `TimeTemplate` to render moments the
   tab whose header shows the count from `GetCountAsync()`. `RefreshAsync()` reads the list again for a host that
   hears of a change on another instance; the in-process notifier is listened to as before.
 - **`TeamMailAddressView`** — the selected team's address with a copy button, a retiring address as a warning with
-  its date, and changing the address only after a confirmation that says senders must be told. Where you allow team
-  prefixes, it shows the team's prefix with *Change prefix*, a dialog that offers OK only for a prefix of the right
-  shape. `AllowChange` hides creating and changing for a reader without `mailbox:manage`.
+  its date, and changing the address only after a confirmation that says senders must be told. The confirmation
+  offers to stop the current address at once, with a warning that mail to it will no longer reach the team. Where
+  you allow team prefixes, it shows the team's prefix with *Change prefix*, a dialog that offers OK only for a prefix
+  of the right shape. `AllowChange` hides creating and changing for a reader without `mailbox:manage`.
 
 A reader without the grant sees a refusal, never the data. Texts are in `PostmasterViewText` and
 `TeamMailAddressViewText`.

@@ -6,13 +6,18 @@ Branch: `feature/563-retire-previous-address` (from `master` at c792f682)
 
 - [x] 1. NuGet update: nothing new beyond the documented holds (checked earlier today; nothing merged since changed
       packages).
-- [~] 2. Failing tests first: the service (new primary, no secondary, the old key retired now, an older secondary too,
-      a team with no key, the prefix kept), routing to the retired key, the MongoDB rotation with now, the view and
-      dialog (unchecked rotates as before; checked shows the warning and retires at once; cancel does nothing).
-- [ ] 3. Service method and contract.
-- [ ] 4. `TeamMailRotateDialog`, the view, text keys.
-- [ ] 5. Docs.
-- [ ] 6. Full test suite.
+- [x] 2. Tests: `RetirePreviousAddressTests` (Email; seven: new primary and no secondary, an older secondary too, a
+      team with no key, mail to the old key to the postmaster as retired, the new key reaches the team, the prefix
+      kept, the audit attribute), one MongoDB rotation test with now, three view tests (the choice and its warning,
+      retiring at once, cancel). Written before the code; they could not compile without it.
+- [x] 3. `ITeamMailboxService.RotateKeyRetiringPreviousAsync` (`mailbox:manage`, audited as a change); the service
+      shares one rotation with `RotateKeyAsync`, keeping the previous key for the period or for none.
+- [x] 4. `TeamMailRotateDialog` replaces the plain confirmation: the same text and buttons, a checkbox to stop the
+      current address at once, and the warning when chosen (the accept turns red). Two text keys. The dialog guard's
+      floor of `Confirm` calls went from 20 to 15: it proves the scan works, and this confirmation is now a footer.
+- [x] 5. Docs: *Rotating*, the scope table and the view in `team-email.md`; the Email README line.
+      188 Email, 18 MongoDB, 1,702 Blazor and 46 Service tests of the touched areas pass on net10.0 and net11.0.
+- [~] 6. Full test suite.
 - [ ] 7. Close-out: NuGet re-check, archive `feature.md`, remove `plan/`, push, PR with `Closes #563`.
 
 ## Notes
