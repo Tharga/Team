@@ -23,7 +23,12 @@ Branch: `feature/568-invalidate-team-or-everyone` (from `master` at 6b182822)
       instances' notices), `TeamEntryInvalidatedEventArgs` (what a notice names). Guide: *When the answer changes*
       lists the three calls; *Several instances* says to copy both keys as they are and accept only your instances'
       notices. No README change.
-- [~] 6. Full test suite.
+- [x] 6. Full suite: 19,214 of 19,218 on net10.0 and net11.0. `UserSessionContractTests` (Service) asserted that a
+      notice with no user key fails to deserialize, the guard `required` gave; that is now the team or everyone notice,
+      so the contract says so (two theories) and the class passes, 34 of 34. The other two failures are timing-dependent
+      and unrelated, and pass on their own: `AnthropicChatClientFactoryTests.AnAddressThatCannotBeReached_IsSaidSo`
+      (fourth time this session) and `SupportAssistantLimitViewTests.ATeamLimitOfNone_IsKeptAsNone_WhenEdited`
+      (canceled once alone too, then passed twice on both targets).
 - [ ] 7. Close-out: NuGet re-check, archive `feature.md`, remove `plan/`, push, PR with `Closes #568`.
 
 ## Notes

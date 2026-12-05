@@ -144,6 +144,33 @@ public class UserSessionContractTests
 
         Assert.Null(args.TeamKey);
         Assert.False(args.FromRemote);
-        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<TeamEntryInvalidatedEventArgs>("{\"TeamKey\":\"acme\"}"));
+    }
+
+    /// <summary>
+    /// A notice with no user names a whole team, or everyone (Tharga/Team#568), so a relay that sends the arguments as they are carries it: it is no longer
+    /// refused for lacking a user, as it was while the user key was required.
+    /// </summary>
+    [Theory]
+    [InlineData("{\"TeamKey\":\"acme\"}", "acme")]
+    [InlineData("{\"UserKey\":null,\"TeamKey\":null,\"FromRemote\":true}", null)]
+    public void AnEntryNotificationWithNoUser_ReadsAsATeamOrEveryone(string json, string team)
+    {
+        var read = JsonSerializer.Deserialize<TeamEntryInvalidatedEventArgs>(json);
+
+        Assert.NotNull(read);
+        Assert.Null(read.UserKey);
+        Assert.Equal(team, read.TeamKey);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("acme")]
+    public void ATeamOrEveryoneNotification_SurvivesAJsonRoundTrip(string team)
+    {
+        var args = new TeamEntryInvalidatedEventArgs { UserKey = null, TeamKey = team, FromRemote = true };
+
+        var read = JsonSerializer.Deserialize<TeamEntryInvalidatedEventArgs>(JsonSerializer.Serialize(args));
+
+        Assert.Equal((null, team, true), (read.UserKey, read.TeamKey, read.FromRemote));
     }
 }
