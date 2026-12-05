@@ -24,7 +24,13 @@ internal static class MailRoute
             if (parsed == null) continue;
 
             var key = await findKey(parsed.Key);
-            if (key == null) return Postmaster(parsed.ItemKey, address, MailRouteReason.UnknownAddress);
+            if (key == null)
+            {
+                // Any hyphenated word reads like a team's prefix, so an unknown key read that way is not taken as ours: the next address decides.
+                if (parsed.ByTeamPrefix) continue;
+
+                return Postmaster(parsed.ItemKey, address, MailRouteReason.UnknownAddress);
+            }
             if (key.HasRetired(now)) return Postmaster(parsed.ItemKey, address, MailRouteReason.RetiredKey);
 
             return key.Role == MailKeyRole.Primary

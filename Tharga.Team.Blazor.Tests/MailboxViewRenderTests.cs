@@ -134,4 +134,72 @@ public class MailboxViewRenderTests : BunitContext
 
         Assert.DoesNotContain(view.FindAll("button"), b => b.TextContent.Contains("Create address"));
     }
+
+    // ---- a team's own prefix (Tharga/Team#563)
+
+    private static TeamMailAddresses WithPrefix(string prefix, int maxLength = 32) => new() { TeamKey = TeamKey, Primary = Primary, Prefix = prefix, PrefixMaxLength = maxLength };
+
+    [Fact]
+    public void WhereTheHostAllowsIt_TheTeamsPrefixIsShown_WithAWayToChangeIt()
+    {
+        var row = RenderAddress(WithPrefix("northschool"), out _).Find("[data-team-prefix]");
+
+        Assert.Contains("Address prefix", row.TextContent);
+        Assert.Contains("northschool", row.TextContent);
+        Assert.Contains("Change prefix", row.TextContent);
+    }
+
+    [Fact]
+    public void ATeamWithNoPrefix_IsShownAsHavingNone()
+    {
+        Assert.Contains("None", RenderAddress(WithPrefix(null), out _).Find("[data-team-prefix]").TextContent);
+    }
+
+    [Fact]
+    public void WithoutTheHostsLeave_NoPrefixIsOffered()
+    {
+        Assert.Empty(RenderAddress(WithPrefix(null, maxLength: 0), out _).FindAll("[data-team-prefix]"));
+    }
+
+    [Fact]
+    public void AReaderWhoMayNotChangeTheAddress_IsNotOfferedThePrefix()
+    {
+        Assert.Empty(RenderAddress(WithPrefix("northschool"), out _, allowChange: false).FindAll("[data-team-prefix]"));
+    }
+
+    [Fact]
+    public async Task ChangingThePrefix_OffersOkOnlyForOneOfTheRightShape_ThenSavesIt()
+    {
+        var view = RenderAddress(WithPrefix(null), out var mailbox);
+        var saved = WithPrefix("northschool") with { Primary = Primary with { Address = "northschool-8fjgthitwne3-case@example.app" } };
+        mailbox.Setup(x => x.SetPrefixAsync(TeamKey, "northschool", default)).ReturnsAsync(saved);
+        var dialogs = Render<RadzenDialog>();
+
+        await view.InvokeAsync(() => view.FindAll("button").First(b => b.TextContent.Contains("Change prefix")).Click());
+        Assert.Contains("Addresses with the previous prefix keep reaching the team.", dialogs.Markup);
+
+        await dialogs.InvokeAsync(() => dialogs.Find("[data-prefix-input]").Input("North School"));
+        Assert.NotEmpty(dialogs.FindAll("[data-prefix-invalid]"));
+        Assert.True(dialogs.Find("[data-prefix-ok]").HasAttribute("disabled"));
+
+        await dialogs.InvokeAsync(() => dialogs.Find("[data-prefix-input]").Input(" NorthSchool "));
+        Assert.Empty(dialogs.FindAll("[data-prefix-invalid]"));
+
+        await dialogs.InvokeAsync(() => dialogs.Find("[data-prefix-ok]").Click());
+
+        mailbox.Verify(x => x.SetPrefixAsync(TeamKey, "northschool", default), Times.Once);
+        view.WaitForAssertion(() => Assert.Contains("northschool-8fjgthitwne3-case@example.app", view.Markup));
+    }
+
+    [Fact]
+    public async Task CancellingThePrefixDialog_ChangesNothing()
+    {
+        var view = RenderAddress(WithPrefix(null), out var mailbox);
+        var dialogs = Render<RadzenDialog>();
+
+        await view.InvokeAsync(() => view.FindAll("button").First(b => b.TextContent.Contains("Change prefix")).Click());
+        await dialogs.InvokeAsync(() => dialogs.FindAll("button").Last(b => b.TextContent.Contains("Cancel")).Click());
+
+        mailbox.Verify(x => x.SetPrefixAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
 }

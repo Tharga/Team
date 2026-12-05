@@ -3,6 +3,7 @@ namespace Tharga.Team.Email.Tests.Mailbox;
 internal sealed class InMemoryTeamMailKeyStore : ITeamMailKeyStore
 {
     private readonly List<TeamMailKeyRecord> _keys = [];
+    private readonly Dictionary<string, string> _prefixes = [];
     private readonly Lock _lock = new();
 
     public bool RefuseNextIssue { get; set; }
@@ -65,7 +66,29 @@ internal sealed class InMemoryTeamMailKeyStore : ITeamMailKeyStore
 
     public Task DeleteForTeamAsync(string teamKey, CancellationToken cancellationToken = default)
     {
-        lock (_lock) _keys.RemoveAll(x => x.TeamKey == teamKey);
+        lock (_lock)
+        {
+            _keys.RemoveAll(x => x.TeamKey == teamKey);
+            _prefixes.Remove(teamKey);
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public Task<string> GetPrefixAsync(string teamKey, CancellationToken cancellationToken = default)
+    {
+        lock (_lock) return Task.FromResult(_prefixes.GetValueOrDefault(teamKey));
+    }
+
+    public Task SetPrefixAsync(string teamKey, string prefix, CancellationToken cancellationToken = default)
+    {
+        lock (_lock)
+        {
+            if (_keys.All(x => x.TeamKey != teamKey)) throw new InvalidOperationException($"Team {teamKey} has no mail keys to set a prefix on.");
+
+            _prefixes[teamKey] = prefix;
+        }
+
         return Task.CompletedTask;
     }
 }

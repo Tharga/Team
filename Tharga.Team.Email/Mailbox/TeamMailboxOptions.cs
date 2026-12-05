@@ -5,7 +5,7 @@ namespace Tharga.Team.Email.Mailbox;
 /// </summary>
 public class TeamMailboxOptions
 {
-    /// <summary>The domain every team address is on, e.g. <c>fortdocs.app</c>. The catch-all mailbox receives the whole domain.</summary>
+    /// <summary>The domain every team address is on, e.g. <c>example.app</c>. The catch-all mailbox receives the whole domain.</summary>
     public string Domain { get; set; }
 
     /// <summary>Written before the key in the local part, e.g. <c>case-</c> for <c>case-{key}@…</c>; empty for none, which is how every address was made before this option existed.</summary>
@@ -20,6 +20,17 @@ public class TeamMailboxOptions
     /// retirement period. They are only read, never made: every address shown or sent is in the configured format.
     /// </summary>
     public List<TeamMailAddressFormat> AcceptedFormats { get; set; } = [];
+
+    /// <summary>
+    /// Lets a team choose its own prefix, <c>{teamprefix}-{key}{Suffix}@{Domain}</c>, in place of <see cref="Prefix"/> (Tharga/Team#563). Off by default:
+    /// the word a team picks appears on your domain, so allow it only where that is fine.
+    /// </summary>
+    /// <remarks>
+    /// While it is on, an address of the form <c>{word}-{key}</c> routes by its key whatever the word, so changing a prefix strands no address, and an
+    /// unknown key read that way is not taken as ours. Turned off again, every team gets your format back and addresses made with a team's prefix no longer
+    /// route; the prefixes are kept for when it is turned on.
+    /// </remarks>
+    public bool AllowTeamPrefix { get; set; }
 
     /// <summary>How many characters a key has. Twelve lowercase letters and digits is about 62 bits.</summary>
     public int KeyLength { get; set; } = 12;

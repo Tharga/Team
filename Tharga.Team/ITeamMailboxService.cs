@@ -36,6 +36,15 @@ public interface ITeamMailboxService
     [RequireScope(MailboxScopes.Manage, Audit = AuditMode.Change)]
     Task<TeamMailAddresses> RotateKeyAsync(string teamKey, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Sets the team's own address prefix, <c>{prefix}-{key}@domain</c>, or clears it when null or empty (Tharga/Team#563), issuing the team's first key
+    /// when it has none. Addresses with a previous prefix keep reaching the team: mail is routed by the key.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The host does not let teams choose a prefix (<see cref="TeamMailAddresses.PrefixMaxLength"/> is 0).</exception>
+    /// <exception cref="ArgumentException">The prefix does not have the shape <see cref="TeamMailPrefix"/> describes, or is too long.</exception>
+    [RequireScope(MailboxScopes.Manage, Audit = AuditMode.Change)]
+    Task<TeamMailAddresses> SetPrefixAsync(string teamKey, string prefix, CancellationToken cancellationToken = default);
+
     /// <summary>A page of the team's mail, newest first.</summary>
     [RequireScope(MailboxScopes.Read)]
     Task<InboundMailPage> ListMailAsync(string teamKey, InboundMailFilter filter = InboundMailFilter.Unhandled, string cursor = null, int pageSize = 50, CancellationToken cancellationToken = default);

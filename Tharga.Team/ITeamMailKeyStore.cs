@@ -32,4 +32,14 @@ public interface ITeamMailKeyStore
 
     /// <summary>Removes every key the team has held, when the team itself is removed.</summary>
     Task DeleteForTeamAsync(string teamKey, CancellationToken cancellationToken = default);
+
+    /// <summary>The team's own address prefix (Tharga/Team#563), or null when it has none. A store that keeps none says none.</summary>
+    Task<string> GetPrefixAsync(string teamKey, CancellationToken cancellationToken = default) => Task.FromResult<string>(null);
+
+    /// <summary>
+    /// Keeps the team's own address prefix, or clears it when null, without touching its keys. Called only for a team that holds a key. A store that
+    /// keeps no prefixes refuses, so a host's own store written before team prefixes keeps compiling and says what it lacks.
+    /// </summary>
+    Task SetPrefixAsync(string teamKey, string prefix, CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException($"This {nameof(ITeamMailKeyStore)} keeps no team prefixes; implement {nameof(GetPrefixAsync)} and {nameof(SetPrefixAsync)} to let teams choose one.");
 }
