@@ -23,10 +23,15 @@ Branch: `feature/606-dialog-ok-labels` (from `master` at 34d289b1)
 - [x] 5. `UserEmailDialogRenderTests` translates the new OK key; `MemberRolesAndScopesTests` finds the button by its
       key's default. Docs: *Dialog buttons* in `implementation-guide.md` under *Finding every key you can override*.
       1,556 dialog, label, catalogue and affected render tests pass on net10.0 and net11.0.
-- [~] 6. Full test suite.
+- [x] 6. Full test suite: 19,158 of 19,158 passed on net10.0 and net11.0 (the label scan adds a case per source file).
 - [ ] 7. Close-out: NuGet re-check, archive `feature.md`, remove `plan/`, push, PR with `Closes #606`.
 
 ## Notes
+
+## Last session (2026-12-05)
+
+Steps 1-6 done and committed (`12e7c1c3`); not pushed. The user chose to include B and leave C as is. Next: push for
+the user to try, or the step-7 close-out on their word. Release notes drafted in the session scratchpad. No PR yet.
 
 ## README / docs changes needed
 
