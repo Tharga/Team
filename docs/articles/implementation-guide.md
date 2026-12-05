@@ -2680,6 +2680,11 @@ keeps an API key from getting it from the level) and `description`. Only what yo
 - **Calling `Override` again** for the same scope adds to the earlier call, and a value passed again replaces it.
 - `Override` can also be called on the `ScopeRegistry` directly, for a host that builds its own.
 
+**A module's default scope gives way to yours.** A module registering a scope that a host may register too uses
+`RegisterDefault`: your own `Register` (or `RegisterGrantOnly`) of that name replaces it, whether it runs before or
+after the module, and the scope keeps its place in the catalogue. `mcp:discover`, from `mcp.AddTeam()`, is one, so the
+order of `AddThargaTeam` and `AddThargaMcp` does not matter for it. A module of your own can do the same.
+
 #### The pre-3.14 alternative
 
 Before `RegisterGrantOnly` existed, the same authorization outcome was reached by **not registering the scope
