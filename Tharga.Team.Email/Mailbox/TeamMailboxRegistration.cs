@@ -45,12 +45,16 @@ public static class TeamMailboxRegistration
             RequireFormatFit($"{nameof(TeamMailboxOptions.AcceptedFormats)} {nameof(TeamMailAddressFormat.Suffix)}", format.Suffix);
         }
 
+        if (options.AllowTeamPrefix && TeamMailPrefix.MaxLengthFor(options.KeyLength, options.Suffix) == 0)
+            throw new InvalidOperationException($"{nameof(TeamMailboxOptions)}.{nameof(TeamMailboxOptions.AllowTeamPrefix)} is on, but a key of {options.KeyLength} and the suffix leave no room for a team prefix in the 64 characters before the '@'.");
+
         services.Configure<TeamMailboxOptions>(x =>
         {
             x.Domain = options.Domain;
             x.Prefix = options.Prefix ?? string.Empty;
             x.AcceptedFormats = [.. (options.AcceptedFormats ?? []).Select(f => new TeamMailAddressFormat { Prefix = f.Prefix ?? string.Empty, Suffix = f.Suffix ?? string.Empty })];
             x.Suffix = options.Suffix ?? string.Empty;
+            x.AllowTeamPrefix = options.AllowTeamPrefix;
             x.KeyLength = options.KeyLength;
             x.RetirementPeriod = options.RetirementPeriod;
             x.PostmasterRetention = options.PostmasterRetention;

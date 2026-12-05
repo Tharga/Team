@@ -14,4 +14,10 @@ public record TeamMailAddresses
     public TeamMailKey Primary { get; init; }
 
     public TeamMailKey Secondary { get; init; }
+
+    /// <summary>The team's own prefix, written before its key in every address (Tharga/Team#563); null when the host's format is used.</summary>
+    public string Prefix { get; init; }
+
+    /// <summary>The longest prefix the team may choose (<see cref="TeamMailPrefix"/>); 0 when the host does not let teams choose one.</summary>
+    public int PrefixMaxLength { get; init; }
 }

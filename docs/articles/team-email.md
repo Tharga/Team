@@ -104,6 +104,39 @@ builder.Services.AddThargaTeamMailbox(o =>
   syntax; startup says so rather than leave addresses that never route. The key is letters and digits only, so a
   hyphen in a prefix or suffix cannot be mistaken for part of a key.
 
+#### A team's own prefix
+
+A team can have its address read as its own: `{teamprefix}-{key}{suffix}@{domain}`, for example
+`northschool-8fjgthitwne3@example.app`. It is **off unless you allow it**, because the word a team picks appears on your
+domain:
+
+```csharp
+builder.Services.AddThargaTeamMailbox(o =>
+{
+    o.Domain = "example.app";
+    o.AllowTeamPrefix = true;
+});
+```
+
+- **Set under `mailbox:manage`**: `ITeamMailboxService.SetPrefixAsync(teamKey, prefix)`, audited, or *Change prefix* in
+  `TeamMailAddressView`. Null or empty clears it, back to your `Prefix`. Setting one issues the team's first key when it
+  has none. `TeamMailAddresses.Prefix` is the team's prefix and `PrefixMaxLength` the longest it may be (0 when you have
+  not allowed prefixes).
+- **The shape**: lowercase letters, digits and hyphens, starting and ending with a letter or digit, at most 32
+  characters and short enough that the part before the `@` stays within 64. What is typed is trimmed and lowercased.
+  `TeamMailPrefix` checks it, so a host's own form can check the same.
+- **It takes the place of your `Prefix`** in every address the service returns (the primary, a retiring secondary and
+  item addresses); your `Suffix` stays.
+- **Routing goes by the key.** With prefixes allowed, any `{word}-{key}` address reaches the team whose key it is,
+  whatever the word, so **changing a prefix strands nothing**: addresses with the previous one keep working for as long
+  as the key does. To have an old address stop working, rotate the key. An address read this way whose key nobody
+  holds is not taken as ours, so the envelope's next address decides, as for any address that is not ours.
+- **Storage.** `ITeamMailKeyStore.GetPrefixAsync` and `SetPrefixAsync`; `Tharga.Team.MongoDB` keeps the prefix on the
+  team's key document, written apart from the keys so it can neither undo a rotation nor make one fail. A store of your
+  own written before team prefixes keeps compiling: it has none, and refuses to keep one.
+- **Turning it off again** gives every team your format back, and addresses made with a team's prefix no longer route.
+  The prefixes are kept for when it is turned on.
+
 ### Rotating
 
 A team holds at most two keys: the **primary**, used for everything new, and a **secondary**, still accepted until
@@ -222,7 +255,7 @@ under the same id.
 |---|---|---|
 | `mailbox:read` | Team | List and open the team's mail, see its addresses |
 | `mailbox:handle` | Team | Record what became of a mail |
-| `mailbox:manage` | Team | Issue and rotate the team's address |
+| `mailbox:manage` | Team | Issue and rotate the team's address, and set its own prefix |
 | `mailbox:postmaster:read` | System | List and open mail no team owns, and its files |
 | `mailbox:postmaster:manage` | System | Route such a mail to a team, or archive and restore it |
 
@@ -303,8 +336,9 @@ Both are in `Tharga.Team.Blazor` and take a `TimeTemplate` to render moments the
   tab whose header shows the count from `GetCountAsync()`. `RefreshAsync()` reads the list again for a host that
   hears of a change on another instance; the in-process notifier is listened to as before.
 - **`TeamMailAddressView`** — the selected team's address with a copy button, a retiring address as a warning with
-  its date, and changing the address only after a confirmation that says senders must be told. `AllowChange`
-  hides creating and changing for a reader without `mailbox:manage`.
+  its date, and changing the address only after a confirmation that says senders must be told. Where you allow team
+  prefixes, it shows the team's prefix with *Change prefix*, a dialog that offers OK only for a prefix of the right
+  shape. `AllowChange` hides creating and changing for a reader without `mailbox:manage`.
 
 A reader without the grant sees a refusal, never the data. Texts are in `PostmasterViewText` and
 `TeamMailAddressViewText`.

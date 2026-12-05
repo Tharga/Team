@@ -47,6 +47,19 @@ internal sealed class MongoTeamMailKeyStore(ITeamMailKeysCollection collection) 
         if (result?.Before == null) throw new InvalidOperationException($"The mail keys of team {teamKey} changed while they were being rotated; nothing was rotated.");
     }
 
+    public async Task<string> GetPrefixAsync(string teamKey, CancellationToken cancellationToken = default) =>
+        (await collection.GetOneAsync(x => x.TeamKey == teamKey))?.Prefix;
+
+    // A field of its own, so the write needs no revision: a rotation sets only the keys and the revision, and neither write undoes the other.
+    public async Task SetPrefixAsync(string teamKey, string prefix, CancellationToken cancellationToken = default)
+    {
+        var result = await collection.UpdateOneAsync(
+            Builders<TeamMailKeysEntity>.Filter.Eq(x => x.TeamKey, teamKey),
+            Builders<TeamMailKeysEntity>.Update.Set(x => x.Prefix, prefix));
+
+        if (result?.Before == null) throw new InvalidOperationException($"Team {teamKey} has no mail keys to set a prefix on.");
+    }
+
     public async Task DeleteForTeamAsync(string teamKey, CancellationToken cancellationToken = default)
     {
         var entity = await collection.GetOneAsync(x => x.TeamKey == teamKey);

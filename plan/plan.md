@@ -6,18 +6,26 @@ Branch: `feature/563-team-mail-prefix` (from `master` at 3ff2baf3)
 
 - [x] 1. NuGet update: nothing new beyond the documented holds (checked at #606's close-out today; nothing merged since
       changed packages).
-- [~] 2. Failing tests first: `TeamMailPrefix` (shape, normalising, length); addresses (made with a team prefix; read
-      through any prefix only when allowed; suffix and accepted formats; flagged as read through a team prefix);
-      routing (unknown key through a team prefix leaves the next address to decide; live and retired keys); the
-      service (set, clear, refuse when not allowed or malformed, issue the first key, every address uses it, the
-      contract reports it); MongoDB (set and get; the write leaves keys and revision alone); the contract shape;
-      the view and its dialog.
-- [ ] 3. `TeamMailPrefix`, `TeamMailAddress` and `MailRoute`.
-- [ ] 4. Store port (`GetPrefixAsync` / `SetPrefixAsync` with defaults), MongoDB, the test store.
-- [ ] 5. Service, `ITeamMailboxService.SetPrefixAsync`, `TeamMailAddresses.Prefix` / `PrefixMaxLength`, the option.
-- [ ] 6. View and dialog, text keys.
-- [ ] 7. Docs: `team-email.md`, the Email README.
-- [ ] 8. Full test suite.
+- [x] 2. Tests: `TeamMailPrefixTests` (Email; 57 per target: shape, normalising, room left by key and suffix;
+      making; reading any prefix only when allowed, suffixes and accepted formats, look-alikes refused; routing; the
+      service; the registration keeps the switch and refuses a format with no room; a store with no prefixes),
+      three in `TeamMailKeyStoreTests` (MongoDB), six in `MailboxViewRenderTests`. Written before the code; they
+      could not compile without it.
+- [x] 3. `TeamMailPrefix` (core, public: `Normalize`, `IsValid`, `MaxLengthFor`, `MaxLength` 32). `TeamMailAddress`
+      takes a team prefix (`{prefix}-`) and reads `{word}-{key}{suffix}` as a last resort when allowed, flagged
+      `ByTeamPrefix`. `MailRoute` skips an unknown key read that way, so the next address decides.
+- [x] 4. `ITeamMailKeyStore.GetPrefixAsync` / `SetPrefixAsync` with defaults (none; refuses). MongoDB:
+      `TeamMailKeysEntity.Prefix`, set by a write filtered on the team only that sets nothing else. Test store too.
+- [x] 5. `ITeamMailboxService.SetPrefixAsync` (`mailbox:manage`, audited): refuses when not allowed or malformed,
+      issues the first key, stores the normalised prefix. `TeamMailAddresses.Prefix` / `PrefixMaxLength`; every
+      address uses the prefix while allowed. `TeamMailboxOptions.AllowTeamPrefix`, copied by the registration, which
+      refuses a key length and suffix that leave no room. The options' example domain is now `example.app`.
+- [x] 6. `TeamMailAddressView`: the prefix row with *Change prefix* when allowed and `AllowChange`;
+      `TeamMailPrefixDialog` (OK only for a valid prefix, Cancel last; passes the dialog guards). Nine text keys in
+      `TeamMailAddressViewText`.
+- [x] 7. Docs: *A team's own prefix* in `team-email.md`, the scope table and the view; a line in the Email README.
+      304 Email, 16 MongoDB, 1,690 Blazor and 46 Service tests of the touched areas pass on net10.0 and net11.0.
+- [~] 8. Full test suite.
 - [ ] 9. Close-out: NuGet re-check, archive `feature.md`, remove `plan/`, push, PR with `Refs #563`.
 
 ## Notes

@@ -1,3 +1,4 @@
+using System.Reflection;
 using MongoDB.Bson.Serialization;
 using MongoDB.Driver;
 using NSubstitute;
@@ -75,5 +76,57 @@ public class TeamMailKeyStoreTests
 
         Assert.True(indices.Single(x => x.Options.Name == "Keys_Key").Options.Unique);
         Assert.True(indices.Single(x => x.Options.Name == "TeamKey").Options.Unique);
+    }
+
+    // ---- a team's own prefix (Tharga/Team#563)
+
+    private static EntityChangeResult<T> Changed<T>(T before)
+        => (EntityChangeResult<T>)Activator.CreateInstance(typeof(EntityChangeResult<T>), BindingFlags.NonPublic | BindingFlags.Instance, null, [before, before], null);
+
+    private static string Rendered(FilterDefinition<TeamMailKeysEntity> filter)
+        => filter.Render(new RenderArgs<TeamMailKeysEntity>(BsonSerializer.LookupSerializer<TeamMailKeysEntity>(), BsonSerializer.SerializerRegistry)).ToString();
+
+    private static string Rendered(UpdateDefinition<TeamMailKeysEntity> update)
+        => update.Render(new RenderArgs<TeamMailKeysEntity>(BsonSerializer.LookupSerializer<TeamMailKeysEntity>(), BsonSerializer.SerializerRegistry)).ToString();
+
+    /// <summary>A prefix is a field of its own: written without the keys or the revision, so it can neither undo a rotation nor make one fail.</summary>
+    [Fact]
+    public async Task APrefix_IsWrittenOnTheTeamsDocument_LeavingItsKeysAndRevisionAlone()
+    {
+        var collection = Substitute.For<ITeamMailKeysCollection>();
+        FilterDefinition<TeamMailKeysEntity> filter = null;
+        UpdateDefinition<TeamMailKeysEntity> update = null;
+        collection.UpdateOneAsync(Arg.Do<FilterDefinition<TeamMailKeysEntity>>(x => filter = x), Arg.Do<UpdateDefinition<TeamMailKeysEntity>>(x => update = x))
+            .Returns(Changed(new TeamMailKeysEntity { TeamKey = "team-a", Keys = [Key("primary", MailKeyRole.Primary)], Revision = 4 }));
+
+        await new MongoTeamMailKeyStore(collection).SetPrefixAsync("team-a", "northschool");
+
+        Assert.Contains("\"TeamKey\" : \"team-a\"", Rendered(filter));
+        Assert.DoesNotContain("Revision", Rendered(filter));
+        Assert.Contains("\"Prefix\" : \"northschool\"", Rendered(update));
+        Assert.DoesNotContain("Keys", Rendered(update));
+        Assert.DoesNotContain("Revision", Rendered(update));
+    }
+
+    [Fact]
+    public async Task APrefix_ForATeamWithNoKeys_IsRefused()
+    {
+        var collection = Substitute.For<ITeamMailKeysCollection>();
+        collection.UpdateOneAsync(Arg.Any<FilterDefinition<TeamMailKeysEntity>>(), Arg.Any<UpdateDefinition<TeamMailKeysEntity>>())
+            .Returns((EntityChangeResult<TeamMailKeysEntity>)null);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => new MongoTeamMailKeyStore(collection).SetPrefixAsync("team-a", "northschool"));
+    }
+
+    [Fact]
+    public async Task ThePrefix_IsReadFromTheTeamsDocument_AndIsNoneForATeamWithout()
+    {
+        var collection = Substitute.For<ITeamMailKeysCollection>();
+        collection.GetOneAsync(Arg.Any<System.Linq.Expressions.Expression<Func<TeamMailKeysEntity, bool>>>())
+            .Returns(new TeamMailKeysEntity { TeamKey = "team-a", Keys = [Key("primary", MailKeyRole.Primary)], Prefix = "northschool" }, (TeamMailKeysEntity)null);
+        var store = new MongoTeamMailKeyStore(collection);
+
+        Assert.Equal("northschool", await store.GetPrefixAsync("team-a"));
+        Assert.Null(await store.GetPrefixAsync("team-b"));
     }
 }

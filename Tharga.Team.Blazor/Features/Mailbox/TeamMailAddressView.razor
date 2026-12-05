@@ -8,7 +8,8 @@
 @inject IJSRuntime JsRuntime
 
 @* A team's mail address. Reading it needs mailbox:read and changing it mailbox:manage; the service checks both,
-   so a reader without the grant gets a refusal rather than an address. *@
+   so a reader without the grant gets a refusal rather than an address. Where the host lets teams choose a prefix, one who may change the address
+   can change it too (Tharga/Team#563). *@
 
 @if (!_ready)
 {
@@ -49,6 +50,16 @@ else
                 <RadzenButton Icon="content_copy" Variant="Variant.Text" Size="ButtonSize.Small" title="@_text[TeamMailAddressViewText.Copy]"
                               aria-label="@_text[TeamMailAddressViewText.Copy]" Click="@(() => CopyAsync(_addresses.Primary.Address))" />
             </RadzenStack>
+
+            @if (AllowChange && _addresses.PrefixMaxLength > 0)
+            {
+                <RadzenStack Orientation="Orientation.Horizontal" Gap="0.5rem" AlignItems="AlignItems.Center" data-team-prefix>
+                    <RadzenText TextStyle="TextStyle.Body2" class="rz-m-0">
+                        @_text[TeamMailAddressViewText.PrefixLabel]: <strong>@(_addresses.Prefix ?? _text[TeamMailAddressViewText.PrefixNone])</strong>
+                    </RadzenText>
+                    <RadzenButton Text="@_text[TeamMailAddressViewText.ChangePrefix]" Icon="edit" Variant="Variant.Text" Size="ButtonSize.Small" Click="ChangePrefixAsync" Disabled="_busy" />
+                </RadzenStack>
+            }
 
             @if (_addresses.Secondary != null)
             {
@@ -150,6 +161,19 @@ else
         {
             _busy = false;
         }
+    }
+
+    private async Task ChangePrefixAsync()
+    {
+        var changed = await DialogService.OpenAsync<TeamMailPrefixDialog>(_text[TeamMailAddressViewText.PrefixDialogTitle],
+            new Dictionary<string, object>
+            {
+                { nameof(TeamMailPrefixDialog.TeamKey), _teamKey },
+                { nameof(TeamMailPrefixDialog.CurrentPrefix), _addresses.Prefix },
+                { nameof(TeamMailPrefixDialog.MaxLength), _addresses.PrefixMaxLength }
+            });
+
+        if (changed is TeamMailAddresses addresses) _addresses = addresses;
     }
 
     private async Task CopyAsync(string address)

@@ -1,7 +1,8 @@
 namespace Tharga.Team.Blazor.Framework;
 
 /// <summary>
-/// Localizable strings rendered by <c>TeamMailAddressView</c> — a team's mail address, and changing it.
+/// Localizable strings rendered by <c>TeamMailAddressView</c> — a team's mail address, and changing it — and by <c>TeamMailPrefixDialog</c>, where a team
+/// chooses its own address prefix (Tharga/Team#563).
 /// </summary>
 public static class TeamMailAddressViewText
 {
@@ -36,9 +37,30 @@ public static class TeamMailAddressViewText
 
     public static readonly TextKey NotPermitted = new("team.mailbox.address.notPermitted", "You do not have access to the team's mail address.");
 
+    /// <summary>Followed by the team's own prefix, or <see cref="PrefixNone"/>.</summary>
+    public static readonly TextKey PrefixLabel = new("team.mailbox.address.prefix", "Address prefix");
+
+    public static readonly TextKey PrefixNone = new("team.mailbox.address.prefix.none", "None");
+
+    public static readonly TextKey ChangePrefix = new("team.mailbox.address.prefix.change", "Change prefix");
+
+    public static readonly TextKey PrefixDialogTitle = new("team.mailbox.address.prefix.title", "Address prefix");
+
+    public static readonly TextKey PrefixHelp = new("team.mailbox.address.prefix.help", "Written before the team's key, so the address reads as the team's own. Addresses with the previous prefix keep reaching the team. Leave it empty for none.");
+
+    public static readonly TextKey PrefixField = new("team.mailbox.address.prefix.field", "Prefix");
+
+    /// <summary><c>{0}</c> is the longest prefix allowed.</summary>
+    public static readonly TextKey PrefixInvalid = new("team.mailbox.address.prefix.invalid", "Use lowercase letters, digits and hyphens, starting and ending with a letter or digit, at most {0} characters.");
+
+    public static readonly TextKey PrefixOk = new("team.mailbox.address.prefix.ok", "OK");
+
+    public static readonly TextKey PrefixCancel = new("team.mailbox.address.prefix.cancel", "Cancel");
+
     public static readonly TextKey[] All =
     [
         Title, Explanation, NoAddress, Issue, Copy, Copied, Previous, RetiresOn, Rotate, ConfirmRotateTitle,
-        ConfirmRotateBody, ConfirmRotateAccept, ConfirmRotateCancel, SelectTeam, NotPermitted
+        ConfirmRotateBody, ConfirmRotateAccept, ConfirmRotateCancel, SelectTeam, NotPermitted, PrefixLabel, PrefixNone, ChangePrefix,
+        PrefixDialogTitle, PrefixHelp, PrefixField, PrefixInvalid, PrefixOk, PrefixCancel
     ];
 }

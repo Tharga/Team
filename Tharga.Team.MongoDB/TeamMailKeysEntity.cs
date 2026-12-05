@@ -18,4 +18,7 @@ public record TeamMailKeysEntity : EntityBase
 
     /// <summary>Raised by every change, and required unchanged by the next, so concurrent rotations cannot both apply.</summary>
     public int Revision { get; init; }
+
+    /// <summary>The team's own address prefix (Tharga/Team#563); null for the host's format. Written on its own, never with the keys.</summary>
+    public string Prefix { get; init; }
 }

@@ -1,0 +1,78 @@
+@using Tharga.Team.Blazor.Framework
+@inject ITeamMailboxService Mailbox
+@inject DialogService DialogService
+@inject IThargaTextProvider TextProvider
+
+@*
+    A team chooses its own address prefix (Tharga/Team#563). The shape is checked here as the service checks it, so OK is only offered for a prefix the
+    service takes; the service still checks mailbox:manage and audits the change. Closes with the team's addresses once saved, or nothing when cancelled.
+*@
+<RadzenStack Gap="1rem">
+    <RadzenText TextStyle="TextStyle.Body2" class="rz-m-0">@_text[TeamMailAddressViewText.PrefixHelp]</RadzenText>
+
+    <div>
+        <RadzenLabel Component="Prefix" Text="@_text[TeamMailAddressViewText.PrefixField]" />
+        <RadzenTextBox Name="Prefix" Value="@_typed" @oninput="@(e => _typed = e.Value?.ToString())" Disabled="@_busy" Style="width: 100%;" data-prefix-input />
+        @if (!Acceptable)
+        {
+            <span class="validation-message" data-prefix-invalid>@_text.Format(TeamMailAddressViewText.PrefixInvalid, MaxLength)</span>
+        }
+    </div>
+
+    <span class="validation-message" data-error>@_error</span>
+
+    <RadzenStack Orientation="Orientation.Horizontal" JustifyContent="JustifyContent.Right" Gap="0.5rem">
+        <RadzenButton Text="@_text[TeamMailAddressViewText.PrefixOk]" ButtonStyle="ButtonStyle.Primary" Click="@SaveAsync" Disabled="@(_busy || !Acceptable)" data-prefix-ok />
+        <RadzenButton Text="@_text[TeamMailAddressViewText.PrefixCancel]" ButtonStyle="ButtonStyle.Light" Click="@(() => DialogService.Close(null))" />
+    </RadzenStack>
+</RadzenStack>
+
+@code {
+    /// <summary>The team whose prefix is set.</summary>
+    [Parameter] public string TeamKey { get; set; }
+
+    /// <summary>The team's prefix now, shown to be edited; null for none.</summary>
+    [Parameter] public string CurrentPrefix { get; set; }
+
+    /// <summary>The longest prefix the host's addresses leave room for (<see cref="TeamMailAddresses.PrefixMaxLength"/>).</summary>
+    [Parameter] public int MaxLength { get; set; }
+
+    private TextSet _text = TextSet.Empty;
+    private string _typed;
+    private string _error;
+    private bool _busy;
+
+    /// <summary>Nothing clears the prefix; anything else must have the shape the service takes.</summary>
+    private bool Acceptable => TeamMailPrefix.Normalize(_typed) is not { } prefix || TeamMailPrefix.IsValid(prefix, MaxLength);
+
+    protected override async Task OnInitializedAsync()
+    {
+        _text = await TextProvider.ResolveAsync(TeamMailAddressViewText.All);
+        _typed = CurrentPrefix;
+    }
+
+    private async Task SaveAsync()
+    {
+        if (!Acceptable) return;
+
+        _busy = true;
+        _error = null;
+
+        try
+        {
+            DialogService.Close(await Mailbox.SetPrefixAsync(TeamKey, TeamMailPrefix.Normalize(_typed)));
+        }
+        catch (UnauthorizedAccessException)
+        {
+            _error = _text[TeamMailAddressViewText.NotPermitted];
+        }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException)
+        {
+            _error = e.Message;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

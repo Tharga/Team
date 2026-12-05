@@ -39,24 +39,29 @@ internal sealed class TeamMailboxService : ITeamMailboxService, ITeamMailboxProv
 
     private DateTime Now => _time.GetUtcNow().UtcDateTime;
 
+    /// <summary>The longest prefix a team may choose; 0 when the host does not let teams choose one.</summary>
+    private int PrefixMaxLength => _options.AllowTeamPrefix ? TeamMailPrefix.MaxLengthFor(_options.KeyLength, _options.Suffix) : 0;
+
     public async Task<TeamMailAddresses> GetAddressesAsync(string teamKey, CancellationToken cancellationToken = default)
     {
         var now = Now;
         var held = (await _keys.GetForTeamAsync(teamKey, cancellationToken)).Where(x => !x.HasRetired(now)).ToArray();
 
+        // A prefix kept while the host allowed them is not used once it does not.
+        var prefix = _options.AllowTeamPrefix ? await _keys.GetPrefixAsync(teamKey, cancellationToken) : null;
+
         return new TeamMailAddresses
         {
             TeamKey = teamKey,
-            Primary = ToContract(held.FirstOrDefault(x => x.Role == MailKeyRole.Primary)),
-            Secondary = ToContract(held.Where(x => x.Role == MailKeyRole.Secondary).OrderByDescending(x => x.CreatedAt).FirstOrDefault())
+            Primary = ToContract(held.FirstOrDefault(x => x.Role == MailKeyRole.Primary), prefix),
+            Secondary = ToContract(held.Where(x => x.Role == MailKeyRole.Secondary).OrderByDescending(x => x.CreatedAt).FirstOrDefault(), prefix),
+            Prefix = prefix,
+            PrefixMaxLength = PrefixMaxLength
         };
     }
 
-    public async Task<string> GetItemAddressAsync(string teamKey, string itemKey, CancellationToken cancellationToken = default)
-    {
-        var primary = (await GetAddressesAsync(teamKey, cancellationToken)).Primary;
-        return primary == null ? null : TeamMailAddress.ForItem(primary.Key, itemKey, _options);
-    }
+    public async Task<string> GetItemAddressAsync(string teamKey, string itemKey, CancellationToken cancellationToken = default) =>
+        ItemAddressOf(await GetAddressesAsync(teamKey, cancellationToken), itemKey);
 
     public async Task<TeamMailAddresses> EnsureKeyAsync(string teamKey, CancellationToken cancellationToken = default)
     {
@@ -68,11 +73,11 @@ internal sealed class TeamMailboxService : ITeamMailboxService, ITeamMailboxProv
         return await GetAddressesAsync(teamKey, cancellationToken);
     }
 
-    public async Task<string> EnsureItemAddressAsync(string teamKey, string itemKey, CancellationToken cancellationToken = default)
-    {
-        var primary = (await EnsureKeyAsync(teamKey, cancellationToken)).Primary;
-        return primary == null ? null : TeamMailAddress.ForItem(primary.Key, itemKey, _options);
-    }
+    public async Task<string> EnsureItemAddressAsync(string teamKey, string itemKey, CancellationToken cancellationToken = default) =>
+        ItemAddressOf(await EnsureKeyAsync(teamKey, cancellationToken), itemKey);
+
+    private string ItemAddressOf(TeamMailAddresses addresses, string itemKey) =>
+        addresses.Primary == null ? null : TeamMailAddress.ForItem(addresses.Primary.Key, itemKey, _options, addresses.Prefix);
 
     public async Task<TeamMailAddresses> RotateKeyAsync(string teamKey, CancellationToken cancellationToken = default)
     {
@@ -81,6 +86,21 @@ internal sealed class TeamMailboxService : ITeamMailboxService, ITeamMailboxProv
 
         var now = Now;
         await _keys.RotateAsync(teamKey, await NewKeyAsync(teamKey, MailKeyRole.Primary, cancellationToken), now + _options.RetirementPeriod, now, cancellationToken);
+
+        return await GetAddressesAsync(teamKey, cancellationToken);
+    }
+
+    public async Task<TeamMailAddresses> SetPrefixAsync(string teamKey, string prefix, CancellationToken cancellationToken = default)
+    {
+        if (!_options.AllowTeamPrefix)
+            throw new InvalidOperationException($"Teams may not choose their own address prefix: {nameof(TeamMailboxOptions)}.{nameof(TeamMailboxOptions.AllowTeamPrefix)} is off.");
+
+        var normalized = TeamMailPrefix.Normalize(prefix);
+        if (normalized != null && !TeamMailPrefix.IsValid(normalized, PrefixMaxLength))
+            throw new ArgumentException($"'{prefix}' cannot be a team's address prefix: use lowercase letters, digits and hyphens, starting and ending with a letter or digit, at most {PrefixMaxLength} characters.", nameof(prefix));
+
+        await EnsureKeyAsync(teamKey, cancellationToken);
+        await _keys.SetPrefixAsync(teamKey, normalized, cancellationToken);
 
         return await GetAddressesAsync(teamKey, cancellationToken);
     }
@@ -130,7 +150,7 @@ internal sealed class TeamMailboxService : ITeamMailboxService, ITeamMailboxProv
         throw new InvalidOperationException($"No unused mail key was found in {UniqueKeyAttempts} attempts; the key length is too short for the number of keys held.");
     }
 
-    private TeamMailKey ToContract(TeamMailKeyRecord record) => record == null
+    private TeamMailKey ToContract(TeamMailKeyRecord record, string prefix) => record == null
         ? null
-        : new TeamMailKey { Key = record.Key, Role = record.Role, Address = TeamMailAddress.For(record.Key, _options), CreatedAt = record.CreatedAt, RetiresAt = record.RetiresAt };
+        : new TeamMailKey { Key = record.Key, Role = record.Role, Address = TeamMailAddress.For(record.Key, _options, prefix), CreatedAt = record.CreatedAt, RetiresAt = record.RetiresAt };
 }
