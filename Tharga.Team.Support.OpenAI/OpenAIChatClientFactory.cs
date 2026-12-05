@@ -24,8 +24,11 @@ namespace Tharga.Team.Support.OpenAI;
 /// as words, never as the exception, and never with the key.
 /// </para>
 /// </remarks>
-internal sealed class OpenAIChatClientFactory(IHttpClientFactory httpClients, OpenAISupportOptions options) : ISupportChatClientFactory
+/// <param name="time">The clock the list deadline is kept on; the system's when none is given (Tharga/Team#618).</param>
+internal sealed class OpenAIChatClientFactory(IHttpClientFactory httpClients, OpenAISupportOptions options, TimeProvider time = null) : ISupportChatClientFactory
 {
+    private readonly TimeProvider _time = time ?? TimeProvider.System;
+
     internal const string HttpClientName = "Tharga.Team.Support.OpenAI";
     internal static readonly TimeSpan ListTimeout = TimeSpan.FromSeconds(15);
 
@@ -59,8 +62,8 @@ internal sealed class OpenAIChatClientFactory(IHttpClientFactory httpClients, Op
 
     public async Task<SupportAiModelList> ListModelsAsync(SupportAiEndpoint endpoint, CancellationToken cancellationToken = default)
     {
-        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        deadline.CancelAfter(ListTimeout);
+        using var timeout = new CancellationTokenSource(ListTimeout, _time);
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeout.Token);
 
         try
         {

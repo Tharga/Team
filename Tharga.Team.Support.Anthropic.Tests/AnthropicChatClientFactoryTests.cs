@@ -26,6 +26,7 @@ public class AnthropicChatClientFactoryTests
         """;
 
     private readonly FakeServer _server = new();
+    private readonly ManualClock _clock = new();
 
     /// <summary>Anthropic's catalog: id, display name, type and <c>created_at</c>.</summary>
     private const string AnthropicModels = """
@@ -135,6 +136,21 @@ public class AnthropicChatClientFactoryTests
         Assert.Equal(AnthropicChatClientFactory.Unreachable, (await Factory().ListModelsAsync(Endpoint())).Problem);
     }
 
+    /// <summary>The deadline is the factory's clock, not the machine's: here it passes only when the test moves the clock on (Tharga/Team#618).</summary>
+    [Fact]
+    public async Task AProviderThatDoesNotAnswerInTime_IsSaidSo()
+    {
+        _server.Hang();
+        var listing = Factory().ListModelsAsync(Endpoint());
+        await _server.Arrived;
+
+        _clock.Advance(AnthropicChatClientFactory.ListTimeout - TimeSpan.FromMilliseconds(1));
+        Assert.False(listing.IsCompleted);
+
+        _clock.Advance(TimeSpan.FromMilliseconds(1));
+        Assert.Equal(AnthropicChatClientFactory.TooSlow, (await listing).Problem);
+    }
+
     [Fact]
     public async Task AKeyThatMayUseNoModel_IsSaidSo()
     {
@@ -225,7 +241,7 @@ public class AnthropicChatClientFactoryTests
         var services = new ServiceCollection();
         services.AddHttpClient(AnthropicChatClientFactory.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => _server);
 
-        return new AnthropicChatClientFactory(services.BuildServiceProvider().GetRequiredService<IHttpClientFactory>(), options);
+        return new AnthropicChatClientFactory(services.BuildServiceProvider().GetRequiredService<IHttpClientFactory>(), options, _clock);
     }
 
     private sealed record SeenRequest(HttpMethod Method, Uri Uri, Dictionary<string, string> Headers, string Body);
@@ -244,6 +260,8 @@ public class AnthropicChatClientFactoryTests
         private HttpStatusCode _status = HttpStatusCode.OK;
         private string _body = "{}";
         private Exception _failure;
+        private bool _hang;
+        private readonly TaskCompletionSource _arrived = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public List<SeenRequest> Requests { get; } = [];
 
@@ -255,6 +273,11 @@ public class AnthropicChatClientFactoryTests
 
         public void Fail(Exception failure) => _failure = failure;
 
+        /// <summary>Takes the request and never answers it, until the caller gives up; <see cref="Arrived"/> completes once it is taken.</summary>
+        public void Hang() => _hang = true;
+
+        public Task Arrived => _arrived.Task;
+
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             var headers = request.Headers.ToDictionary(x => x.Key.ToLowerInvariant(), x => string.Join(",", x.Value));
@@ -262,6 +285,11 @@ public class AnthropicChatClientFactoryTests
             Requests.Add(new SeenRequest(request.Method, request.RequestUri, headers, body));
 
             if (_failure != null) throw _failure;
+            if (_hang)
+            {
+                _arrived.TrySetResult();
+                await Task.Delay(Timeout.Infinite, cancellationToken);
+            }
 
             return new HttpResponseMessage(_status) { Content = new StringContent(_body, Encoding.UTF8, "application/json") };
         }
