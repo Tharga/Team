@@ -27,6 +27,19 @@ public class TeamMailKeyStoreTests
         Assert.Single(rotated, x => x.Role == MailKeyRole.Primary);
     }
 
+    /// <summary>Retiring the previous address at once (Tharga/Team#563) is the same single write, with the old primary retiring now.</summary>
+    [Fact]
+    public void Rotating_WithTheOldPrimaryRetiringNow_LeavesNoKeyButTheNewOneAccepted()
+    {
+        var keys = new[] { Key("primary", MailKeyRole.Primary), Key("secondary", MailKeyRole.Secondary, Now.AddDays(30)) };
+
+        var rotated = TeamMailKeyRotation.Rotate(keys, Key("fresh", MailKeyRole.Primary), Now, Now);
+
+        Assert.Equal(Now, rotated.Single(x => x.Key == "primary").RetiresAt);
+        Assert.Equal(Now, rotated.Single(x => x.Key == "secondary").RetiresAt);
+        Assert.Equal(["fresh"], rotated.Where(x => x.RetiresAt is not { } retires || retires > Now).Select(x => x.Key));
+    }
+
     [Fact]
     public void Rotating_KeepsRetiredKeysAsTheyWere()
     {

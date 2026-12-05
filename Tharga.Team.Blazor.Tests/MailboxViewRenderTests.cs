@@ -20,6 +20,7 @@ public class MailboxViewRenderTests : BunitContext
     private static readonly DateTime Now = new(2026, 10, 15, 12, 0, 0, DateTimeKind.Utc);
 
     private static readonly TeamMailKey Primary = new() { Key = "8fjgthitwne3", Role = MailKeyRole.Primary, Address = "8fjgthitwne3-case@fortdocs.app", CreatedAt = Now };
+    private static readonly TeamMailKey Fresh = new() { Key = "newkey000000", Role = MailKeyRole.Primary, Address = "newkey000000-case@example.app", CreatedAt = Now };
     private static readonly TeamMailKey Retiring = new() { Key = "oldkey000000", Role = MailKeyRole.Secondary, Address = "oldkey000000-case@fortdocs.app", CreatedAt = Now.AddDays(-200), RetiresAt = Now.AddDays(30) };
 
     private void Common()
@@ -38,6 +39,7 @@ public class MailboxViewRenderTests : BunitContext
         mailbox.Setup(x => x.GetAddressesAsync(TeamKey, default)).ReturnsAsync(addresses);
         mailbox.Setup(x => x.EnsureKeyAsync(TeamKey, default)).ReturnsAsync(new TeamMailAddresses { TeamKey = TeamKey, Primary = Primary });
         mailbox.Setup(x => x.RotateKeyAsync(TeamKey, default)).ReturnsAsync(new TeamMailAddresses { TeamKey = TeamKey, Primary = Primary, Secondary = Retiring });
+        mailbox.Setup(x => x.RotateKeyRetiringPreviousAsync(TeamKey, default)).ReturnsAsync(new TeamMailAddresses { TeamKey = TeamKey, Primary = Fresh });
 
         var team = new Mock<ITeam>();
         team.SetupGet(x => x.Key).Returns(TeamKey);
@@ -98,6 +100,58 @@ public class MailboxViewRenderTests : BunitContext
         await dialogs.InvokeAsync(() => dialogs.FindAll("button").Last(b => b.TextContent.Contains("Change address")).Click());
 
         mailbox.Verify(x => x.RotateKeyAsync(TeamKey, default), Times.Once);
+        mailbox.Verify(x => x.RotateKeyRetiringPreviousAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    // ---- stopping the current address at once (Tharga/Team#563)
+
+    [Fact]
+    public async Task ChangingTheAddress_OffersToStopTheCurrentOneAtOnce_WarningOnlyWhenChosen()
+    {
+        var view = RenderAddress(new TeamMailAddresses { TeamKey = TeamKey, Primary = Primary }, out _);
+        var dialogs = Render<RadzenDialog>();
+
+        await view.InvokeAsync(() => view.FindAll("button").First(b => b.TextContent.Contains("Change address")).Click());
+
+        Assert.Contains("Stop accepting the current address at once", dialogs.Markup);
+        Assert.Empty(dialogs.FindAll("[data-retire-now-warning]"));
+
+        await dialogs.InvokeAsync(() => dialogs.FindComponent<RadzenCheckBox<bool>>().Instance.ValueChanged.InvokeAsync(true));
+
+        Assert.Contains("will no longer reach the team", dialogs.Find("[data-retire-now-warning]").TextContent);
+    }
+
+    [Fact]
+    public async Task StoppingTheCurrentAddressAtOnce_RetiresItInTheSameChange()
+    {
+        var view = RenderAddress(new TeamMailAddresses { TeamKey = TeamKey, Primary = Primary }, out var mailbox);
+        var dialogs = Render<RadzenDialog>();
+
+        await view.InvokeAsync(() => view.FindAll("button").First(b => b.TextContent.Contains("Change address")).Click());
+        await dialogs.InvokeAsync(() => dialogs.FindComponent<RadzenCheckBox<bool>>().Instance.ValueChanged.InvokeAsync(true));
+        await dialogs.InvokeAsync(() => dialogs.FindAll("button").Last(b => b.TextContent.Contains("Change address")).Click());
+
+        mailbox.Verify(x => x.RotateKeyRetiringPreviousAsync(TeamKey, default), Times.Once);
+        mailbox.Verify(x => x.RotateKeyAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        view.WaitForAssertion(() =>
+        {
+            Assert.Contains("newkey000000-case@example.app", view.Markup);
+            Assert.DoesNotContain(Primary.Address, view.Markup);
+        });
+    }
+
+    [Fact]
+    public async Task CancellingTheChange_ChangesNothing_EvenWithTheStopChosen()
+    {
+        var view = RenderAddress(new TeamMailAddresses { TeamKey = TeamKey, Primary = Primary }, out var mailbox);
+        var dialogs = Render<RadzenDialog>();
+
+        await view.InvokeAsync(() => view.FindAll("button").First(b => b.TextContent.Contains("Change address")).Click());
+        await dialogs.InvokeAsync(() => dialogs.FindComponent<RadzenCheckBox<bool>>().Instance.ValueChanged.InvokeAsync(true));
+        await dialogs.InvokeAsync(() => dialogs.FindAll("button").Last(b => b.TextContent.Contains("Cancel")).Click());
+
+        mailbox.Verify(x => x.RotateKeyAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        mailbox.Verify(x => x.RotateKeyRetiringPreviousAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]

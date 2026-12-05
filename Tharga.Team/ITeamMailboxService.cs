@@ -37,6 +37,18 @@ public interface ITeamMailboxService
     Task<TeamMailAddresses> RotateKeyAsync(string teamKey, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Makes a new primary key and retires the current one at once, with any secondary, for an address that leaked or attracts spam
+    /// (Tharga/Team#563). No secondary is kept, so the team has the new address only.
+    /// </summary>
+    /// <remarks>
+    /// Mail to a retired key goes to the postmaster as retired, never dropped, so it can still be routed to the team by hand. A method of its own
+    /// rather than a choice on <see cref="RotateKeyAsync"/>, so the audit, which records the method, shows that the old address was stopped at once.
+    /// A team with no key gets its first.
+    /// </remarks>
+    [RequireScope(MailboxScopes.Manage, Audit = AuditMode.Change)]
+    Task<TeamMailAddresses> RotateKeyRetiringPreviousAsync(string teamKey, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Sets the team's own address prefix, <c>{prefix}-{key}@domain</c>, or clears it when null or empty (Tharga/Team#563), issuing the team's first key
     /// when it has none. Addresses with a previous prefix keep reaching the team: mail is routed by the key.
     /// </summary>

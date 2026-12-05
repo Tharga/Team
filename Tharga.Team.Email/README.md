@@ -36,7 +36,7 @@ builder.Services.AddThargaTeamMailbox(o =>
 builder.Services.AddScoped<IInboundMailContentStore, MyBlobContentStore>();
 ```
 
-- **An opaque, rotatable key per team** — a primary, and a secondary still accepted until it retires.
+- **An opaque, rotatable key per team** — a primary, and a secondary still accepted until it retires, or retired at once when an address leaked.
 - **The address format is yours**: `Prefix` and `Suffix` around the key (`case-{key}@…`), and `AcceptedFormats` lists earlier formats that still route, so changing the format does not strand addresses already handed out. Only the configured format is ever made.
 - **A team's own prefix, if you allow it** (`AllowTeamPrefix`): `northschool-{key}@…`, set under `mailbox:manage` and audited. Mail is routed by the key, so changing a prefix strands no address.
 - **One catch-all mailbox**, each mail routed by the address it was delivered to; what no team owns goes to the **postmaster** (`IPostmasterService`, system scopes), never dropped — routed to a team, or archived without routing and restored, and read with its files through `GetBodyAsync` and `OpenAttachmentAsync`.

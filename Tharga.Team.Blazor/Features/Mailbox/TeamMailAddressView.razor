@@ -137,21 +137,14 @@ else
 
     private async Task RotateAsync()
     {
-        var confirmed = await DialogService.Confirm(
-            _text[TeamMailAddressViewText.ConfirmRotateBody],
-            _text[TeamMailAddressViewText.ConfirmRotateTitle],
-            new ConfirmOptions
-            {
-                OkButtonText = _text[TeamMailAddressViewText.ConfirmRotateAccept],
-                CancelButtonText = _text[TeamMailAddressViewText.ConfirmRotateCancel]
-            });
-
-        if (confirmed != true) return;
+        if (await DialogService.OpenAsync<TeamMailRotateDialog>(_text[TeamMailAddressViewText.ConfirmRotateTitle]) is not bool retireNow) return;
 
         _busy = true;
         try
         {
-            _addresses = await Mailbox.RotateKeyAsync(_teamKey);
+            _addresses = retireNow
+                ? await Mailbox.RotateKeyRetiringPreviousAsync(_teamKey)
+                : await Mailbox.RotateKeyAsync(_teamKey);
         }
         catch (UnauthorizedAccessException)
         {

@@ -1,0 +1,39 @@
+@using Tharga.Team.Blazor.Framework
+@inject DialogService DialogService
+@inject IThargaTextProvider TextProvider
+
+@*
+    Confirms changing a team's mail address, with the choice to stop the current one at once (Tharga/Team#563) and a plain warning of what that
+    does. Closes with whether the current address is to stop at once, or nothing when cancelled; the view makes the change, so the service's scope
+    check, audit and refusal are handled where they were.
+*@
+<RadzenStack Gap="1rem">
+    <RadzenText TextStyle="TextStyle.Body2" class="rz-m-0">@_text[TeamMailAddressViewText.ConfirmRotateBody]</RadzenText>
+
+    <RadzenStack Orientation="Orientation.Horizontal" Gap="0.5rem" AlignItems="AlignItems.Center">
+        <RadzenCheckBox TValue="bool" @bind-Value="_retireNow" Name="retireNow" />
+        <RadzenLabel Component="retireNow" Text="@_text[TeamMailAddressViewText.RetireNowOption]" />
+    </RadzenStack>
+
+    @if (_retireNow)
+    {
+        <RadzenAlert AlertStyle="AlertStyle.Warning" Variant="Variant.Flat" Shade="Shade.Lighter" AllowClose="false" class="rz-m-0" data-retire-now-warning>
+            @_text[TeamMailAddressViewText.RetireNowWarning]
+        </RadzenAlert>
+    }
+
+    <RadzenStack Orientation="Orientation.Horizontal" JustifyContent="JustifyContent.Right" Gap="0.5rem">
+        <RadzenButton Text="@_text[TeamMailAddressViewText.ConfirmRotateAccept]" ButtonStyle="@(_retireNow ? ButtonStyle.Danger : ButtonStyle.Primary)" Click="@(() => DialogService.Close(_retireNow))" />
+        <RadzenButton Text="@_text[TeamMailAddressViewText.ConfirmRotateCancel]" ButtonStyle="ButtonStyle.Light" Click="@(() => DialogService.Close(null))" />
+    </RadzenStack>
+</RadzenStack>
+
+@code {
+    private TextSet _text = TextSet.Empty;
+    private bool _retireNow;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _text = await TextProvider.ResolveAsync(TeamMailAddressViewText.All);
+    }
+}

@@ -33,6 +33,12 @@ public static class TeamMailAddressViewText
 
     public static readonly TextKey ConfirmRotateCancel = new("team.mailbox.address.confirmRotate.cancel", "Cancel");
 
+    /// <summary>The choice, when changing the address, to stop the current one at once instead of after a while (Tharga/Team#563).</summary>
+    public static readonly TextKey RetireNowOption = new("team.mailbox.address.confirmRotate.retireNow", "Stop accepting the current address at once");
+
+    /// <summary>Shown once <see cref="RetireNowOption"/> is chosen.</summary>
+    public static readonly TextKey RetireNowWarning = new("team.mailbox.address.confirmRotate.retireNowWarning", "Mail sent to the current address will no longer reach the team, from now on. It goes to the postmaster instead of being lost. Use this when the address has leaked or attracts spam.");
+
     public static readonly TextKey SelectTeam = new("team.mailbox.address.selectTeam", "Select a team to see its mail address.");
 
     public static readonly TextKey NotPermitted = new("team.mailbox.address.notPermitted", "You do not have access to the team's mail address.");
@@ -60,7 +66,7 @@ public static class TeamMailAddressViewText
     public static readonly TextKey[] All =
     [
         Title, Explanation, NoAddress, Issue, Copy, Copied, Previous, RetiresOn, Rotate, ConfirmRotateTitle,
-        ConfirmRotateBody, ConfirmRotateAccept, ConfirmRotateCancel, SelectTeam, NotPermitted, PrefixLabel, PrefixNone, ChangePrefix,
+        ConfirmRotateBody, ConfirmRotateAccept, ConfirmRotateCancel, RetireNowOption, RetireNowWarning, SelectTeam, NotPermitted, PrefixLabel, PrefixNone, ChangePrefix,
         PrefixDialogTitle, PrefixHelp, PrefixField, PrefixInvalid, PrefixOk, PrefixCancel
     ];
 }
