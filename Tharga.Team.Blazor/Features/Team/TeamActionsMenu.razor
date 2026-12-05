@@ -197,7 +197,10 @@
     /// </summary>
     private async Task LeaveTeam()
     {
-        var response = await DialogService.Confirm(Text.Format(TeamComponentText.ConfirmLeaveTeam, Team.Name));
+        var response = await DialogService.Confirm(
+            Text.Format(TeamComponentText.ConfirmLeaveTeam, Team.Name),
+            Text[TeamComponentText.ConfirmLeaveTeamTitle],
+            new ConfirmOptions { OkButtonText = Text[TeamComponentText.ConfirmLeaveTeamAccept], CancelButtonText = Text[TeamComponentText.Cancel] });
         if (response != true) return;
 
         await TeamDirectoryService.LeaveTeamAsync(Team.Key);
@@ -249,7 +252,10 @@
 
     private async Task DeleteTeam()
     {
-        var response = await DialogService.Confirm(Text.Format(TeamComponentText.ConfirmDeleteTeam, Team.Name));
+        var response = await DialogService.Confirm(
+            Text.Format(TeamComponentText.ConfirmDeleteTeam, Team.Name),
+            Text[TeamComponentText.ConfirmDeleteTeamTitle],
+            new ConfirmOptions { OkButtonText = Text[TeamComponentText.ConfirmDeleteTeamAccept], CancelButtonText = Text[TeamComponentText.Cancel] });
         if (response != true) return;
 
         await TeamManagementService.DeleteTeamAsync(Team.Key);

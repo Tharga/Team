@@ -56,8 +56,10 @@ public static class UserNameDialogText
     public static readonly TextKey DirectoryWriteWarning = new("team.userName.directoryWriteWarning",
         "This changes the user's account in {0}, not only in this application.");
 
+    /// <summary>No longer shown: both steps say <see cref="Ok"/> since Tharga/Team#606. Kept so a host's translation of it still compiles.</summary>
     public static readonly TextKey Save = new("team.userName.save", "Save");
 
+    /// <summary>The confirming button, on both steps.</summary>
     public static readonly TextKey Ok = new("team.userName.ok", "OK");
 
     /// <summary>Every key here, for the component building its <see cref="TextSet"/>.</summary>

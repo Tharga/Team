@@ -11,9 +11,11 @@ Labels are text keys, so a host can override any of them; this changes the defau
 ### A. Custom dialogs: `Save` becomes `OK` (the issue as filed)
 
 - `UserNameDialog` step 1: uses its existing `team.userName.ok`, the key step 2 already uses.
-- `UserEmailDialog`, `MemberRolesAndScopesDialog`, `SystemApiKeyScopesDialog`: a new `…ok` key each, as `TeamDialog`,
-  `AssignOwnerDialog` and `UserNameDialog` already have. `SystemApiKeyScopesDialog` shares `team.apiKeys.save` with
-  the page `ApiKeyView`, whose `Save` button stays.
+- `UserEmailDialog`, `MemberRolesAndScopesDialog`: a new `…ok` key each, as `TeamDialog`, `AssignOwnerDialog` and
+  `UserNameDialog` already have.
+- The two API key edit dialogs, `SystemApiKeyScopesDialog` and the one `ApiKeyView` builds inline for a team's key:
+  one new `team.apiKeys.ok`. (The survey took the inline one for a page; it is a dialog, so both uses of
+  `team.apiKeys.save` change.)
 - The `…save` keys no longer shown stay as fields (a host's translation code may reference them), documented as unused.
 - Transfer ownership keeps `Transfer`: the owner gives the team away, and the button is already styled as a warning.
 
@@ -50,7 +52,7 @@ Swapping the hand-rolled cancels for the shared `CancelButton`; `Save` buttons o
 
 ## Acceptance criteria
 
-- The four `Save` dialogs say `OK` by default; the page `ApiKeyView` still says `Save`.
+- The five `Save` dialogs say `OK` by default.
 - No `DialogService.Confirm` falls back to Radzen's labels; the destructive ones name the action.
 - The guard fails on a dialog that says `Save` or a `Confirm` with no labels, and passes on the current sources.
 - Full test suite passes.

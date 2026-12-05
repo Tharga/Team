@@ -133,20 +133,30 @@ public static class ApiKeyViewText
 
     public static readonly TextKey ConfirmRegenerateTitle = new("team.apiKeys.confirmRegenerateTitle", "Confirm regenerate API key");
 
+    /// <summary>The confirming button: the action's verb, since the old key stops working (Tharga/Team#606).</summary>
+    public static readonly TextKey ConfirmRegenerateAccept = new("team.apiKeys.confirmRegenerateAccept", "Regenerate");
+
     /// <summary><c>{0}</c> is the key's name.</summary>
     public static readonly TextKey ConfirmLock = new("team.apiKeys.confirmLock", "The {0} key will be locked. After that, it cannot be retrieved.");
 
     public static readonly TextKey ConfirmLockTitle = new("team.apiKeys.confirmLockTitle", "Confirm lock API key");
+
+    public static readonly TextKey ConfirmLockAccept = new("team.apiKeys.confirmLockAccept", "OK");
 
     /// <summary><c>{0}</c> is the key's name.</summary>
     public static readonly TextKey ConfirmDisable = new("team.apiKeys.confirmDisable", "Disable API key '{0}'? It stops working immediately, and keeps its name, scopes, roles and history so it can be enabled again.");
 
     public static readonly TextKey ConfirmDisableTitle = new("team.apiKeys.confirmDisableTitle", "Confirm disable");
 
+    public static readonly TextKey ConfirmDisableAccept = new("team.apiKeys.confirmDisableAccept", "OK");
+
     /// <summary><c>{0}</c> is the key's name.</summary>
     public static readonly TextKey ConfirmDelete = new("team.apiKeys.confirmDelete", "Delete API key '{0}'? This cannot be undone.");
 
     public static readonly TextKey ConfirmDeleteTitle = new("team.apiKeys.confirmDeleteTitle", "Confirm delete");
+
+    /// <summary>The confirming button: the action's verb, since a deleted key cannot be brought back (Tharga/Team#606).</summary>
+    public static readonly TextKey ConfirmDeleteAccept = new("team.apiKeys.confirmDeleteAccept", "Delete");
 
     public static readonly TextKey Deleted = new("team.apiKeys.deleted", "API key deleted");
 
@@ -162,6 +172,10 @@ public static class ApiKeyViewText
 
     public static readonly TextKey ScopeOverrides = new("team.apiKeys.scopeOverrides", "Scope Overrides");
 
+    /// <summary>The edit dialogs' confirming button, for the team's keys and the system's (Tharga/Team#606).</summary>
+    public static readonly TextKey Ok = new("team.apiKeys.ok", "OK");
+
+    /// <summary>No longer shown: the edit dialogs say <see cref="Ok"/> since Tharga/Team#606. Kept so a host's translation of it still compiles.</summary>
     public static readonly TextKey Save = new("team.apiKeys.save", "Save");
 
     public static readonly TextKey Cancel = new("team.apiKeys.cancel", "Cancel");
@@ -179,8 +193,8 @@ public static class ApiKeyViewText
         ScopeFromOverride, ScopeFromAccessLevel, ScopeFromRole,
         KeyNamePlaceholder, Roles, ExpiryDate, Create, Created, CreateFailed, RevealTitle, ScopesLater, RolesLater, RolesAndScopesLater,
         Copy, ShowValue, HideValue, AuditLog, EditRolesAndScopes, Lock, Enable, Disable, Refresh, Delete,
-        Copied, ConfirmRegenerate, ConfirmRegenerateTitle, ConfirmLock, ConfirmLockTitle, ConfirmDisable, ConfirmDisableTitle,
-        ConfirmDelete, ConfirmDeleteTitle, Deleted, DeleteFailed, AuditLogTitle,
-        EditTitle, ScopeOverrides, Save, Cancel, Updated, UpdateFailed
+        Copied, ConfirmRegenerate, ConfirmRegenerateTitle, ConfirmRegenerateAccept, ConfirmLock, ConfirmLockTitle, ConfirmLockAccept,
+        ConfirmDisable, ConfirmDisableTitle, ConfirmDisableAccept, ConfirmDelete, ConfirmDeleteTitle, ConfirmDeleteAccept, Deleted, DeleteFailed, AuditLogTitle,
+        EditTitle, ScopeOverrides, Ok, Save, Cancel, Updated, UpdateFailed
     ];
 }

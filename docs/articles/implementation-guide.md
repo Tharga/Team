@@ -415,6 +415,13 @@ It is discovered by reflection over the toolkit's catalogues, so a key added in 
 without you doing anything — and a test of your own over `ThargaTextKeys.All` will tell you when one arrives
 that you have not translated yet.
 
+#### Dialog buttons
+
+The built-in dialogs say **OK** on an ordinary confirmation and name the action on one that cannot be taken
+back (*Delete*, *Remove member*, *Leave team*, *Regenerate*, *Transfer*), or that is an action of its own
+(*Send*, *Approve*, *Archive*). Cancel is always the rightmost button. Every confirmation passes its own title
+and button labels as text keys, so none falls back to Radzen's English *Confirm*, *Ok* and *Cancel*.
+
 #### Coverage — what a provider actually reaches today
 
 **Every surface Tharga/Team#204 names is now fully routed.** Registering a provider still does not

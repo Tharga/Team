@@ -122,6 +122,7 @@ public static class UsersListViewText
     public static readonly TextKey ConfirmDisable = new("team.usersList.confirmDisable",
         "Disable {0}? They are signed out shortly and cannot sign in again, but keep their teams and history so this can be undone.");
     public static readonly TextKey ConfirmDisableTitle = new("team.usersList.confirmDisableTitle", "Confirm disable user");
+    public static readonly TextKey ConfirmDisableAccept = new("team.usersList.confirmDisableAccept", "OK");
 
     public static readonly TextKey UserDisabled = new("team.usersList.userDisabled", "User disabled");
     public static readonly TextKey UserEnabled = new("team.usersList.userEnabled", "User enabled");
@@ -205,7 +206,7 @@ public static class UsersListViewText
         CopyDirectoryId, TeamMemberships, ColumnTeam, ShowThisTeam, ColumnRole, ColumnState, IconTitle,
         RenameTitle, ChangeEmailTitle, AuditLogTitle, AuditSubjectTitle, Cancel, UserDisabledDetail,
         UserEnabledDetail, RenamedLocallyTitle, VerificationFailed,
-        CannotDisableSelfTitle, CannotDisableSelfDetail, ConfirmDisable, ConfirmDisableTitle, UserDisabled,
+        CannotDisableSelfTitle, CannotDisableSelfDetail, ConfirmDisable, ConfirmDisableTitle, ConfirmDisableAccept, UserDisabled,
         UserEnabled, CouldNotDisable, CouldNotEnable, DisabledTooltip, DisabledByTooltip,
         CannotDeleteSelfTitle, CannotDeleteSelfDetail, DeleteUserTitle, DeletedLocallyTitle,
         DirectoryDeleteIncomplete, UserDeleted, DeleteFailed, RemovedFromOneTeam, RemovedFromManyTeams,

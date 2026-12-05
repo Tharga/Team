@@ -164,7 +164,7 @@ public class MemberRolesAndScopesTests : BunitContext
     }
 
     private static Task SaveAsync(IRenderedComponent<MemberRolesAndScopesDialog> dialog)
-        => dialog.InvokeAsync(() => dialog.FindComponents<RadzenButton>().Single(x => x.Instance.Text == "Save").Instance.Click.InvokeAsync(null));
+        => dialog.InvokeAsync(() => dialog.FindComponents<RadzenButton>().Single(x => x.Instance.Text == TeamComponentText.EditRolesAndScopesOk.Default).Instance.Click.InvokeAsync(null));
 
     // --- the grid ---
 

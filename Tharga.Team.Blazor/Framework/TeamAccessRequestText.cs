@@ -40,6 +40,9 @@ public static class TeamAccessRequestText
 
     public static readonly TextKey Deny = new("team.accessRequest.deny", "Deny");
 
+    /// <summary>The cancel button of the approval's confirmation.</summary>
+    public static readonly TextKey Cancel = new("team.accessRequest.cancel", "Cancel");
+
     public static readonly TextKey ApproveTitle = new("team.accessRequest.approveTitle", "Approve access request");
 
     /// <summary>{0} = the consent roles, {1} = access level, {2} = team name, {3} = duration phrase.</summary>
@@ -99,7 +102,7 @@ public static class TeamAccessRequestText
     public static readonly TextKey[] All =
     [
         Title, RequestAccess, RequestAccessDescription, YourPendingRequest, Withdraw, AccessLevel, Duration, Message, Send, Sent,
-        RequestLine, Approve, Deny, ApproveTitle, ApproveWarning, Approved, Denied, Withdrawn, Failed,
+        RequestLine, Approve, Deny, Cancel, ApproveTitle, ApproveWarning, Approved, Denied, Withdrawn, Failed,
         ForOneHour, ForHours, ForOneDay, ForDays, WithNoEnd,
         ChoiceOneHour, ChoiceEightHours, ChoiceOneDay, ChoiceOneWeek, ChoiceThirtyDays, ChoiceNoEnd,
         TemporaryConsent, NoAccess, Notifications, NothingWaiting, YourRequestFor, AwaitingItem
