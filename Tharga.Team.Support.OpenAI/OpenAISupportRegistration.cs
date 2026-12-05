@@ -29,7 +29,7 @@ public static class OpenAISupportRegistration
 
         services.AddHttpClient(OpenAIChatClientFactory.HttpClientName);
         services.RemoveAll<OpenAIChatClientFactory>();
-        services.AddSingleton(sp => new OpenAIChatClientFactory(sp.GetRequiredService<IHttpClientFactory>(), options));
+        services.AddSingleton(sp => new OpenAIChatClientFactory(sp.GetRequiredService<IHttpClientFactory>(), options, sp.GetService<TimeProvider>()));
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ISupportChatClientFactory, OpenAIChatClientFactory>(sp => sp.GetRequiredService<OpenAIChatClientFactory>()));
 
         return services;

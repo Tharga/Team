@@ -29,7 +29,7 @@ public static class AnthropicSupportRegistration
 
         services.AddHttpClient(AnthropicChatClientFactory.HttpClientName);
         services.RemoveAll<AnthropicChatClientFactory>();
-        services.AddSingleton(sp => new AnthropicChatClientFactory(sp.GetRequiredService<IHttpClientFactory>(), options));
+        services.AddSingleton(sp => new AnthropicChatClientFactory(sp.GetRequiredService<IHttpClientFactory>(), options, sp.GetService<TimeProvider>()));
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ISupportChatClientFactory, AnthropicChatClientFactory>(sp => sp.GetRequiredService<AnthropicChatClientFactory>()));
 
         return services;
