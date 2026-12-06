@@ -12,8 +12,8 @@ public class OutboundMailPolicyTests
 {
     private const string Subject = "You've been invited to join Acme";
     private const string Customer = "kund@kommun.se";
-    private const string Colleague = "anna@eplicta.se";
-    private const string Override = "test-inbox@eplicta.se";
+    private const string Colleague = "anna@fabrikam.se";
+    private const string Override = "test-inbox@fabrikam.se";
 
     private static OutboundMailPolicy Policy(string environment, string address = null, params string[] allowedDomains)
     {
@@ -42,7 +42,7 @@ public class OutboundMailPolicyTests
     [Fact]
     public void OutsideProduction_AnAllowedDomainIsMailedUnchanged()
     {
-        var decision = Policy(Environments.Staging, Override, "eplicta.se").Decide(Colleague, Subject);
+        var decision = Policy(Environments.Staging, Override, "fabrikam.se").Decide(Colleague, Subject);
 
         Assert.Equal(OutboundMailAction.Deliver, decision.Action);
         Assert.Equal(Colleague, decision.Recipient);
@@ -52,9 +52,9 @@ public class OutboundMailPolicyTests
     [Fact]
     public void SeveralDomainsCanBeAllowed()
     {
-        var policy = Policy(Environments.Staging, Override, "eplicta.se", "fortdocs.se");
+        var policy = Policy(Environments.Staging, Override, "fabrikam.se", "contoso.se");
 
-        Assert.Equal(OutboundMailAction.Deliver, policy.Decide("per@fortdocs.se", Subject).Action);
+        Assert.Equal(OutboundMailAction.Deliver, policy.Decide("per@contoso.se", Subject).Action);
         Assert.Equal(OutboundMailAction.Deliver, policy.Decide(Colleague, Subject).Action);
         Assert.Equal(OutboundMailAction.Redirect, policy.Decide(Customer, Subject).Action);
     }
@@ -63,7 +63,7 @@ public class OutboundMailPolicyTests
     [Fact]
     public void OutsideProduction_AnyoneElseIsRedirected_AndTheSubjectNamesTheIntendedRecipient()
     {
-        var decision = Policy(Environments.Staging, Override, "eplicta.se").Decide(Customer, Subject);
+        var decision = Policy(Environments.Staging, Override, "fabrikam.se").Decide(Customer, Subject);
 
         Assert.Equal(OutboundMailAction.Redirect, decision.Action);
         Assert.Equal(Override, decision.Recipient);
@@ -83,7 +83,7 @@ public class OutboundMailPolicyTests
     [Fact]
     public void OutsideProduction_WithOnlyAllowedDomains_OthersAreWithheld()
     {
-        var policy = Policy(Environments.Development, address: null, "eplicta.se");
+        var policy = Policy(Environments.Development, address: null, "fabrikam.se");
 
         Assert.Equal(OutboundMailAction.Deliver, policy.Decide(Colleague, Subject).Action);
         Assert.Equal(OutboundMailAction.Withhold, policy.Decide(Customer, Subject).Action);
@@ -111,7 +111,7 @@ public class OutboundMailPolicyTests
     [Fact]
     public void DomainsMatchCaseInsensitively()
     {
-        var decision = Policy(Environments.Staging, Override, "EPLICTA.se").Decide("Anna@Eplicta.SE", Subject);
+        var decision = Policy(Environments.Staging, Override, "FABRIKAM.se").Decide("Anna@Fabrikam.SE", Subject);
 
         Assert.Equal(OutboundMailAction.Deliver, decision.Action);
     }
@@ -120,16 +120,16 @@ public class OutboundMailPolicyTests
     [Fact]
     public void DomainsMatchExactly_NotSubdomainsOrSuffixes()
     {
-        var policy = Policy(Environments.Staging, Override, "eplicta.se");
+        var policy = Policy(Environments.Staging, Override, "fabrikam.se");
 
-        Assert.Equal(OutboundMailAction.Redirect, policy.Decide("anna@mail.eplicta.se", Subject).Action);
-        Assert.Equal(OutboundMailAction.Redirect, policy.Decide("anna@noteplicta.se", Subject).Action);
+        Assert.Equal(OutboundMailAction.Redirect, policy.Decide("anna@mail.fabrikam.se", Subject).Action);
+        Assert.Equal(OutboundMailAction.Redirect, policy.Decide("anna@notfabrikam.se", Subject).Action);
     }
 
     [Fact]
     public void AnAllowedDomainMayBeWrittenWithALeadingAt()
     {
-        var decision = Policy(Environments.Staging, Override, "@eplicta.se").Decide(Colleague, Subject);
+        var decision = Policy(Environments.Staging, Override, "@fabrikam.se").Decide(Colleague, Subject);
 
         Assert.Equal(OutboundMailAction.Deliver, decision.Action);
     }
@@ -137,10 +137,10 @@ public class OutboundMailPolicyTests
     [Fact]
     public void AnEntryHoldingSeveralDomains_AllowsEachOfThem()
     {
-        var policy = Policy("Staging", Override, "fortdocs.se,eplicta.se");
+        var policy = Policy("Staging", Override, "contoso.se,fabrikam.se");
 
         Assert.Equal(OutboundMailAction.Deliver, policy.Decide(Colleague, Subject).Action);
-        Assert.Equal(OutboundMailAction.Deliver, policy.Decide("lisa@fortdocs.se", Subject).Action);
+        Assert.Equal(OutboundMailAction.Deliver, policy.Decide("lisa@contoso.se", Subject).Action);
         Assert.Equal(OutboundMailAction.Redirect, policy.Decide(Customer, Subject).Action);
     }
 }

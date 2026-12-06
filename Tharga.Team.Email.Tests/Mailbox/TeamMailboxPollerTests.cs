@@ -7,7 +7,7 @@ namespace Tharga.Team.Email.Tests.Mailbox;
 public class TeamMailboxPollerTests
 {
     private static readonly DateTime Now = new(2026, 10, 15, 12, 0, 0, DateTimeKind.Utc);
-    private static readonly TeamMailboxOptions MailboxOptions = new() { Domain = "fortdocs.app", Suffix = "-case" };
+    private static readonly TeamMailboxOptions MailboxOptions = new() { Domain = "contoso.app", Suffix = "-case" };
 
     private readonly InMemoryTeamMailKeyStore _keys = new();
     private readonly InMemoryTeamMailStore _mail = new();
@@ -65,7 +65,7 @@ public class TeamMailboxPollerTests
         return new TeamMailboxPoller(services.BuildServiceProvider().GetRequiredService<IServiceScopeFactory>(), Options.Create(MailboxOptions));
     }
 
-    private static InboundMail Mail(uint uid) => new($"<m{uid}@example.org>", "anna@example.org", ["primarykey01-case@fortdocs.app"], "Hej", "Hej", new DateTimeOffset(Now), Uid: uid, Raw: [(byte)uid]);
+    private static InboundMail Mail(uint uid) => new($"<m{uid}@example.org>", "anna@example.org", ["primarykey01-case@contoso.app"], "Hej", "Hej", new DateTimeOffset(Now), Uid: uid, Raw: [(byte)uid]);
 
     private SupportMailPosition SavedPosition => _positions.Saved[TeamMailboxPoller.PositionKey(MailboxOptions)];
 

@@ -14,8 +14,8 @@ namespace Tharga.Team.Blazor.Tests;
 /// <para>
 /// It has happened twice. <b>#139</b> was <c>TeamComponent</c>: <i>"requires users:manage to render — /team
 /// throws for any non-admin"</i>. <b>#222</b> was <c>AuditLogView</c>, which was never moved onto the
-/// machinery that fixed #139 — and it error-paged the audit log for every customer organisation Owner at
-/// Eplicta FortDocs.
+/// machinery that fixed #139 — and it error-paged the audit log for every customer organisation Owner in
+/// the host that reported it.
 /// </para>
 /// <para>
 /// A component satisfies this either by routing through <see cref="Features.User.UserDirectoryGate"/> — which

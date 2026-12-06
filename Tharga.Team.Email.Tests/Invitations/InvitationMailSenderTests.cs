@@ -11,7 +11,7 @@ namespace Tharga.Team.Email.Tests.Invitations;
 public class InvitationMailSenderTests
 {
     private const string Customer = "kund@kommun.se";
-    private const string Override = "test-inbox@eplicta.se";
+    private const string Override = "test-inbox@fabrikam.se";
     private const string RedirectedSubject = "[Staging -> kund@kommun.se] You've been invited to join Acme";
 
     private static readonly EmailOptions Settings = new() { SmtpHost = "smtp.example.com", FromAddress = "noreply@example.com", FromName = "Acme" };

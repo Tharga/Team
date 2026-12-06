@@ -20,7 +20,7 @@ public class TeamMailboxMailTests
     }
 
     private TeamMailboxService Service(IInboundMailContentStore content = null) =>
-        new(new InMemoryTeamMailKeyStore(), _mail, _notifier, _principal, Options.Create(new TeamMailboxOptions { Domain = "fortdocs.app" }), new SteppingTimeProvider(Now), content ?? _content, null);
+        new(new InMemoryTeamMailKeyStore(), _mail, _notifier, _principal, Options.Create(new TeamMailboxOptions { Domain = "contoso.app" }), new SteppingTimeProvider(Now), content ?? _content, null);
 
     private async Task<InboundMailItem> KeepAsync(string id, string teamKey)
     {
@@ -28,7 +28,7 @@ public class TeamMailboxMailTests
         {
             Id = id,
             TeamKey = teamKey,
-            Envelope = new MailEnvelope { MessageId = $"<{id}@example.org>", From = "anna@example.org", DeliveredTo = "key-case@fortdocs.app" },
+            Envelope = new MailEnvelope { MessageId = $"<{id}@example.org>", From = "anna@example.org", DeliveredTo = "key-case@contoso.app" },
             Reason = MailRouteReason.PrimaryKey,
             ReceivedAt = Now
         };

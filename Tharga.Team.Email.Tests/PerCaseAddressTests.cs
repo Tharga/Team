@@ -11,12 +11,12 @@ namespace Tharga.Team.Email.Tests;
 /// </remarks>
 public class PerCaseAddressTests
 {
-    private const string From = "support@fortdocs.se";
+    private const string From = "support@contoso.se";
 
     [Fact]
     public void AnAddressIsBuiltFromTheSenderAndTheCase()
     {
-        Assert.Equal("support+case-1@fortdocs.se", PerCaseAddress.Build(From, "case-1"));
+        Assert.Equal("support+case-1@contoso.se", PerCaseAddress.Build(From, "case-1"));
     }
 
     [Fact]
@@ -32,26 +32,26 @@ public class PerCaseAddressTests
     {
         var address = PerCaseAddress.Build(From, "tracking-3a3aac94fd15");
 
-        Assert.Equal("support+tracking-3a3aac94fd15@fortdocs.se", address);
+        Assert.Equal("support+tracking-3a3aac94fd15@contoso.se", address);
         Assert.Equal("tracking-3a3aac94fd15", PerCaseAddress.CaseIdIn([address], From));
     }
 
     [Fact]
     public void TheCaseIsFound_AmongSeveralRecipients()
     {
-        Assert.Equal("case-1", PerCaseAddress.CaseIdIn(["someone@example.com", "support+case-1@fortdocs.se"], From));
+        Assert.Equal("case-1", PerCaseAddress.CaseIdIn(["someone@example.com", "support+case-1@contoso.se"], From));
     }
 
     [Fact]
     public void MatchingIgnoresCase()
     {
-        Assert.Equal("case-1", PerCaseAddress.CaseIdIn(["Support+case-1@FortDocs.se"], From));
+        Assert.Equal("case-1", PerCaseAddress.CaseIdIn(["Support+case-1@Contoso.se"], From));
     }
 
     [Fact]
     public void APlainRecipient_CarriesNoCase()
     {
-        Assert.Null(PerCaseAddress.CaseIdIn(["support@fortdocs.se"], From));
+        Assert.Null(PerCaseAddress.CaseIdIn(["support@contoso.se"], From));
     }
 
     /// <summary>
@@ -60,19 +60,19 @@ public class PerCaseAddressTests
     [Fact]
     public void ADifferentLocalPart_CarriesNoCase()
     {
-        Assert.Null(PerCaseAddress.CaseIdIn(["billing+case-1@fortdocs.se"], From));
+        Assert.Null(PerCaseAddress.CaseIdIn(["billing+case-1@contoso.se"], From));
     }
 
     [Fact]
     public void ADifferentDomain_CarriesNoCase()
     {
-        Assert.Null(PerCaseAddress.CaseIdIn(["support+case-1@eplicta.se"], From));
+        Assert.Null(PerCaseAddress.CaseIdIn(["support+case-1@fabrikam.se"], From));
     }
 
     [Fact]
     public void AnEmptyTag_CarriesNoCase()
     {
-        Assert.Null(PerCaseAddress.CaseIdIn(["support+@fortdocs.se"], From));
+        Assert.Null(PerCaseAddress.CaseIdIn(["support+@contoso.se"], From));
     }
 
     /// <summary>
@@ -93,6 +93,6 @@ public class PerCaseAddressTests
         Assert.Null(PerCaseAddress.Build(From, null));
         Assert.Null(PerCaseAddress.Build("not-an-address", "case-1"));
         Assert.Null(PerCaseAddress.CaseIdIn(null, From));
-        Assert.Null(PerCaseAddress.CaseIdIn(["support+case-1@fortdocs.se"], null));
+        Assert.Null(PerCaseAddress.CaseIdIn(["support+case-1@contoso.se"], null));
     }
 }

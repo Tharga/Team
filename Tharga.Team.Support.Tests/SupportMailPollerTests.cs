@@ -20,10 +20,10 @@ public class SupportMailPollerTests
     [Fact]
     public void TwoSitesSharingAMailbox_DoNotShareAPosition()
     {
-        var fortdocs = SupportMailPoller.PositionKey(new MailOptions { Recipients = ["fortdocs.se"] });
-        var eplicta = SupportMailPoller.PositionKey(new MailOptions { Recipients = ["eplicta.se"] });
+        var contoso = SupportMailPoller.PositionKey(new MailOptions { Recipients = ["contoso.se"] });
+        var fabrikam = SupportMailPoller.PositionKey(new MailOptions { Recipients = ["fabrikam.se"] });
 
-        Assert.NotEqual(fortdocs, eplicta);
+        Assert.NotEqual(contoso, fabrikam);
     }
 
     /// <summary>
@@ -55,7 +55,7 @@ public class SupportMailPollerTests
         var key = SupportMailPoller.PositionKey(new MailOptions());
 
         Assert.Contains("all", key);
-        Assert.NotEqual(key, SupportMailPoller.PositionKey(new MailOptions { Recipients = ["fortdocs.se"] }));
+        Assert.NotEqual(key, SupportMailPoller.PositionKey(new MailOptions { Recipients = ["contoso.se"] }));
     }
 
     [Fact]
@@ -194,7 +194,7 @@ public class SupportMailPollerTests
     private static InboundMail Mail(string messageId) => new(
         MessageId: messageId,
         From: messageId,
-        DeliveredTo: ["support@fortdocs.se"],
+        DeliveredTo: ["support@contoso.se"],
         Subject: "Export is empty",
         Body: "Nothing comes out.",
         SentAt: new DateTimeOffset(2026, 9, 3, 9, 0, 0, TimeSpan.Zero));
@@ -235,7 +235,7 @@ public class SupportMailPollerTests
         var positions = Substitute.For<ISupportMailPositionStore>();
         positions.GetAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(SupportMailPosition.Start);
 
-        var options = Options.Create(new MailOptions { FromAddress = "support@fortdocs.se", Recipients = ["fortdocs.se"] });
+        var options = Options.Create(new MailOptions { FromAddress = "support@contoso.se", Recipients = ["contoso.se"] });
 
         var services = new ServiceCollection();
         services.AddSingleton(store);

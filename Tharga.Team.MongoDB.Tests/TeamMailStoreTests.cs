@@ -21,7 +21,7 @@ public class TeamMailStoreTests
         Id = "mail-1",
         TeamKey = teamKey,
         ItemKey = "case42",
-        Envelope = new MailEnvelope { MessageId = "<m1@example.org>", From = "anna@example.org", DeliveredTo = "key-case+case42@fortdocs.app", Subject = "Hej", To = ["key-case@fortdocs.app"] },
+        Envelope = new MailEnvelope { MessageId = "<m1@example.org>", From = "anna@example.org", DeliveredTo = "key-case+case42@contoso.app", Subject = "Hej", To = ["key-case@contoso.app"] },
         Reason = MailRouteReason.RetiringKey,
         ReceivedAt = Received,
         KeyRetiresAt = Received.AddDays(30),

@@ -4,18 +4,18 @@ namespace Tharga.Team.Email.Tests.Mailbox;
 
 public class TeamMailAddressTests
 {
-    private static readonly TeamMailboxOptions Options = new() { Domain = "fortdocs.app", Suffix = "-case" };
+    private static readonly TeamMailboxOptions Options = new() { Domain = "contoso.app", Suffix = "-case" };
 
     [Fact]
     public void TheTeamAddress_IsTheKeySuffixAndDomain()
     {
-        Assert.Equal("8fjgthitwne3-case@fortdocs.app", TeamMailAddress.For("8fjgthitwne3", Options));
+        Assert.Equal("8fjgthitwne3-case@contoso.app", TeamMailAddress.For("8fjgthitwne3", Options));
     }
 
     [Fact]
     public void AnItemAddress_AddsTheItemAfterAPlus()
     {
-        Assert.Equal("8fjgthitwne3-case+0f8d4e2a91c7@fortdocs.app", TeamMailAddress.ForItem("8fjgthitwne3", "0f8d4e2a91c7", Options));
+        Assert.Equal("8fjgthitwne3-case+0f8d4e2a91c7@contoso.app", TeamMailAddress.ForItem("8fjgthitwne3", "0f8d4e2a91c7", Options));
     }
 
     [Theory]
@@ -29,10 +29,10 @@ public class TeamMailAddressTests
     }
 
     [Theory]
-    [InlineData("8fjgthitwne3-case@fortdocs.app", "8fjgthitwne3", null)]
-    [InlineData("8FJGTHITWNE3-Case@FortDocs.App", "8fjgthitwne3", null)]
-    [InlineData("8fjgthitwne3-case+0f8d4e2a91c7@fortdocs.app", "8fjgthitwne3", "0f8d4e2a91c7")]
-    [InlineData("<8fjgthitwne3-case@fortdocs.app>", "8fjgthitwne3", null)]
+    [InlineData("8fjgthitwne3-case@contoso.app", "8fjgthitwne3", null)]
+    [InlineData("8FJGTHITWNE3-Case@Contoso.App", "8fjgthitwne3", null)]
+    [InlineData("8fjgthitwne3-case+0f8d4e2a91c7@contoso.app", "8fjgthitwne3", "0f8d4e2a91c7")]
+    [InlineData("<8fjgthitwne3-case@contoso.app>", "8fjgthitwne3", null)]
     public void AnAddressOfOurs_ReadsBackItsKeyAndItem(string address, string key, string itemKey)
     {
         var parsed = TeamMailAddress.Parse(address, Options);
@@ -44,10 +44,10 @@ public class TeamMailAddressTests
 
     [Theory]
     [InlineData("8fjgthitwne3-case@elsewhere.se")]
-    [InlineData("8fjgthitwne3@fortdocs.app")]
-    [InlineData("support@fortdocs.app")]
-    [InlineData("-case@fortdocs.app")]
-    [InlineData("8fjg.thitwne3-case@fortdocs.app")]
+    [InlineData("8fjgthitwne3@contoso.app")]
+    [InlineData("support@contoso.app")]
+    [InlineData("-case@contoso.app")]
+    [InlineData("8fjg.thitwne3-case@contoso.app")]
     [InlineData("not an address")]
     [InlineData(null)]
     public void AnAddressThatIsNotOurs_ReadsAsNothing(string address)
@@ -164,12 +164,12 @@ public class TeamMailAddressTests
     [Fact]
     public void WithNoPrefixAndNoAcceptedFormats_NothingChanges()
     {
-        var options = new TeamMailboxOptions { Domain = "fortdocs.app", Suffix = "-case" };
+        var options = new TeamMailboxOptions { Domain = "contoso.app", Suffix = "-case" };
 
         Assert.Empty(options.AcceptedFormats);
         Assert.Equal(string.Empty, options.Prefix);
-        Assert.Equal("8fjgthitwne3-case@fortdocs.app", TeamMailAddress.For("8fjgthitwne3", options));
-        Assert.Equal("8fjgthitwne3", TeamMailAddress.Parse("8fjgthitwne3-case@fortdocs.app", options)?.Key);
+        Assert.Equal("8fjgthitwne3-case@contoso.app", TeamMailAddress.For("8fjgthitwne3", options));
+        Assert.Equal("8fjgthitwne3", TeamMailAddress.Parse("8fjgthitwne3-case@contoso.app", options)?.Key);
     }
 
     [Fact]
