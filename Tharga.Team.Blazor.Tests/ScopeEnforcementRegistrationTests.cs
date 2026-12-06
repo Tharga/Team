@@ -58,6 +58,7 @@ public class ScopeEnforcementRegistrationTests
         services.AddThargaUserNotices();
         services.AddThargaContactMessages(o => o.AddCategory(new ContactMailCategory { Key = "offers", Name = "Offers" }));
         services.AddThargaTeamMailbox(o => o.Domain = "example.net");
+        services.AddThargaSystemRoleAssignments();
         return services;
     }
 
