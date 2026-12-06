@@ -8,10 +8,10 @@ Branch: `feature/626-notice-opt-out` (from `master` at cec2fc86, tag 4.15.3)
       `net10.0`, including Microsoft.Extensions.AI; `Microsoft.CodeAnalysis.CSharp` 5; MailKit 5 under #469;
       Serilog.AspNetCore and Swashbuckle 11 on `net10.0`), so nothing to commit. Baseline: Release build clean
       apart from the 18 warnings of #625; 9,788 tests per target, none failed, on `net10.0` and `net11.0`.
-- [~] 2. Token: a notice unsubscribe token under a Data Protection purpose of its own, one user and one notice,
+- [x] 2. Token: a notice unsubscribe token under a Data Protection purpose of its own, one user and one notice,
       versioned like the category token. Tests first: round trip, altered, other version, and that a notice token
       and a category or contact token are never read as each other.
-- [ ] 3. Turning it off: an internal path that sets one notice off for one user on the token's authority, through
+- [~] 3. Turning it off: an internal path that sets one notice off for one user on the token's authority, through
       the same defaults and deviation as `UserNoticePreferenceService.SetChoiceAsync`, audited as an unsubscribe;
       refused for a required or unknown notice. Tests first.
 - [ ] 4. Endpoint: the unsubscribe path answers a notice token too, a page that asks on GET, the change on POST

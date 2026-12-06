@@ -42,6 +42,7 @@ public static class UserMailRegistration
         services.AddMailTemplate();
 
         services.TryAddSingleton<UserMailUnsubscribeToken>();
+        services.TryAddSingleton<UserNoticeUnsubscribeToken>();
         services.TryAddScoped(sp => new UserMailText(sp.GetService<ITextResolver>()));
         services.TryAddScoped<UserMailFooter>();
         services.TryAddScoped(sp => new UserMailPreferences(
