@@ -185,7 +185,7 @@ public static class UserMailRegistration
         => Uri.TryCreate(value, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp);
 
     /// <exception cref="InvalidOperationException">The value is set and is neither a path on the site nor an absolute http or https address.</exception>
-    private static void RequireSitePathOrWebAddress(string value, string name)
+    internal static void RequireSitePathOrWebAddress(string value, string name, string owner = nameof(UserMailOptions))
     {
         if (string.IsNullOrWhiteSpace(value)) return;
 
@@ -193,6 +193,6 @@ public static class UserMailRegistration
         if (trimmed.StartsWith('/') && !trimmed.StartsWith("//", StringComparison.Ordinal) && !trimmed.Contains('\\')) return;
         if (IsWebAddress(trimmed)) return;
 
-        throw new InvalidOperationException($"{nameof(UserMailOptions)}.{name} '{value}' is neither a path on the site, starting with '/', nor an absolute http or https address.");
+        throw new InvalidOperationException($"{owner}.{name} '{value}' is neither a path on the site, starting with '/', nor an absolute http or https address.");
     }
 }

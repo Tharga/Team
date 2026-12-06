@@ -100,5 +100,7 @@ public static class UserNoticeRegistration
 
         if (options.Lease <= TimeSpan.Zero)
             throw new InvalidOperationException($"{nameof(UserNoticeOptions)}.{nameof(UserNoticeOptions.Lease)} must be longer than zero.");
+
+        UserMailRegistration.RequireSitePathOrWebAddress(options.PreferencesPath, nameof(UserNoticeOptions.PreferencesPath), nameof(UserNoticeOptions));
     }
 }

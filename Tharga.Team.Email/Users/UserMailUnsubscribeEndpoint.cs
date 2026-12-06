@@ -35,6 +35,7 @@ internal static class UserMailUnsubscribeEndpoint
         if (link == null)
         {
             if (services.GetService<ContactMailUnsubscribe>()?.Read(token) is { } contact) await ContactMailUnsubscribeEndpoint.GetAsync(context, contact, text, options);
+            else if (services.GetService<UserNoticeUnsubscribe>()?.Read(token) is { } notice) await UserNoticeUnsubscribeEndpoint.GetAsync(context, notice, text, options);
             else await InvalidAsync(context, text, options);
             return;
         }
@@ -68,6 +69,8 @@ internal static class UserMailUnsubscribeEndpoint
         if (link == null)
         {
             if (services.GetService<ContactMailUnsubscribe>()?.Read(token) != null) await ContactMailUnsubscribeEndpoint.PostAsync(context, token, text, options);
+            else if (services.GetService<UserNoticeUnsubscribe>() is { } notices && await notices.UnsubscribeAsync(token, context.RequestAborted) is { } notice)
+                await UserNoticeUnsubscribeEndpoint.PostAsync(context, notice, text, options);
             else await InvalidAsync(context, text, options);
             return;
         }
@@ -87,7 +90,7 @@ internal static class UserMailUnsubscribeEndpoint
 
     private static UserMailOptions OptionsOf(IServiceProvider services) => services.GetService<IOptions<UserMailOptions>>()?.Value ?? new UserMailOptions();
 
-    private static string ProductOf(UserMailOptions options)
+    internal static string ProductOf(UserMailOptions options)
         => new[] { options.ProductName, options.Mail?.FromName, options.Mail?.FromAddress }.FirstOrDefault(x => !string.IsNullOrWhiteSpace(x))?.Trim() ?? string.Empty;
 
     internal static async Task InvalidAsync(HttpContext context, UserMailText text, UserMailOptions options)
@@ -227,6 +230,8 @@ internal static class UserMailUnsubscribeEndpoint
         }
         else if (!string.IsNullOrWhiteSpace(page.Button)) html.Append("<form method=\"post\"><button type=\"submit\">").Append(Encode(page.Button)).Append("</button></form>");
 
+        if (page.Settings is { } pageSettings) html.Append("<p class=\"settings\">").Append(Anchor(pageSettings.Text, pageSettings.Href)).Append("</p>");
+
         if (page.Overview is { } overview)
         {
             html.Append("<section class=\"mail\"><h2>").Append(Encode(overview.Heading)).Append("</h2><ul>");
@@ -265,6 +270,7 @@ internal sealed record UserMailUnsubscribePage
     public string Button { get; init; }
     public IReadOnlyList<UserMailUnsubscribeButton> Buttons { get; init; } = [];
     public UserMailUnsubscribeOverview Overview { get; init; }
+    public UserMailUnsubscribeAnchor Settings { get; init; }
     public UserMailUnsubscribeAnchor SignIn { get; init; }
     public string Css { get; init; }
 }

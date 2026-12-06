@@ -33,6 +33,9 @@ public class UserNoticeOptions
     /// <summary>How many times finding an occurrence's recipients is attempted before it is given up, default 5.</summary>
     public int MaxAttempts { get; set; } = 5;
 
+    /// <summary>Where a user chooses their notices, as a path on the site or an absolute address; a notice mail's footer and the page its turn-off link opens link there. Null uses <see cref="UserMailOptions.PreferencesPath"/>.</summary>
+    public string PreferencesPath { get; set; }
+
     /// <summary>The least privileged access level granted <see cref="NoticeScopes.Manage"/> on its team, default administrator; null makes it grant-only.</summary>
     public AccessLevel? ManageAccessLevel { get; set; } = AccessLevel.Administrator;
 

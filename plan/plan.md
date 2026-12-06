@@ -14,9 +14,9 @@ Branch: `feature/626-notice-opt-out` (from `master` at cec2fc86, tag 4.15.3)
 - [x] 3. Turning it off: an internal path that sets one notice off for one user on the token's authority, through
       the same defaults and deviation as `UserNoticePreferenceService.SetChoiceAsync`, audited as an unsubscribe;
       refused for a required or unknown notice. Tests first.
-- [~] 4. Endpoint: the unsubscribe path answers a notice token too, a page that asks on GET, the change on POST
+- [x] 4. Endpoint: the unsubscribe path answers a notice token too, a page that asks on GET, the change on POST
       and on one-click POST, the "turn it back on" line pointing at the notice settings. Tests first.
-- [ ] 5. The mail: carry the notice keys with a queued notice mail; for one notice that can be turned off, the
+- [~] 5. The mail: carry the notice keys with a queued notice mail; for one notice that can be turned off, the
       footer and the `List-Unsubscribe` headers in place of the category's (which a required category never
       had); for the summary, a link under each heading and the footer, no header; a preview with a link that
       turns off nothing. Tests first, through the dispatcher and the notice composer.
