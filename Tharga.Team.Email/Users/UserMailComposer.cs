@@ -12,6 +12,9 @@ internal sealed class UserMailComposer(UserMailFooter footer, MailTemplate templ
     public async Task<UserMailComposed> ComposeAsync(string subject, string body, string bodyHtml, string userKey, UserMailCategory category)
         => Compose(subject, body, bodyHtml, await footer.ForAsync(userKey, category));
 
+    /// <summary>The footer the category gives this user's mail, or null for a required category.</summary>
+    public Task<UserMailFooterContent> FooterAsync(string userKey, UserMailCategory category) => footer.ForAsync(userKey, category);
+
     /// <summary>The text with <paramref name="parts"/> under a signature line, the HTML in the template with them, and their unsubscribe address; with no footer, the bodies alone.</summary>
     public UserMailComposed Compose(string subject, string body, string bodyHtml, UserMailFooterContent parts)
     {

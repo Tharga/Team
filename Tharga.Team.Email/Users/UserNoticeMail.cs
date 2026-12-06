@@ -10,7 +10,7 @@ namespace Tharga.Team.Email.Users;
 /// Every string goes through the host's text resolver, and a translated template that does not fill falls back to the
 /// English one. Values are HTML-encoded in bodies; links are the item's site path on <see cref="UserMailOptions.BaseUrl"/>.
 /// </remarks>
-internal sealed class UserNoticeMail(UserNoticeRegistry notices, UserMailText text, IOptions<UserMailOptions> mailOptions)
+internal sealed class UserNoticeMail(UserNoticeRegistry notices, UserMailText text, IOptions<UserMailOptions> mailOptions, UserNoticeUnsubscribeToken tokens)
 {
     /// <summary>The stream of a user's notices of one kind delivered at once.</summary>
     public static string AtOnceStream(string noticeKey) => $"{AtOncePrefix}{noticeKey}";
@@ -39,23 +39,21 @@ internal sealed class UserNoticeMail(UserNoticeRegistry notices, UserMailText te
     /// <summary>The mail to <paramref name="userKey"/> carrying what the notice's composer wrote from the host's state, in the notice's category.</summary>
     /// <remarks>The subject is made one line and falls back to the category when empty; the body is the host's HTML and is not touched.</remarks>
     public static UserMail ComposeFrom(string userKey, UserNoticeItem[] items, UserNoticeComposed composed)
-        => Mail(userKey, items[0].Category, UserMailQueue.OneLine(composed.Subject ?? string.Empty), composed.BodyHtml ?? string.Empty) with { TeamKey = TeamOf(items) };
+        => Mail(userKey, items, UserMailQueue.OneLine(composed.Subject ?? string.Empty), composed.BodyHtml ?? string.Empty) with { TeamKey = TeamOf(items) };
 
     private async Task<UserMail> ComposeContentAsync(string userKey, string stream, UserNoticeItem[] items)
     {
-        var category = items[0].Category;
-
-        if (IsDigest(stream)) return Mail(userKey, category, await text.FormatAsync(UserNoticeTexts.DigestSubjectKey, UserNoticeTexts.DigestSubject, items.Length), await DigestBodyAsync(items));
+        if (IsDigest(stream)) return Mail(userKey, items, await text.FormatAsync(UserNoticeTexts.DigestSubjectKey, UserNoticeTexts.DigestSubject, items.Length), await DigestBodyAsync(userKey, items));
 
         var notice = notices.Find(items[0].NoticeKey);
         if (items.Length == 1)
         {
             var item = items[0];
-            return Mail(userKey, category, await SubjectAsync(notice, item), await SingleBodyAsync(notice, item));
+            return Mail(userKey, items, await SubjectAsync(notice, item), await SingleBodyAsync(notice, item));
         }
 
         var name = await text.GetAsync(notice.NameKey, notice.Name);
-        return Mail(userKey, category, await text.FormatAsync(UserNoticeTexts.SeveralSubjectKey, UserNoticeTexts.SeveralSubject, name, items.Length), await ListAsync(notice, items));
+        return Mail(userKey, items, await text.FormatAsync(UserNoticeTexts.SeveralSubjectKey, UserNoticeTexts.SeveralSubject, name, items.Length), await ListAsync(notice, items));
     }
 
     /// <summary>The subject line of one occurrence.</summary>
@@ -104,7 +102,8 @@ internal sealed class UserNoticeMail(UserNoticeRegistry notices, UserMailText te
         return list.Append("</ul>").ToString();
     }
 
-    private async Task<string> DigestBodyAsync(UserNoticeItem[] items)
+    /// <remarks>Under each notice that can be turned off, a link that turns it off for this user.</remarks>
+    private async Task<string> DigestBodyAsync(string userKey, UserNoticeItem[] items)
     {
         var body = new StringBuilder("<p>").Append(WebUtility.HtmlEncode(await text.GetAsync(UserNoticeTexts.DigestIntroKey, UserNoticeTexts.DigestIntro))).Append("</p>");
 
@@ -113,6 +112,13 @@ internal sealed class UserNoticeMail(UserNoticeRegistry notices, UserMailText te
             var notice = notices.Find(group.Key);
             body.Append("<h3>").Append(WebUtility.HtmlEncode(await text.GetAsync(notice.NameKey, notice.Name))).Append("</h3>");
             body.Append(await ListAsync(notice, group));
+
+            if (!notice.Required && !string.IsNullOrWhiteSpace(userKey))
+            {
+                var turnOff = await text.GetAsync(UserNoticeTexts.TurnOffKey, UserNoticeTexts.TurnOff);
+                var url = UserMailFooter.Link(mailOptions.Value, tokens.Create(userKey, notice.Key));
+                body.Append("<p><a href=\"").Append(WebUtility.HtmlEncode(url)).Append("\">").Append(WebUtility.HtmlEncode(turnOff)).Append("</a></p>");
+            }
         }
 
         return body.ToString();
@@ -148,13 +154,14 @@ internal sealed class UserNoticeMail(UserNoticeRegistry notices, UserMailText te
 
     private string Link(UserNoticeItem item) => $"{mailOptions.Value.BaseUrl?.TrimEnd('/')}{item.LinkPath}";
 
-    private static UserMail Mail(string userKey, string category, string subject, string bodyHtml) => new()
+    private static UserMail Mail(string userKey, UserNoticeItem[] items, string subject, string bodyHtml) => new()
     {
         RecipientUserKey = userKey,
-        Category = category,
-        Subject = string.IsNullOrWhiteSpace(subject) ? category : subject,
+        Category = items[0].Category,
+        Subject = string.IsNullOrWhiteSpace(subject) ? items[0].Category : subject,
         BodyHtml = bodyHtml,
-        Kind = UserMailKind.Notice
+        Kind = UserMailKind.Notice,
+        NoticeKeys = [.. items.Select(x => x.NoticeKey).Distinct(StringComparer.Ordinal)]
     };
 
     /// <summary>The key a mail is queued under so a claimant taking over queues it once: per day for a summary, per mail otherwise.</summary>

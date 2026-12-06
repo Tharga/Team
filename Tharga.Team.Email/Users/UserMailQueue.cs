@@ -282,8 +282,17 @@ internal sealed partial class UserMailQueue(
             FromName = FromName(mail.FromName),
             InReplyTo = MessageId(mail.InReplyTo, nameof(mail.InReplyTo)),
             References = ReferenceList(mail.References),
-            SensitiveBody = mail.SensitiveBody
+            SensitiveBody = mail.SensitiveBody,
+            NoticeKeys = mail.Kind == UserMailKind.Notice ? NoticeKeyList(mail.NoticeKeys) : null
         };
+    }
+
+    /// <summary>The notice keys trimmed, without blanks or repeats, in their order; null when none is left.</summary>
+    private static string[] NoticeKeyList(string[] keys)
+    {
+        string[] list = [.. (keys ?? []).Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => x.Trim()).Distinct(StringComparer.Ordinal)];
+
+        return list.Length == 0 ? null : list;
     }
 
     /// <summary>

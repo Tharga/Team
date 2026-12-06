@@ -129,6 +129,10 @@ public record UserMailEntity : EntityBase
     [BsonIgnoreIfNull]
     public string[] References { get; init; }
 
+    /// <summary>The automatic notices a notice mail is about, or null for other mail.</summary>
+    [BsonIgnoreIfNull]
+    public string[] NoticeKeys { get; init; }
+
     /// <summary>Whether the mail was queued as sensitive (Tharga/Team#559): its text is kept in <see cref="SensitiveContent"/>, never in <see cref="Body"/> or <see cref="BodyHtml"/>.</summary>
     [BsonIgnoreIfDefault]
     public bool SensitiveBody { get; init; }

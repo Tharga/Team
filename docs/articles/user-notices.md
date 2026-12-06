@@ -174,8 +174,41 @@ the catalogue's**. Then:
   instance taking over queues the same mail once.
 
 The mail goes through the [mail to users](user-mail.md) queue, so its sending address, reply address, retries,
-outbound policy and history apply. When the notice's category is optional, the mail carries its unsubscribe
-link.
+outbound policy and history apply.
+
+## Turning a notice off from its mail
+
+A notice mail always offers a way out of what it is about, unless that is a required notice:
+
+- **In an optional category**, the mail carries its category's footer and unsubscribe link, as any
+  [mail to users](user-mail.md#unsubscribing) does. The daily summary also gets the links below under each notice.
+- **In a required category**, which has no footer of its own, the mail carries the notice's:
+  - **A mail about one notice** (one occurrence, or a burst of the same notice): "You are receiving this because
+    *notice* is turned on in your notice settings.", a **Turn off this notice** link, and **Change your notice
+    settings** when there is a settings path. The `List-Unsubscribe` header, with `List-Unsubscribe-Post` over https,
+    points at the turn-off link, so a mail provider's own button turns that notice off.
+  - **The daily summary**: a **Turn off this notice** link under each notice's heading, and a footer saying why the
+    summary came, with the settings link. **No `List-Unsubscribe` header**: one address cannot name several
+    notices, and one click must not turn several off.
+- **A required notice** gets no way out, nor does a summary of required notices alone.
+
+The link leads to `MapThargaMailUnsubscribe()`'s path, which answers it as it answers a category's:
+
+- **GET asks and changes nothing**: "Stop mail about *notice*?", "This only turns off this notice. Your other
+  notices, and other mail from *product*, are not affected.", the notice's description, and the button "Stop mail
+  about *notice*".
+- **POST**, from the button or a mail provider's one-click request, **turns that one notice off for that one user**,
+  keeping how it is delivered, through the same team defaults and stored deviation as a choice made in the settings.
+  It is audited under `notices`, action `unsubscribe`. The page then says "You will no longer get mail about
+  *notice*." and how to turn it back on.
+- **Both** link "Change your notice settings" to `UserNoticeOptions.PreferencesPath`, else
+  `UserMailOptions.PreferencesPath`; the link is left out when neither is set.
+
+The link's token names one user and one notice, under its own Data Protection purpose
+`Tharga.Team.UserNotice.Unsubscribe`, so it can never be read as a category's or a contact's link, nor they as it.
+Like those it does not expire, and raising `UserMailOptions.UnsubscribeTokenVersion` invalidates every link already
+sent. A queued notice mail names its notices in `UserMail.NoticeKeys`, which is how the footer is found when it is
+sent; the queue keeps the field only on mail of kind `Notice`.
 
 ## A notice about state, at most once per interval
 
@@ -325,6 +358,7 @@ public class NoticesController(IUserNoticePreferenceService choices, IUserNotice
 | `BatchSize` | 50 | Occurrences and mails one pass handles of each |
 | `MaxAttempts` | 5 | Attempts at finding an occurrence's recipients before it is given up |
 | `ManageAccessLevel` | `Administrator` | The least privileged level granted `notices:manage`; null makes it grant-only |
+| `PreferencesPath` | null | Where a user chooses their notices, a path on the site or an absolute address; a notice mail's footer and the page its turn-off link opens link there. Null uses `UserMailOptions.PreferencesPath` |
 
 `ThargaTeamOptions` names the five collections — `UserNotice`, `UserNoticeItem`, `UserNoticeStream`,
 `UserNoticePreference`, `UserNoticeTeamDefault` — and sets `UserNoticeRetention` (90 days), which is also how long

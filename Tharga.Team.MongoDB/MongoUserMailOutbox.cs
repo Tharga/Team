@@ -591,6 +591,7 @@ internal sealed class MongoUserMailOutbox(IUserMailCollection collection, IUserM
         FromName = mail.FromName,
         InReplyTo = mail.InReplyTo,
         References = mail.References is { Length: > 0 } ? mail.References : null,
+        NoticeKeys = mail.NoticeKeys is { Length: > 0 } ? mail.NoticeKeys : null,
         Status = UserMailStatus.Queued,
         QueuedAt = queuedAt,
         NextAttemptAt = queuedAt
@@ -622,7 +623,8 @@ internal sealed class MongoUserMailOutbox(IUserMailCollection collection, IUserM
             CaseId = entity.CaseId,
             FromName = entity.FromName,
             InReplyTo = entity.InReplyTo,
-            References = entity.References
+            References = entity.References,
+            NoticeKeys = entity.NoticeKeys
         },
         BatchId = entity.BatchId,
         Refused = entity.Refused,

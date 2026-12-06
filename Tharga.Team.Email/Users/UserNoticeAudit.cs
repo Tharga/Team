@@ -9,6 +9,9 @@ public static class UserNoticeAudit
     /// <summary>The action of a user's choice changed, by the user or by staff.</summary>
     public const string ChoiceAction = "choice";
 
+    /// <summary>The action of a user's notice turned off from the unsubscribe link in a notice mail, with no sign-in.</summary>
+    public const string UnsubscribeAction = "unsubscribe";
+
     /// <summary>The action of a team's default changed.</summary>
     public const string DefaultAction = "default";
 

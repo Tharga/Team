@@ -117,12 +117,12 @@ internal sealed class UserNoticeFixture
 
     public UserNoticeRaiser Raiser => new(Notices, Outbox, Mail.Time);
 
-    public UserNoticeMail NoticeMail(ITextResolver texts = null) => new(Notices, new UserMailText(texts), Mail.Wrapped);
+    public UserNoticeMail NoticeMail(ITextResolver texts = null) => new(Notices, new UserMailText(texts), Mail.Wrapped, Tokens);
 
     public UserNoticeDistributor Distributor(ITextResolver texts = null, UserNoticeRegistry notices = null)
     {
         var registry = notices ?? Notices;
-        return new(Outbox, registry, Directory, Store, Eligibility, Mail.Queue, new UserNoticeMail(registry, new UserMailText(texts), Mail.Wrapped), Schedule, Services.BuildServiceProvider(), Wrapped, Mail.Wrapped, Mail.Time);
+        return new(Outbox, registry, Directory, Store, Eligibility, Mail.Queue, new UserNoticeMail(registry, new UserMailText(texts), Mail.Wrapped, Tokens), Schedule, Services.BuildServiceProvider(), Wrapped, Mail.Wrapped, Mail.Time);
     }
 
     public CompositeAuditLogger AuditLogger => new([Mail.Audit], Microsoft.Extensions.Options.Options.Create(new AuditOptions()));
@@ -142,6 +142,16 @@ internal sealed class UserNoticeFixture
     }
 
     public UserNoticeTeamService TeamDefaults => new(Notices, Store, AuditLogger, new AuditEntryFactory(null));
+
+    public UserNoticeUnsubscribeToken Tokens => new(Mail.DataProtection, Mail.Wrapped);
+
+    public UserNoticeUnsubscribe Unsubscribe => new(Tokens, Notices, Preferences(currentUser: null));
+
+    public UserNoticeFooter NoticeFooter(ITextResolver texts = null) => new(Notices, Tokens, Mail.Wrapped, Wrapped, new UserMailText(texts));
+
+    /// <summary>The dispatcher as notices register it: with the notices' own footer for a category that offers none.</summary>
+    public UserMailDispatcher Dispatcher(ITextResolver texts = null)
+        => new(Mail.Outbox, Mail.Categories, Mail.Preferences, Mail.Recipients, Mail.Mail, Mail.Policy, Mail.Footer(texts), Mail.Wrapped, Mail.Time, null, Mail.Template, null, Mail.Notifier, NoticeFooter(texts));
 
     public void Member(string teamKey, string userKey, AccessLevel? level, string[] roles = null, string[] scopeOverrides = null)
     {

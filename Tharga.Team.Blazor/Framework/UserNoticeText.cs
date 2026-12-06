@@ -24,8 +24,39 @@ public static class UserNoticeText
     /// <summary>The sentence opening the daily summary.</summary>
     public static readonly TextKey MailDigestIntro = new(UserNoticeTexts.DigestIntroKey, UserNoticeTexts.DigestIntro);
 
+    /// <summary>Why a mail about one notice came; <c>{0}</c> is the notice's name.</summary>
+    public static readonly TextKey MailFooterReason = new(UserNoticeTexts.FooterReasonKey, UserNoticeTexts.FooterReason);
+
+    /// <summary>Why the daily summary came.</summary>
+    public static readonly TextKey MailDigestReason = new(UserNoticeTexts.DigestReasonKey, UserNoticeTexts.DigestReason);
+
+    /// <summary>The link that turns a notice off, in a mail's footer and under each notice in the daily summary.</summary>
+    public static readonly TextKey MailTurnOff = new(UserNoticeTexts.TurnOffKey, UserNoticeTexts.TurnOff);
+
+    /// <summary>The link to where a user chooses their notices.</summary>
+    public static readonly TextKey Settings = new(UserNoticeTexts.SettingsKey, UserNoticeTexts.Settings);
+
+    /// <summary>The heading of the page a turn-off link opens; <c>{0}</c> is the notice's name.</summary>
+    public static readonly TextKey UnsubscribeQuestion = new(UserNoticeTexts.PageQuestionKey, UserNoticeTexts.PageQuestion);
+
+    /// <summary>What turning the notice off leaves alone; <c>{0}</c> is the product or sender's name.</summary>
+    public static readonly TextKey UnsubscribeOnlyThis = new(UserNoticeTexts.PageOnlyThisKey, UserNoticeTexts.PageOnlyThis);
+
+    /// <summary>The button that turns the notice off; <c>{0}</c> is the notice's name.</summary>
+    public static readonly TextKey UnsubscribeStop = new(UserNoticeTexts.PageStopKey, UserNoticeTexts.PageStop);
+
+    /// <summary>The heading once the notice is off; <c>{0}</c> is the notice's name.</summary>
+    public static readonly TextKey UnsubscribeDone = new(UserNoticeTexts.PageDoneKey, UserNoticeTexts.PageDone);
+
+    /// <summary>How to turn the notice back on.</summary>
+    public static readonly TextKey UnsubscribeTurnBackOn = new(UserNoticeTexts.PageTurnBackOnKey, UserNoticeTexts.PageTurnBackOn);
+
     /// <summary>Every key here.</summary>
-    public static readonly TextKey[] All = [AtOnce, Digest, Delivery, MailOpen, MailSeveralSubject, MailDigestSubject, MailDigestIntro];
+    public static readonly TextKey[] All =
+    [
+        AtOnce, Digest, Delivery, MailOpen, MailSeveralSubject, MailDigestSubject, MailDigestIntro, MailFooterReason, MailDigestReason, MailTurnOff, Settings,
+        UnsubscribeQuestion, UnsubscribeOnlyThis, UnsubscribeStop, UnsubscribeDone, UnsubscribeTurnBackOn
+    ];
 
     /// <summary>The key naming <paramref name="delivery"/>.</summary>
     public static TextKey For(UserNoticeDelivery delivery) => delivery == UserNoticeDelivery.Digest ? Digest : AtOnce;
