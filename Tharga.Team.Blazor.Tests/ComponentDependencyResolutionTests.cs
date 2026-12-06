@@ -60,7 +60,10 @@ public class ComponentDependencyResolutionTests
         // Registered by AddThargaSupportPlatformAiCatalogue in Tharga.Team.Support; only a host whose staff curate the platform's AI places the view.
         "IPlatformAiCatalogueService",
         // Registered by AddThargaSupportCases in Tharga.Team.Support; only a host whose staff set what each team may spend on the assistant places the view.
-        "ISupportAssistantLimitService"
+        "ISupportAssistantLimitService",
+        // Not a package but a switch: registered by o.EnableSystemRoleAssignments (AddThargaSystemRoleAssignments). SystemRolesDialog is opened only
+        // from UsersListView, which offers it only when the service is registered (Tharga/Team#607).
+        "ISystemRoleAssignmentService"
     ];
 
     /// <summary>Services the host supplies by construction — its own storage types and member type.</summary>

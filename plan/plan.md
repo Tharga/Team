@@ -20,8 +20,13 @@ Branch: `feature/607-system-role-assignments` (from `master` at 07b96407)
       roles, and the team claims are built from the roles as they now are. A startup check refuses the switch without
       a store. Tests first: `SystemRoleAssignmentClaimsTests` (20). The existing claims tests (360) pass.
       Found by the tests: the refresh asked "held already?" of the old principal, so an assigned role never came back.
-- [~] 5. UI: the *System roles* action, dialog and badges on `UsersListView`. Tests first.
-- [ ] 6. Sample and docs.
+- [x] 5. UI: a *System roles* row action and a badge per assigned role on `UsersListView`, offered only when the
+      service is registered and the caller holds `users:manage`; `SystemRolesDialog` lists every defined role with what
+      it grants, disables the ones the caller may not change and says what they lack, shows a role no longer defined so
+      it can be removed, and applies the changes on OK (a refusal stays open with the reason). Tests first:
+      `SystemRolesDialogRenderTests` (7), `UsersListViewSystemRolesTests` (3). The dialog is tracked as migrated text;
+      the service is on the injection guard's exclusion list, since only the list opens the dialog.
+- [~] 6. Sample and docs.
 - [ ] 7. Full suite.
 - [ ] 8. Close-out: NuGet re-check, archive `feature.md`, remove `plan/`, push, PR with `Closes #607`.
 

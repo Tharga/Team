@@ -139,6 +139,10 @@ else if (_loaded)
                             <RadzenBadge BadgeStyle="BadgeStyle.Danger" Variant="Variant.Filled" Text="@_text[UsersListViewText.BadgeDisabled]"
                                          title="@GetDisabledText(context)" />
                         }
+                        @foreach (var role in AssignedTo(context.Key))
+                        {
+                            <RadzenBadge BadgeStyle="BadgeStyle.Info" Variant="Variant.Flat" Text="@role" title="@_text[UsersListViewText.SystemRoleBadgeHint]" data-system-role="@role" />
+                        }
                         @if (_showDirectory && context.DirectoryStatus != null)
                         {
                             <RadzenBadge BadgeStyle="@(Enum.Parse<BadgeStyle>(DirectoryStatusBadge.Style(context.DirectoryStatus.Value)))"
@@ -160,6 +164,10 @@ else if (_loaded)
                                 @if (_showAdminUpload)
                                 {
                                     <RadzenSplitButtonItem Text="@_text[UsersListViewText.ActionSetIcon]" Value="@SetIconAction" Icon="image" />
+                                }
+                                @if (_systemRoles != null)
+                                {
+                                    <RadzenSplitButtonItem Text="@_text[UsersListViewText.ActionSystemRoles]" Value="@SystemRolesAction" Icon="admin_panel_settings" />
                                 }
                                 @if (UserAdminGate.CanReadAudit(ShowAuditLogButton, _canReadAudit))
                                 {
@@ -311,6 +319,7 @@ else
     private const string AuditSubjectAction = "audit-subject";
     private const string DisableAction = "disable";
     private const string EnableAction = "enable";
+    private const string SystemRolesAction = "system-roles";
 
     private string _currentUserKey;
     private bool _directoryIdStored;
@@ -338,6 +347,10 @@ else
     private IUser[] _users;
     private ITeam<TMember>[] _teams;
     private bool _canSeeAllTeams;
+
+    /// <summary>The system role assignments (Tharga/Team#607), when they are switched on and the caller administers users; null otherwise.</summary>
+    private ISystemRoleAssignmentService _systemRoles;
+    private ILookup<string, string> _assignedRoles = Array.Empty<SystemRoleAssignment>().ToLookup(x => x.UserKey, x => x.RoleName);
 
     private List<UserViewModel> _allUsers = new();
     private List<UserViewModel> _rows = new();
@@ -383,6 +396,7 @@ else
         _showDirectory = UserAdminGate.ShowDirectoryFeatures(hasUsersManage, directoryRegistered);
         _writeNameToDirectory = BlazorOptions.Value.WriteNameToDirectory;
         _showAdminUpload = hasUsersManage && IconSettings.AllowAdminUpload && ServiceProvider.GetService<IIconStore>() != null;
+        _systemRoles = hasUsersManage ? ServiceProvider.GetService<ISystemRoleAssignmentService>() : null;
 
         // Asked of the container rather than resolved: the column only needs to know a directory can read
         // identities. The reads themselves go through IUserManagementService, which enforces users:manage.
@@ -623,8 +637,46 @@ else
         _teams = _canSeeAllTeams
             ? await TeamOversightService.GetAllTeamsAsync<TMember>().ToArrayAsync()
             : await TeamDirectoryService.GetTeamsAsync<TMember>().ToArrayAsync();
+        await LoadSystemRolesAsync();
 
         BuildViewModels();
+    }
+
+    /// <summary>
+    /// Who holds which assigned system role, for the badges. A failure leaves the badges out rather than the list: every other column is
+    /// still right, and the dialog reads the roles again.
+    /// </summary>
+    private async Task LoadSystemRolesAsync()
+    {
+        if (_systemRoles == null) return;
+
+        try
+        {
+            _assignedRoles = (await _systemRoles.GetAssignmentsAsync()).ToLookup(x => x.UserKey, x => x.RoleName);
+        }
+        catch
+        {
+            _assignedRoles = Array.Empty<SystemRoleAssignment>().ToLookup(x => x.UserKey, x => x.RoleName);
+        }
+    }
+
+    private IEnumerable<string> AssignedTo(string userKey)
+        => _systemRoles == null || userKey == null ? [] : _assignedRoles[userKey].Order(StringComparer.OrdinalIgnoreCase);
+
+    private async Task EditSystemRolesAsync(UserViewModel user)
+    {
+        var assigned = await DialogService.OpenAsync<SystemRolesDialog>(_text.Format(UsersListViewText.SystemRolesTitle, user.Name ?? user.EMail),
+            new Dictionary<string, object>
+            {
+                { nameof(SystemRolesDialog.UserKey), user.Key },
+                { nameof(SystemRolesDialog.Assigned), AssignedTo(user.Key).ToArray() }
+            },
+            new DialogOptions { Width = "560px", Resizable = true });
+
+        if (assigned is not string[]) return;
+
+        await LoadSystemRolesAsync();
+        StateHasChanged();
     }
 
     private void BuildViewModels()
@@ -710,6 +762,9 @@ else
                 break;
             case AuditSubjectAction:
                 await OpenAuditSubjectAsync(user);
+                break;
+            case SystemRolesAction:
+                await EditSystemRolesAsync(user);
                 break;
             default:
                 await ActionInvoked.InvokeAsync(new UserRowAction(item.Value, user));
