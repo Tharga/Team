@@ -297,7 +297,8 @@ public static class ThargaBlazorRegistration
                 sp.GetService<IUserIdentityDirectory>(),
                 sp.GetService<IApiKeyAdministrationService>(),
                 sp.GetService<IOptions<ApiKeyOptions>>()?.Value?.OwnerRemovedAction ?? PrivateKeyOwnerRemovedAction.Delete,
-                sp.GetService<ILogger<UserManagementService>>()));
+                sp.GetService<ILogger<UserManagementService>>(),
+                AssignedSystemRoles.StoreOf(sp)));
 
             // Server-side claims enrichment — always registered, reads selected_team_id cookie.
             // The membership/consent claim computation is shared with the in-circuit revalidator below.
@@ -309,6 +310,10 @@ public static class ThargaBlazorRegistration
             services.TryAddScoped<TeamEntryEvaluator>();
             RegisterSessions(services, o.Sessions);
             services.TryAddScoped<TeamMembershipClaimsBuilder>();
+            // The roles assigned in the application (Tharga/Team#607): on only when ISystemRoleAssignmentService is registered, so it reads
+            // nothing for a host that does not use them. Checked at startup for a store to read.
+            services.TryAddScoped(AssignedSystemRoles.Create);
+            services.TryAddEnumerable(ServiceDescriptor.Singleton<IHostedService, SystemRoleAssignmentWiringCheck>());
             services.AddTransient<IClaimsTransformation, TeamServerClaimsTransformation>();
 
             // A caller's scope in a team other than the selected one, decided by the same builder (Tharga/Team#567).

@@ -10,7 +10,7 @@ namespace Tharga.Team.Blazor.Framework;
 /// </summary>
 /// <remarks>
 /// <b>The same issuance an HTTP request runs</b> (<see cref="TeamClaimsIssuer"/>), from the inputs the user carries: the app
-/// roles, the selected team, the simulation. The roles a simulation removed are put back first, as every path that issues
+/// roles, the selected team, the simulation. The roles assigned in the application are read again, as on a request (Tharga/Team#607). The roles a simulation removed are put back first, as every path that issues
 /// claims again does, so consent resolves; the simulation then removes them again. The host's enricher is not run: it ran on
 /// the request the user was transported from, and its claims came along.
 /// <para>
@@ -41,8 +41,8 @@ internal static class TransportedClaims
             source.RoleClaimType);
         var principal = new ClaimsPrincipal(identity);
 
-        var issuer = new TeamClaimsIssuer(services.GetRequiredService<TeamMembershipClaimsBuilder>(), services.GetService<ISystemRoleRegistry>());
-        issuer.AddSystemScopes(identity);
+        var issuer = new TeamClaimsIssuer(services.GetRequiredService<TeamMembershipClaimsBuilder>(), services.GetService<ISystemRoleRegistry>(), services.GetService<AssignedSystemRoles>());
+        await issuer.AddSystemRolesAsync(principal, identity);
         await issuer.AddTeamAsync(
             principal,
             identity,

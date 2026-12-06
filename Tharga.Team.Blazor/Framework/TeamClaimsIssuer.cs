@@ -18,11 +18,24 @@ internal sealed class TeamClaimsIssuer
 {
     private readonly TeamMembershipClaimsBuilder _membershipClaimsBuilder;
     private readonly ISystemRoleRegistry _systemRoleRegistry;
+    private readonly AssignedSystemRoles _assignedRoles;
 
-    public TeamClaimsIssuer(TeamMembershipClaimsBuilder membershipClaimsBuilder, ISystemRoleRegistry systemRoleRegistry = null)
+    public TeamClaimsIssuer(TeamMembershipClaimsBuilder membershipClaimsBuilder, ISystemRoleRegistry systemRoleRegistry = null, AssignedSystemRoles assignedRoles = null)
     {
         _membershipClaimsBuilder = membershipClaimsBuilder;
         _systemRoleRegistry = systemRoleRegistry;
+        _assignedRoles = assignedRoles;
+    }
+
+    /// <summary>
+    /// The roles assigned in the application (Tharga/Team#607), then the system scopes every role the caller now holds grants. First, before
+    /// any team: consent to a team is resolved from the roles too.
+    /// </summary>
+    public async Task AddSystemRolesAsync(ClaimsPrincipal principal, ClaimsIdentity identity)
+    {
+        if (_assignedRoles != null) await _assignedRoles.AddAsync(principal, identity);
+
+        AddSystemScopes(identity);
     }
 
     /// <summary>

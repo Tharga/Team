@@ -138,6 +138,11 @@ builder.AddThargaTeam(o =>
     // Demo: let team admins define their own custom roles at runtime (see the /roles page → TenantRoleManager).
     o.EnableDynamicRoles = true;
 
+    // Demo: keep who holds a system role in the application (Tharga/Team#607). On the Users page a Developer assigns the
+    // Developer role to someone else, who gets its system scopes at once, without an enricher. The first Developer still
+    // comes from DeveloperRoleEnricher: nobody can assign a role that grants more than they hold.
+    o.EnableSystemRoleAssignments = true;
+
     // Demo system scopes (global capabilities for system API keys; separate from team scopes).
     o.ConfigureSystemScopes = scopes =>
     {

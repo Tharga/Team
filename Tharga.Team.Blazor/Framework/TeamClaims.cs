@@ -46,7 +46,7 @@ public static class TeamClaims
 
         return
         [
-            .. user.Claims.Where(c => !IsDerived(c) && c.Type != TransportedClaimType),
+            .. AssignedSystemRoles.Without(user.Claims).Where(c => !IsDerived(c) && c.Type != TransportedClaimType),
             new Claim(TransportedClaimType, TransportedClaimValue)
         ];
     }
@@ -57,7 +57,9 @@ public static class TeamClaims
 
     /// <summary>
     /// A claim the toolkit derives, and so issues again rather than carries: a team scope, a system scope, or anything
-    /// <see cref="TeamDerivedClaims.IsTeamDerived"/> counts as issued for the selected team.
+    /// <see cref="TeamDerivedClaims.IsTeamDerived"/> counts as issued for the selected team. A role assigned in the application is left out
+    /// before this, with its marker (<see cref="AssignedSystemRoles.Without"/>): carried, it would come back unmarked, and a revoke could no
+    /// longer take it away (Tharga/Team#607).
     /// </summary>
     /// <remarks>
     /// The selection itself (<c>team_id</c>), the simulation and the record of an app role the simulation removed are

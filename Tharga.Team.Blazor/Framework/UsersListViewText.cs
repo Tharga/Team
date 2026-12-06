@@ -193,6 +193,15 @@ public static class UsersListViewText
     public static readonly TextKey SignInUserName = new("team.usersList.signInUserName", "Username");
     public static readonly TextKey SignInPrincipalName = new("team.usersList.signInPrincipalName", "Account");
 
+    /// <summary>The row action opening the system roles dialog (Tharga/Team#607).</summary>
+    public static readonly TextKey ActionSystemRoles = new("team.usersList.actionSystemRoles", "System roles");
+
+    /// <summary><c>{0}</c> is the user's name or email.</summary>
+    public static readonly TextKey SystemRolesTitle = new("team.usersList.systemRolesTitle", "System roles — {0}");
+
+    /// <summary>The tooltip of the badge naming a system role assigned in the application.</summary>
+    public static readonly TextKey SystemRoleBadgeHint = new("team.usersList.systemRoleBadgeHint", "A system role assigned in the application");
+
     /// <summary>Every key here, for the component building its <see cref="TextSet"/>.</summary>
     public static readonly TextKey[] All =
     [
@@ -211,6 +220,7 @@ public static class UsersListViewText
         CannotDeleteSelfTitle, CannotDeleteSelfDetail, DeleteUserTitle, DeletedLocallyTitle,
         DirectoryDeleteIncomplete, UserDeleted, DeleteFailed, RemovedFromOneTeam, RemovedFromManyTeams,
         RemovedFromOneTeamAndDirectory, RemovedFromManyTeamsAndDirectory, PagingSummary, BadgeNameDiffers, NameDiffersTooltip, NameDiffersPlaceholderTooltip,
-        NameTakenFromDirectory, NameWrittenToDirectory, BadgeSameEmail, SameEmailTooltip, ActionLinkIdentity, LinkIdentityTitle, IdentityLinkedTitle, IdentityLinkedDetail
+        NameTakenFromDirectory, NameWrittenToDirectory, BadgeSameEmail, SameEmailTooltip, ActionLinkIdentity, LinkIdentityTitle, IdentityLinkedTitle, IdentityLinkedDetail,
+        ActionSystemRoles, SystemRolesTitle, SystemRoleBadgeHint
     ];
 }

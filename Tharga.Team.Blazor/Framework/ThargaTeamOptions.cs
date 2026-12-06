@@ -105,6 +105,18 @@ public class ThargaTeamOptions
     public string DynamicRoleManageScope { get; set; }
 
     /// <summary>
+    /// Keep who holds each system role in the application (Tharga/Team#607): users with <c>users:manage</c> assign and revoke the roles
+    /// <see cref="ConfigureSystemRoles"/> defines on <c>UsersListView</c>, and an assigned role reaches the holder's claims without an
+    /// <c>ITeamClaimsEnricher</c>. Default false: nothing is read, and roles come from the identity provider and the enricher only.
+    /// </summary>
+    /// <remarks>
+    /// <b>Additive.</b> A person holds a role when the identity provider, the enricher or an assignment grants it, and revoking an assignment
+    /// never takes away the others. Nobody can assign a role that grants more than they hold, so the first holder of a role comes from the
+    /// identity provider or the enricher. Needs an <see cref="ISystemRoleAssignmentStore"/>; <c>Tharga.Team.MongoDB</c> registers one.
+    /// </remarks>
+    public bool EnableSystemRoleAssignments { get; set; }
+
+    /// <summary>
     /// Configure system-level (global) scopes — the capabilities offered to system API keys (and, via role
     /// mapping, to privileged users). When null, system-scope registration is skipped.
     /// </summary>

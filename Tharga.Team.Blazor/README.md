@@ -158,6 +158,15 @@ builder.AddThargaTeam(o =>
 - **Uniform surfacing** — when enabled, a member assigned a custom role receives that role's scopes as claims (server, WASM, and API-key paths). Custom roles also appear alongside code roles in the role pickers of `TeamComponent` (respecting `ITenantRoleVisibilityProvider`) and, with `ShowRoles="true"`, `ApiKeyView` — so a custom role can be assigned to a team API key.
 - **Off by default** — with `EnableDynamicRoles = false` (the default) only code roles apply and behaviour is unchanged.
 
+### Who holds a system role (opt-in)
+
+`o.EnableSystemRoleAssignments = true` keeps who holds each role `ConfigureSystemRoles` defines in the application, so a host
+needs no enricher of its own for it. `UsersListView` gains a *System roles* row action and a badge per assigned role. An
+assigned role reaches the holder's claims as the role itself, so its system scopes and consent follow; a role from the
+identity provider or an enricher is never taken away by a revoke. Nobody can assign or revoke a role that grants more than
+they hold, so the first holder comes from sign-in. A change reaches the person's live circuits at once, and otherwise within
+`ClaimRevalidation.Interval`. See *Who holds a system role* in the implementation guide.
+
 ### Create team in the selector's list
 
 `TeamSelector` offers **Create team** only to a caller who belongs to no team. Set `CreateTeamLink="CreateTeamLinkMode.Always"` to also end its list with a **Create team** entry, below the teams, for callers who have teams; a caller with one team then gets the list instead of the team's name. `Never` hides the link and the entry; the default, `WhenNoTeams`, is unchanged. The entry leads where the link does (the overrides below apply to both) and, like the link, is not offered while `AllowTeamCreation` is false.

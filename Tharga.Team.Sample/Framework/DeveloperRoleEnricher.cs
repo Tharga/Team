@@ -6,8 +6,10 @@ namespace Tharga.Team.Sample.Framework;
 
 /// <summary>
 /// Demo enricher that grants the <c>Developer</c> role to a hardcoded allow-list
-/// of emails. In a real app, back this with a database lookup, config, or group
-/// claim from the identity provider.
+/// of emails. In a real app, take the role from the identity provider, or assign it
+/// in the application with <c>o.EnableSystemRoleAssignments</c>, as this sample also
+/// does. Here it only seats the first Developer, since nobody can assign a role that
+/// grants more than they hold (Tharga/Team#607).
 /// </summary>
 public class DeveloperRoleEnricher : ITeamClaimsEnricher
 {

@@ -1,0 +1,158 @@
+@using Tharga.Team
+@using Tharga.Team.Blazor.Framework
+@inject ISystemRoleAssignmentService SystemRoles
+@inject DialogService DialogService
+@inject IThargaTextProvider TextProvider
+
+@*
+    Assigning and revoking a user's system roles (Tharga/Team#607). Every role the application defines is listed with what
+    it grants; one the caller may not change is shown, disabled, with what they lack, as the service would refuse it. Closes
+    with the roles now assigned when anything changed, and with null otherwise.
+*@
+<RadzenStack Orientation="Orientation.Vertical" JustifyContent="JustifyContent.SpaceBetween" Style="height: 100%;">
+    <RadzenStack Orientation="Orientation.Vertical" Gap="0.75rem">
+        <RadzenText TextStyle="TextStyle.Body2" class="rz-m-0">@_text[SystemRolesDialogText.Help]</RadzenText>
+
+        @if (_rows != null && _rows.Count == 0)
+        {
+            <RadzenText TextStyle="TextStyle.Body2" class="rz-m-0" data-no-roles>@_text[SystemRolesDialogText.NoRoles]</RadzenText>
+        }
+        else if (_rows != null)
+        {
+            @foreach (var row in _rows)
+            {
+                <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Start" Gap="0.5rem" data-role="@row.Name">
+                    <RadzenCheckBox TValue="bool" Value="@_chosen.Contains(row.Name)" ValueChanged="@(on => Choose(row.Name, on))"
+                                    Name="@BoxName(row.Name)" Disabled="@(_busy || !row.CanChange)" />
+                    <RadzenStack Orientation="Orientation.Vertical" Gap="0">
+                        <RadzenLabel Component="@BoxName(row.Name)" Text="@row.Name" />
+                        <RadzenText TextStyle="TextStyle.Caption" class="rz-m-0" data-role-grants>@row.Grants</RadzenText>
+                        @if (row.Consent)
+                        {
+                            <RadzenText TextStyle="TextStyle.Caption" class="rz-m-0" data-role-consent>@_text[SystemRolesDialogText.Consent]</RadzenText>
+                        }
+                        @if (row.Lacking != null)
+                        {
+                            <RadzenText TextStyle="TextStyle.Caption" class="rz-m-0 rz-color-danger" data-role-cannot>@row.Lacking</RadzenText>
+                        }
+                    </RadzenStack>
+                </RadzenStack>
+            }
+        }
+
+        <span class="validation-message" data-error>@_error</span>
+    </RadzenStack>
+
+    <RadzenStack Orientation="Orientation.Horizontal" JustifyContent="JustifyContent.End">
+        <RadzenButton Text="@_text[SystemRolesDialogText.Ok]" ButtonStyle="ButtonStyle.Primary" Disabled="@(_busy || _rows == null)" Click="@SaveAsync" data-save />
+        <CancelButton Click="@CloseAsync" />
+    </RadzenStack>
+</RadzenStack>
+
+@code {
+    /// <summary>The user whose roles are changed.</summary>
+    [Parameter] public string UserKey { get; set; }
+
+    /// <summary>The roles assigned to the user now.</summary>
+    [Parameter] public IReadOnlyCollection<string> Assigned { get; set; } = [];
+
+    private sealed record Row(string Name, string Grants, bool Consent, bool CanChange, string Lacking);
+
+    /// <summary>The name tying a role's label to its checkbox.</summary>
+    internal static string BoxName(string role) => $"systemrole-{role}";
+
+    private TextSet _text = TextSet.Empty;
+    private List<Row> _rows;
+    private HashSet<string> _assigned;
+    private HashSet<string> _chosen;
+    private bool _changed;
+    private bool _busy;
+    private string _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _text = await TextProvider.ResolveAsync(SystemRolesDialogText.All);
+        _assigned = new HashSet<string>(Assigned ?? [], StringComparer.Ordinal);
+        _chosen = new HashSet<string>(_assigned, StringComparer.Ordinal);
+
+        try
+        {
+            var roles = await SystemRoles.GetAssignableRolesAsync();
+            var rows = roles.Select(Describe).ToList();
+
+            // Assigned earlier and no longer defined: it grants nothing, and can be taken away.
+            rows.AddRange(_assigned.Where(name => roles.All(r => r.Name != name)).Order(StringComparer.OrdinalIgnoreCase)
+                .Select(name => new Row(name, _text[SystemRolesDialogText.NoLongerDefined], false, true, null)));
+
+            _rows = rows;
+        }
+        catch (Exception e)
+        {
+            _rows = [];
+            _error = e.Message;
+        }
+    }
+
+    private Row Describe(AssignableSystemRole role)
+    {
+        var grants = role.Scopes.Count == 0 ? _text[SystemRolesDialogText.GrantsNothing] : _text.Format(SystemRolesDialogText.Grants, string.Join(", ", role.Scopes));
+
+        string lacking = null;
+        if (!role.CanAssign)
+        {
+            var what = new List<string>(role.MissingScopes);
+            if (role.MissingConsentRole) what.Add(_text.Format(SystemRolesDialogText.TheRoleItself, role.Name));
+            lacking = _text.Format(SystemRolesDialogText.CannotAssign, string.Join(", ", what));
+        }
+
+        return new Row(role.Name, grants, role.Consent, role.CanAssign, lacking);
+    }
+
+    private void Choose(string role, bool on)
+    {
+        if (on) _chosen.Add(role);
+        else _chosen.Remove(role);
+    }
+
+    /// <summary>
+    /// Assigns what was ticked and revokes what was unticked, one at a time. A refusal stops there and is shown; what was done before it
+    /// stays done, and is what the dialog reports when it is closed.
+    /// </summary>
+    private async Task SaveAsync()
+    {
+        _busy = true;
+        _error = null;
+        try
+        {
+            foreach (var role in _chosen.Except(_assigned).ToArray())
+            {
+                await SystemRoles.AssignAsync(UserKey, role);
+                _assigned.Add(role);
+                _changed = true;
+            }
+
+            foreach (var role in _assigned.Except(_chosen).ToArray())
+            {
+                await SystemRoles.RevokeAsync(UserKey, role);
+                _assigned.Remove(role);
+                _changed = true;
+            }
+
+            await CloseAsync();
+        }
+        catch (Exception e)
+        {
+            _error = _text.Format(SystemRolesDialogText.Failed, e.Message);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private Task CloseAsync()
+    {
+        DialogService.Close(_changed ? _assigned.Order(StringComparer.OrdinalIgnoreCase).ToArray() : null);
+        return Task.CompletedTask;
+    }
+}

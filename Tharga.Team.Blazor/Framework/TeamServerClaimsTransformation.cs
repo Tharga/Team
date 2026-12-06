@@ -25,10 +25,11 @@ internal class TeamServerClaimsTransformation : IClaimsTransformation
         IHttpContextAccessor httpContextAccessor,
         TeamMembershipClaimsBuilder membershipClaimsBuilder,
         ISystemRoleRegistry systemRoleRegistry = null,
-        ITeamClaimsEnricher claimsEnricher = null)
+        ITeamClaimsEnricher claimsEnricher = null,
+        AssignedSystemRoles assignedRoles = null)
     {
         _httpContextAccessor = httpContextAccessor;
-        _issuer = new TeamClaimsIssuer(membershipClaimsBuilder, systemRoleRegistry);
+        _issuer = new TeamClaimsIssuer(membershipClaimsBuilder, systemRoleRegistry, assignedRoles);
         _claimsEnricher = claimsEnricher;
     }
 
@@ -47,8 +48,9 @@ internal class TeamServerClaimsTransformation : IClaimsTransformation
             await _claimsEnricher.EnrichAsync(identity);
         }
 
-        // Added as SystemScope claims so [RequireScope] works the same as for team scopes, applied even with no team selected.
-        _issuer.AddSystemScopes(identity);
+        // The roles assigned in the application, after the enricher so a role it grants is not taken for an assignment (Tharga/Team#607), then
+        // the system scopes, as SystemScope claims so [RequireScope] works the same as for team scopes, applied even with no team selected.
+        await _issuer.AddSystemRolesAsync(principal, identity);
 
         var httpContext = _httpContextAccessor.HttpContext;
         if (httpContext == null)
