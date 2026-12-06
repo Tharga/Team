@@ -47,12 +47,18 @@ public static class UserNoticeRegistration
             sp.GetService<CompositeAuditLogger>(),
             sp.GetService<IAuditEntryFactory>()));
         services.TryAddScoped<IUserNoticePreferenceService>(sp => sp.GetRequiredService<UserNoticePreferenceService>());
+        services.TryAddScoped(sp => new UserNoticeFooter(
+            notices,
+            sp.GetRequiredService<UserNoticeUnsubscribeToken>(),
+            sp.GetRequiredService<IOptions<UserMailOptions>>(),
+            sp.GetRequiredService<IOptions<UserNoticeOptions>>(),
+            sp.GetRequiredService<UserMailText>()));
         services.TryAddScoped(sp => new UserNoticeUnsubscribe(sp.GetRequiredService<UserNoticeUnsubscribeToken>(), notices, sp.GetRequiredService<UserNoticePreferenceService>()));
 
         if (services.All(x => x.ServiceType != typeof(IUserNoticeTeamService)))
             services.AddTeamService<IUserNoticeTeamService, UserNoticeTeamService>();
 
-        services.TryAddScoped(sp => new UserNoticeMail(notices, sp.GetRequiredService<UserMailText>(), sp.GetRequiredService<IOptions<UserMailOptions>>()));
+        services.TryAddScoped(sp => new UserNoticeMail(notices, sp.GetRequiredService<UserMailText>(), sp.GetRequiredService<IOptions<UserMailOptions>>(), sp.GetRequiredService<UserNoticeUnsubscribeToken>()));
         services.TryAddScoped(sp => new UserNoticeDistributor(
             sp.GetRequiredService<IUserNoticeOutbox>(),
             notices,

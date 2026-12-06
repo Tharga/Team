@@ -16,19 +16,30 @@ Branch: `feature/626-notice-opt-out` (from `master` at cec2fc86, tag 4.15.3)
       refused for a required or unknown notice. Tests first.
 - [x] 4. Endpoint: the unsubscribe path answers a notice token too, a page that asks on GET, the change on POST
       and on one-click POST, the "turn it back on" line pointing at the notice settings. Tests first.
-- [~] 5. The mail: carry the notice keys with a queued notice mail; for one notice that can be turned off, the
+- [x] 5. The mail: carry the notice keys with a queued notice mail; for one notice that can be turned off, the
       footer and the `List-Unsubscribe` headers in place of the category's (which a required category never
       had); for the summary, a link under each heading and the footer, no header; a preview with a link that
       turns off nothing. Tests first, through the dispatcher and the notice composer.
-- [ ] 6. Texts: new keys for the footer, the summary's links and the page, with their English defaults, in the
+- [x] 6. Texts: new keys for the footer, the summary's links and the page, with their English defaults, in the
       text catalogue the host translates.
-- [ ] 7. Docs: `docs/articles/user-notices.md` (what a notice mail carries), the email README, the sample if it
+- [~] 7. Docs: `docs/articles/user-notices.md` (what a notice mail carries), the email README, the sample if it
       shows notice mail.
 - [ ] 8. Full suite on both targets.
 - [ ] 9. Close-out: NuGet re-check, archive `feature.md` to the plan directory, remove `plan/`, push, PR with
       `Closes #626`.
 
 ## Notes
+
+- Step 3: `UserNoticePreferenceService` keeps one core (`SetAsync`) behind the checked `SetChoiceAsync` and the internal
+  `TurnOffAsync` the link uses, so both go through the same defaults and deviation; audited as `UserNoticeAudit.UnsubscribeAction`.
+- Step 4: `UserNoticeOptions.PreferencesPath` added (falls back to `UserMailOptions.PreferencesPath`), because a host's
+  notice settings are not always where its mail settings are. The page links there; no sign-in detour.
+- Step 5: `UserMail.NoticeKeys` carries the notices (kept by the queue for `Kind == Notice` only, stored by the MongoDB
+  outbox); the dispatcher asks `UserNoticeFooter` when the category's footer is null. Exactly one notice: footer and
+  `List-Unsubscribe`; several: footer, no header. The summary's links are written into its body when composed. The
+  sanitizer strips `class` and adds `rel`/`target` to links, so the body's links carry no class.
+- Dropped from the acceptance criteria: a preview with a link that turns off nothing. Notices have no preview path.
+- Step 6 was done with step 4: the keys in `UserNoticeTexts` and `UserNoticeText.All`.
 
 ## README / docs changes needed
 

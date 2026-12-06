@@ -99,7 +99,8 @@ public static class UserMailRegistration
             sp.GetService<ILogger<UserMailDispatcher>>(),
             sp.GetService<MailTemplate>(),
             sp.GetService<ContactMailSending>(),
-            sp.GetRequiredService<MailOutcomeNotifier>()));
+            sp.GetRequiredService<MailOutcomeNotifier>(),
+            sp.GetService<UserNoticeFooter>()));
 
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IHostedService, UserMailSender>());
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IMailBounceHandler, UserMailBounceHandler>());

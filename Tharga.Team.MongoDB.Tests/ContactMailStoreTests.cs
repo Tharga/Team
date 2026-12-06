@@ -89,6 +89,15 @@ public class ContactMailStoreTests
         Assert.Equal(["a@example.org", "b@example.org", "c@example.org"], read.References);
     }
 
+    /// <summary>The notices a notice mail is about are stored with it, so the footer that lets its recipient turn them off can be built when it is sent.</summary>
+    [Fact]
+    public void TheNoticesAMailIsAbout_SurviveBeingStoredAndRead()
+    {
+        var entity = MongoUserMailOutbox.ToEntity(new UserMail { RecipientUserKey = "u-1", Category = "work", Subject = "S", Body = "B", Kind = UserMailKind.Notice, NoticeKeys = ["case.assigned", "case.opened"] }, Now);
+
+        Assert.Equal(["case.assigned", "case.opened"], MongoUserMailOutbox.ToItem(entity).Mail.NoticeKeys);
+    }
+
     /// <summary>Mail without them stores no field, so nothing in a stored document changes for a host that never sets them.</summary>
     [Fact]
     public void AMailWithoutThem_StoresNoSuchFields()
@@ -98,6 +107,7 @@ public class ContactMailStoreTests
         Assert.False(document.Contains(nameof(UserMailEntity.FromName)));
         Assert.False(document.Contains(nameof(UserMailEntity.InReplyTo)));
         Assert.False(document.Contains(nameof(UserMailEntity.References)));
+        Assert.False(document.Contains(nameof(UserMailEntity.NoticeKeys)));
     }
 
     [Fact]

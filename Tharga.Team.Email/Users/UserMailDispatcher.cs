@@ -34,7 +34,8 @@ internal sealed class UserMailDispatcher(
     ILogger<UserMailDispatcher> logger = null,
     MailTemplate template = null,
     ContactMailSending contacts = null,
-    MailOutcomeNotifier notifier = null)
+    MailOutcomeNotifier notifier = null,
+    UserNoticeFooter noticeFooter = null)
 {
     internal const string OptedOutReason = "The recipient does not receive this category.";
     internal const string WithheldReason = "Withheld by the non-production mail policy: set Email:Override to receive it.";
@@ -130,9 +131,18 @@ internal sealed class UserMailDispatcher(
         var decision = Decide(item, recipient.EMail.Trim(), mail.Subject);
         if (!decision.ShouldSend) return await FailAsync(item, claimant, WithheldReason, cancellationToken);
 
-        var composed = await _composer.ComposeAsync(mail.Subject, mail.Body, mail.BodyHtml, mail.RecipientUserKey, category);
+        var composed = _composer.Compose(mail.Subject, mail.Body, mail.BodyHtml, await FooterAsync(mail, category));
 
         return await DeliverAsync(item, claimant, mailClient, Outbound(mail, composed, recipient, decision, mail.ReplyTo ?? options.Value.ReplyTo, mailClient), recipient.EMail, retry, cancellationToken);
+    }
+
+    /// <summary>The category's footer, or for a notice mail in a category that offers none, the notices' own.</summary>
+    private async Task<UserMailFooterContent> FooterAsync(UserMail mail, UserMailCategory category)
+    {
+        var parts = await _composer.FooterAsync(mail.RecipientUserKey, category);
+        if (parts != null || mail.Kind != UserMailKind.Notice || noticeFooter == null) return parts;
+
+        return await noticeFooter.ForAsync(mail.RecipientUserKey, mail.NoticeKeys);
     }
 
     /// <summary>A contact mail: to its address unless that has opted out by now, from the contact sender with the contact footer.</summary>

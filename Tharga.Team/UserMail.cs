@@ -85,6 +85,13 @@ public sealed record UserMail
     /// given up cannot be sent again from the log, since its text is gone: queue it again with a fresh body. One mail to many (<see cref="UserMailBatch"/>) has no such flag.
     /// </remarks>
     public bool SensitiveBody { get; init; }
+
+    /// <summary>
+    /// The automatic notices the mail is about, set by the toolkit's notices so a mail in a category that offers no way out
+    /// still lets its recipient turn the notice off: one notice gets a footer with a link that turns it off and the
+    /// <c>List-Unsubscribe</c> headers, several (the daily summary) a footer naming the notice settings. Null for other mail.
+    /// </summary>
+    public string[] NoticeKeys { get; init; }
 }
 
 /// <summary>A file sent with a <see cref="UserMail"/>.</summary>
