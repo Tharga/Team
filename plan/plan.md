@@ -11,10 +11,10 @@ Branch: `feature/626-notice-opt-out` (from `master` at cec2fc86, tag 4.15.3)
 - [x] 2. Token: a notice unsubscribe token under a Data Protection purpose of its own, one user and one notice,
       versioned like the category token. Tests first: round trip, altered, other version, and that a notice token
       and a category or contact token are never read as each other.
-- [~] 3. Turning it off: an internal path that sets one notice off for one user on the token's authority, through
+- [x] 3. Turning it off: an internal path that sets one notice off for one user on the token's authority, through
       the same defaults and deviation as `UserNoticePreferenceService.SetChoiceAsync`, audited as an unsubscribe;
       refused for a required or unknown notice. Tests first.
-- [ ] 4. Endpoint: the unsubscribe path answers a notice token too, a page that asks on GET, the change on POST
+- [~] 4. Endpoint: the unsubscribe path answers a notice token too, a page that asks on GET, the change on POST
       and on one-click POST, the "turn it back on" line pointing at the notice settings. Tests first.
 - [ ] 5. The mail: carry the notice keys with a queued notice mail; for one notice that can be turned off, the
       footer and the `List-Unsubscribe` headers in place of the category's (which a required category never

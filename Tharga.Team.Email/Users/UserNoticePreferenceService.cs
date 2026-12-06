@@ -52,22 +52,40 @@ internal sealed class UserNoticePreferenceService(
         }
         catch (UnauthorizedAccessException e)
         {
-            Audit(userKey, notice.Key, enabled, delivery, 0, false, e.Message);
+            Audit(userKey, notice.Key, enabled, delivery, UserNoticeAudit.ChoiceAction, 0, false, e.Message);
             throw;
         }
 
+        return await SetAsync(userKey, notice, enabled, delivery, UserNoticeAudit.ChoiceAction, cancellationToken);
+    }
+
+    /// <summary>Turns the notice off for the user, keeping how it is delivered, with no caller to check: the authority is an unsubscribe link's token, which the caller has read. Audited as an unsubscribe.</summary>
+    internal Task<UserNoticeChoice> TurnOffAsync(string userKey, UserNoticeType notice, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(userKey);
+        ArgumentNullException.ThrowIfNull(notice);
+
+        return SetAsync(userKey, notice, false, null, UserNoticeAudit.UnsubscribeAction, cancellationToken);
+    }
+
+    /// <summary>Stores the deviation the choice makes from the defaults in force for the user, and audits it when something changed; a null delivery keeps the one in force.</summary>
+    private async Task<UserNoticeChoice> SetAsync(string userKey, UserNoticeType notice, bool enabled, UserNoticeDelivery? delivery, string action, CancellationToken cancellationToken)
+    {
         var sw = Stopwatch.StartNew();
         var context = await ContextAsync(userKey, cancellationToken);
         var teams = await EligibleTeamDefaultsAsync(notice, context, cancellationToken) ?? [];
         var stored = (await store.GetChoicesAsync(userKey, cancellationToken))?.GetValueOrDefault(notice.Key);
 
         var before = Choice(notice, stored, teams, context);
-        var deviation = UserNoticeSettings.Deviation(notice, enabled, delivery, teams);
+        var chosen = delivery ?? before.Delivery;
+        UserNoticeSettings.RequireAllowed(notice, enabled, chosen);
+
+        var deviation = UserNoticeSettings.Deviation(notice, enabled, chosen, teams);
         await store.SetChoiceAsync(userKey, notice.Key, deviation, cancellationToken);
         var after = Choice(notice, deviation.IsEmpty ? null : deviation, teams, context);
 
         if (before.Enabled != after.Enabled || before.Delivery != after.Delivery || !Same(stored, deviation))
-            Audit(userKey, notice.Key, after.Enabled, after.Delivery, sw.ElapsedMilliseconds, true, null);
+            Audit(userKey, notice.Key, after.Enabled, after.Delivery, action, sw.ElapsedMilliseconds, true, null);
 
         return after;
     }
@@ -124,11 +142,12 @@ internal sealed class UserNoticePreferenceService(
         throw new UnauthorizedAccessException($"{operation} on another user's notice choices requires the '{SystemUserScopes.Manage}' system scope.");
     }
 
-    private void Audit(string userKey, string noticeKey, bool enabled, UserNoticeDelivery delivery, long durationMs, bool success, string error)
+    private void Audit(string userKey, string noticeKey, bool enabled, UserNoticeDelivery delivery, string action, long durationMs, bool success, string error)
     {
         if (auditLogger == null || auditEntryFactory == null) return;
 
-        auditLogger.Log(auditEntryFactory.Create(AuditEventType.DataChange, UserNoticeAudit.Feature, UserNoticeAudit.ChoiceAction, nameof(SetChoiceAsync), durationMs, success, error,
+        var operation = action == UserNoticeAudit.UnsubscribeAction ? "Unsubscribe" : nameof(SetChoiceAsync);
+        auditLogger.Log(auditEntryFactory.Create(AuditEventType.DataChange, UserNoticeAudit.Feature, action, operation, durationMs, success, error,
             metadata: new Dictionary<string, string>
             {
                 [UserNoticeAudit.UserKey] = userKey,

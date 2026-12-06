@@ -35,7 +35,7 @@ public static class UserNoticeRegistration
 
         services.TryAddScoped(sp => new UserNoticeEligibility(sp.GetService<ITenantRoleService>(), sp.GetService<IScopeRegistry>()));
         services.TryAddScoped<IUserNoticeRaiser>(sp => new UserNoticeRaiser(notices, sp.GetRequiredService<IUserNoticeOutbox>(), sp.GetRequiredService<TimeProvider>()));
-        services.TryAddScoped<IUserNoticePreferenceService>(sp => new UserNoticePreferenceService(
+        services.TryAddScoped(sp => new UserNoticePreferenceService(
             notices,
             sp.GetRequiredService<UserMailCategoryRegistry>(),
             sp.GetRequiredService<UserMailPreferences>(),
@@ -46,6 +46,8 @@ public static class UserNoticeRegistration
             sp.GetRequiredService<IUserService>(),
             sp.GetService<CompositeAuditLogger>(),
             sp.GetService<IAuditEntryFactory>()));
+        services.TryAddScoped<IUserNoticePreferenceService>(sp => sp.GetRequiredService<UserNoticePreferenceService>());
+        services.TryAddScoped(sp => new UserNoticeUnsubscribe(sp.GetRequiredService<UserNoticeUnsubscribeToken>(), notices, sp.GetRequiredService<UserNoticePreferenceService>()));
 
         if (services.All(x => x.ServiceType != typeof(IUserNoticeTeamService)))
             services.AddTeamService<IUserNoticeTeamService, UserNoticeTeamService>();

@@ -143,6 +143,10 @@ internal sealed class UserNoticeFixture
 
     public UserNoticeTeamService TeamDefaults => new(Notices, Store, AuditLogger, new AuditEntryFactory(null));
 
+    public UserNoticeUnsubscribeToken Tokens => new(Mail.DataProtection, Mail.Wrapped);
+
+    public UserNoticeUnsubscribe Unsubscribe => new(Tokens, Notices, Preferences(currentUser: null));
+
     public void Member(string teamKey, string userKey, AccessLevel? level, string[] roles = null, string[] scopeOverrides = null)
     {
         Directory.Members.Add(new UserMessageMember { TeamKey = teamKey, UserKey = userKey, Name = userKey, AccessLevel = level, Roles = roles ?? [], ScopeOverrides = scopeOverrides ?? [] });
