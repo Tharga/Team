@@ -1914,7 +1914,7 @@ A private key acts *on behalf of* its owner, so on every request the authenticat
 - **A key is not the owner signing in.** Resolving the owner's user record from an owned key records nothing about them: no last seen, no directory id, no profile refresh from the key's claims.
 - **Two empty identities never match.** A caller with no subject, a shared key for instance, is not taken for the author of a case that has no author, so it cannot run the assistant on it or rate its answers even where a scope let it in.
 
-A **personal system key** is checked the same way, as far as a system key can be: it is refused when its owner's user is deleted or disabled, refused when the owner can't be looked up, and carries the `ApiKeyOwner` claim and, as above, its owner's subject. What can't be checked is the owner's system role — system scopes come from application roles on the sign-in token, which no store holds — so the key keeps the scopes it was created with after its owner loses the role, until someone disables or deletes it. A shared system key has the same property.
+A **personal system key** is checked the same way, as far as a system key can be: it is refused when its owner's user is deleted or disabled, refused when the owner can't be looked up, and carries the `ApiKeyOwner` claim and, as above, its owner's subject. What isn't checked is the owner's system role — system scopes come from application roles on the sign-in token, which no store holds, or from a role assigned in the application, which the key check does not read — so the key keeps the scopes it was created with after its owner loses the role, until someone disables or deletes it. A shared system key has the same property.
 
 Shared keys are unaffected and never trigger an owner lookup.
 
@@ -3337,6 +3337,39 @@ o.ConfigureSystemRoles = r =>
 - **System API keys** are minted with an explicit system-scope list (`SystemApiKeyView` picker reads `ConfigureSystemScopes`), and the caller can hand out only the scopes they hold themselves; see [System API keys: the same limit, and editing their scopes](#system-api-keys-the-same-limit-and-editing-their-scopes).
 - **Users** with a mapped app role (e.g. `Developer`) receive the mapped scopes as claims via `TeamServerClaimsTransformation` — even with no team selected. Map `apikey:manage` / `audit:read` to a role to grant that role cross-team key/audit management.
 - Map external IdP role claims to internal role names with an `ITeamClaimsEnricher` (runs first), e.g. `Dev → Developer`.
+
+#### Who holds a system role: assignments in the application (opt-in)
+
+`ConfigureSystemRoles` says what a role grants. Who holds it comes from the identity provider (an app role on the
+token) or your `ITeamClaimsEnricher`, and, with assignments switched on, from the application itself (Tharga/Team#607):
+
+```csharp
+o.EnableSystemRoleAssignments = true;   // needs an ISystemRoleAssignmentStore; Tharga.Team.MongoDB registers one
+```
+
+- **Assigning.** `UsersListView` gains a *System roles* row action and a badge per assigned role. The dialog lists every
+  role `ConfigureSystemRoles` defines, with the system scopes it grants. In code it is `ISystemRoleAssignmentService`
+  (`AssignAsync`, `RevokeAsync`, `GetAssignmentsAsync`, `GetAssignableRolesAsync`), which needs the system
+  `users:manage` grant.
+- **Nobody hands out more than they hold.** `users:manage` alone is not enough. Assigning or revoking a role also needs
+  every system scope the role grants and, for a role in `Consent.Roles`, that role itself, because teams consent to
+  roles by name. Nothing is exempt, `apikeys:system:oversee` included. The first holder of a role therefore comes from
+  the identity provider or the enricher, and holders assign it on from there. The dialog shows a role the caller may
+  not change disabled, with what they lack.
+- **On the holder's claims.** An assigned role is added as the role claim itself, after the enricher and before the
+  system scopes and consent are worked out, so it counts exactly as a role from the identity provider. It is never
+  added for an API key (an owned key resolves to its owner's record), for a role the person already holds, or for a
+  role `ConfigureSystemRoles` no longer defines.
+- **Either source grants the role.** Revoking an assignment never takes away a role the identity provider or the
+  enricher grants, and an assignment never overrides them. A host that wants the identity provider to stay the only
+  authority (an Entra app role shows up in access reviews) leaves assignments off.
+- **When a change takes effect.** An HTTP request reads the assignments as it arrives, which is one indexed read per
+  request of a signed-in person. A live Blazor circuit is told at once through `ITeamEntryNotifier` (relay it across
+  instances, as for the entry guard), and otherwise catches up within `ClaimRevalidation.Interval`, with or without a
+  team selected. A refresh that fails keeps the current claims until the next one.
+- **Audited** as feature `systemrole`, actions `assign` and `revoke`, with `user.key` and `systemrole.name`, refused
+  calls included. **Deleting a user** removes their assignments. **Startup fails** when the switch is on and no store
+  is registered; with the switch off nothing is read.
 
 > **`ConfigureSystemScopes` is not an isolation boundary for every scope.** `users:manage` and
 > `teams:delete` are **auto-registered** by the framework — the admin surfaces need them grantable — so

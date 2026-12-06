@@ -337,6 +337,7 @@ doing three different jobs. The complete picture:
 | Verify a user against the directory | `users:manage` | a **configured** `IUserDirectoryService` |
 | The directory-only tab | `users:manage` | a **configured** `IUserDirectoryService` |
 | Per-row audit history | `audit:read` | `ShowAuditLogButton="true"` |
+| Assign and revoke system roles | `users:manage` | `o.EnableSystemRoleAssignments`, and every system scope the role grants (and, for a consent role, the role itself) — see [Assigning system roles](#assigning-system-roles) |
 
 **You cannot delete your own account, whatever you hold.** The Delete action is disabled on the
 signed-in caller's own row and labelled *"Delete (this is you)"*. Deleting yourself drops your user
@@ -368,6 +369,15 @@ o.ConfigureSystemRoles = roles =>
 
 Mapping `SystemTeamScopes.Read` directly in `ConfigureSystemRoles` is equivalent; `GrantTeamsRead` is
 the consent-flavoured shortcut.
+
+### Assigning system roles
+
+With `o.EnableSystemRoleAssignments = true` each row gets a *System roles* action, and every role assigned in the
+application shows as a badge beside the name. The dialog lists the roles `ConfigureSystemRoles` defines with the system
+scopes each grants. A role you could not have been given yourself is shown disabled with what you lack: holding
+`users:manage` lets you administer users, not hand out more than you hold. A role the user has from their sign-in is not
+listed and is never taken away here. Changes reach the user's open pages at once. The rules, and how an assigned role
+reaches the claims, are in the implementation guide under *Who holds a system role*.
 
 ### `ConfigureSystemScopes` does not withhold these from API keys
 

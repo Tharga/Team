@@ -26,8 +26,10 @@ Branch: `feature/607-system-role-assignments` (from `master` at 07b96407)
       it can be removed, and applies the changes on OK (a refusal stays open with the reason). Tests first:
       `SystemRolesDialogRenderTests` (7), `UsersListViewSystemRolesTests` (3). The dialog is tracked as migrated text;
       the service is on the injection guard's exclusion list, since only the list opens the dialog.
-- [~] 6. Sample and docs.
-- [ ] 7. Full suite.
+- [x] 6. Sample and docs: the sample switches assignments on (the enricher stays as the first Developer); the
+      implementation guide (*Who holds a system role*, and the personal system key note), `user-management.md` (the
+      scope table and *Assigning system roles*), and the Team, Blazor and MongoDB READMEs.
+- [~] 7. Full suite.
 - [ ] 8. Close-out: NuGet re-check, archive `feature.md`, remove `plan/`, push, PR with `Closes #607`.
 
 ## Notes
