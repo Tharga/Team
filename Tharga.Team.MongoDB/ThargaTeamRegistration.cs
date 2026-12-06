@@ -30,6 +30,12 @@ public static class ThargaTeamRegistration
         services.TrackMongoCollection(typeof(IIconSettingsRepositoryCollection), typeof(IconSettingsRepositoryCollection));
         services.TryAddScoped<IIconSettingsStore, MongoIconSettingsStore>();
 
+        // Who holds which system role (Tharga/Team#607). Read only when the host switches assignments on
+        // (o.EnableSystemRoleAssignments); the collection is created on first use. TryAdd so a host keeping them elsewhere wins.
+        services.AddTransient<ISystemRoleAssignmentCollection, SystemRoleAssignmentCollection>();
+        services.TrackMongoCollection(typeof(ISystemRoleAssignmentCollection), typeof(SystemRoleAssignmentCollection));
+        services.TryAddScoped<ISystemRoleAssignmentStore, MongoSystemRoleAssignmentStore>();
+
         // Purging a team destroys its icons too. Hygiene rather than security -- an orphaned icon grants
         // nothing -- but one seam should cover every per-team store, not the ones somebody remembered.
         services.AddTransient<ITeamPurgeParticipant, IconPurgeParticipant>();

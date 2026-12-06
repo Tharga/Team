@@ -23,6 +23,8 @@ namespace Tharga.Team.Support.Anthropic;
 /// as words, never as the exception, and never with the key.
 /// </para>
 /// </remarks>
+/// <param name="httpClients">Where the clients' HTTP connections come from.</param>
+/// <param name="options">The provider's settings.</param>
 /// <param name="time">The clock the list deadline is kept on; the system's when none is given (Tharga/Team#618).</param>
 internal sealed class AnthropicChatClientFactory(IHttpClientFactory httpClients, AnthropicSupportOptions options, TimeProvider time = null) : ISupportChatClientFactory
 {

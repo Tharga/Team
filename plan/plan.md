@@ -6,18 +6,28 @@ Branch: `feature/607-system-role-assignments` (from `master` at 07b96407)
 
 - [x] 1. NuGet update: `dotnet outdated` on the solution shows only the documented holds (11.x on `net10.0`,
       `Microsoft.CodeAnalysis.CSharp`, MailKit 5 under #469, Serilog.AspNetCore and Swashbuckle 11 on `net10.0`).
-- [~] 2. Core and store: `ISystemRoleAssignmentStore`, `SystemRoleAssignment`, `ISystemRoleRegistry.RoleNames`, the
-      MongoDB store and collection. Tests first.
-- [ ] 3. Service: `ISystemRoleAssignmentService` with the ceiling, the audit decorator, registration behind
-      `o.EnableSystemRoleAssignments`, the notice to the person's circuits, and removal on user delete. Tests first.
-- [ ] 4. Claims: the assigned role and its marker on an HTTP request, the transport and rebuild, the revalidator with
-      and without a team. Tests first.
-- [ ] 5. UI: the *System roles* action, dialog and badges on `UsersListView`. Tests first.
+- [x] 2. Core and store: `ISystemRoleAssignmentStore`, `SystemRoleAssignment`, `ISystemRoleRegistry.RoleNames` (default
+      empty), the MongoDB store and collection (`SystemRoleAssignment`, unique on user and role, `TryAdd`). Tests first:
+      `SystemRoleAssignmentStoreTests` (13).
+- [x] 3. Service: `ISystemRoleAssignmentService` with the ceiling (every scope the role grants and, for a consent role,
+      that role itself; no exemption, `apikeys:system:oversee` included; revoke needs the same; a role no longer defined
+      can still be revoked), the audit decorator (user and role, refused calls too), `AddThargaSystemRoleAssignments`
+      behind `o.EnableSystemRoleAssignments`, the notice through `ITeamEntryNotifier`, and removal on user delete.
+      Tests first: `SystemRoleAssignmentServiceTests` (21).
+- [x] 4. Claims: `AssignedSystemRoles` adds the role and a marker after the enricher (not for an API key, a role held
+      already, or one no longer defined); on only when the service is registered. Transport leaves them out and the
+      rebuild reads them again. The revalidator reads them again with or without a team, the system scopes follow the
+      roles, and the team claims are built from the roles as they now are. A startup check refuses the switch without
+      a store. Tests first: `SystemRoleAssignmentClaimsTests` (20). The existing claims tests (360) pass.
+      Found by the tests: the refresh asked "held already?" of the old principal, so an assigned role never came back.
+- [~] 5. UI: the *System roles* action, dialog and badges on `UsersListView`. Tests first.
 - [ ] 6. Sample and docs.
 - [ ] 7. Full suite.
 - [ ] 8. Close-out: NuGet re-check, archive `feature.md`, remove `plan/`, push, PR with `Closes #607`.
 
 ## Notes
+
+- Also fixed: two XML doc warnings from #620 (the AI factories' constructor parameters).
 
 ## README / docs changes needed
 

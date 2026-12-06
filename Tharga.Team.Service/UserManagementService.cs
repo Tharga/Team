@@ -21,6 +21,7 @@ public class UserManagementService : IUserManagementService
     private readonly IApiKeyAdministrationService _apiKeys;
     private readonly PrivateKeyOwnerRemovedAction _ownerRemovedAction;
     private readonly ILogger<UserManagementService> _logger;
+    private readonly ISystemRoleAssignmentStore _systemRoles;
 
     /// <param name="userService">The user store.</param>
     /// <param name="teamService">The team store, used to remove memberships and to find owned teams.</param>
@@ -34,7 +35,8 @@ public class UserManagementService : IUserManagementService
     /// <param name="apiKeys">The API key store, when API keys are registered, used to clean up a deleted user's personal system keys.</param>
     /// <param name="ownerRemovedAction">Whether those keys are deleted or disabled; see <see cref="ApiKeyOptions.OwnerRemovedAction"/>.</param>
     /// <param name="logger">Where a failed key cleanup is reported, since it never fails the deletion.</param>
-    public UserManagementService(IUserService userService, ITeamService teamService, IUserDirectoryService directoryService = null, bool writeNameToDirectory = false, IUserIdentityDirectory identityDirectory = null, IApiKeyAdministrationService apiKeys = null, PrivateKeyOwnerRemovedAction ownerRemovedAction = PrivateKeyOwnerRemovedAction.Delete, ILogger<UserManagementService> logger = null)
+    /// <param name="systemRoles">The system role assignments, when they are switched on, so a deleted user's go with them (Tharga/Team#607).</param>
+    public UserManagementService(IUserService userService, ITeamService teamService, IUserDirectoryService directoryService = null, bool writeNameToDirectory = false, IUserIdentityDirectory identityDirectory = null, IApiKeyAdministrationService apiKeys = null, PrivateKeyOwnerRemovedAction ownerRemovedAction = PrivateKeyOwnerRemovedAction.Delete, ILogger<UserManagementService> logger = null, ISystemRoleAssignmentStore systemRoles = null)
     {
         _logger = logger;
         _userService = userService;
@@ -44,6 +46,7 @@ public class UserManagementService : IUserManagementService
         _identityDirectory = identityDirectory;
         _apiKeys = apiKeys;
         _ownerRemovedAction = ownerRemovedAction;
+        _systemRoles = systemRoles;
     }
 
     public async Task<UserSignInIdentities[]> GetSignInIdentitiesAsync(IEnumerable<string> userKeys, CancellationToken cancellationToken = default)
@@ -206,6 +209,9 @@ public class UserManagementService : IUserManagementService
         var removedTeamCount = await _teamService.RemoveUserFromAllTeamsAsync(user.Key);
         await _userService.DeleteUserAsync(user.Key);
         await RemovePersonalSystemKeysAsync(user.Key);
+
+        // The roles assigned to them in the application go with them (Tharga/Team#607), as their personal system keys do.
+        if (_systemRoles != null) await _systemRoles.RemoveForUserAsync(user.Key, cancellationToken);
 
         var directoryDeleted = false;
         if (deleteFromDirectory && directoryError == null)

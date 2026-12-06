@@ -112,6 +112,12 @@ public record ThargaTeamOptions
     /// <summary>Collection holding users' mail choices that differ from a category's default, default <c>UserMailPreference</c>.</summary>
     public string UserMailPreferenceCollectionName { get; set; } = DefaultUserMailPreferenceCollectionName;
 
+    /// <summary>The default for <see cref="SystemRoleAssignmentCollectionName"/>.</summary>
+    public const string DefaultSystemRoleAssignmentCollectionName = "SystemRoleAssignment";
+
+    /// <summary>Collection holding who holds which system role (Tharga/Team#607), default <c>SystemRoleAssignment</c>.</summary>
+    public string SystemRoleAssignmentCollectionName { get; set; } = DefaultSystemRoleAssignmentCollectionName;
+
     /// <summary>The default for <see cref="UserMailCollectionName"/>.</summary>
     public const string DefaultUserMailCollectionName = "UserMail";
 

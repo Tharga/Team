@@ -8,4 +8,10 @@ public interface ISystemRoleRegistry
 {
     /// <summary>Returns the distinct system scopes granted by the given role names.</summary>
     IReadOnlyList<string> GetScopesForRoles(IEnumerable<string> roleNames);
+
+    /// <summary>
+    /// The names of the roles defined, which are the ones <see cref="ISystemRoleAssignmentService"/> can assign (Tharga/Team#607).
+    /// </summary>
+    /// <remarks>Empty by default, so a host's own registry keeps compiling and offers nothing to assign until it lists its roles.</remarks>
+    IReadOnlyCollection<string> RoleNames => [];
 }

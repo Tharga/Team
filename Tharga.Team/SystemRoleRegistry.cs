@@ -9,6 +9,9 @@ public class SystemRoleRegistry : ISystemRoleRegistry
 
     public IReadOnlyDictionary<string, string[]> All => _map;
 
+    /// <inheritdoc />
+    public IReadOnlyCollection<string> RoleNames => _map.Keys;
+
     public void Map(string roleName, params string[] systemScopes)
     {
         if (_map.ContainsKey(roleName))

@@ -120,6 +120,12 @@ public static class AuditMetadataKeys
     /// <summary>User the operation acted on (cross-team user administration).</summary>
     public const string UserKey = "user.key";
 
+    /// <summary>The system role assigned or revoked (Tharga/Team#607).</summary>
+    public const string SystemRoleName = "systemrole.name";
+
+    /// <summary>Whether an assignment or revoke changed anything: false when the role was already held, or not held.</summary>
+    public const string SystemRoleChanged = "systemrole.changed";
+
     /// <summary>The user record removed when its sign-in identity was moved onto another user.</summary>
     public const string LinkedUserKey = "user.linked.key";
 

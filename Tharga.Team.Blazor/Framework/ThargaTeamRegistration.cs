@@ -174,6 +174,12 @@ public static class ThargaTeamRegistration
             });
         }
 
+        // System role assignments (opt-in): who holds each role, kept in the application (Tharga/Team#607).
+        if (options.EnableSystemRoleAssignments)
+        {
+            builder.Services.AddThargaSystemRoleAssignments();
+        }
+
         // Audit logging (opt-in)
         if (options.Audit != null)
         {
