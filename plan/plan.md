@@ -22,7 +22,7 @@ Branch: `feature/626-notice-opt-out` (from `master` at cec2fc86, tag 4.15.3)
       turns off nothing. Tests first, through the dispatcher and the notice composer.
 - [x] 6. Texts: new keys for the footer, the summary's links and the page, with their English defaults, in the
       text catalogue the host translates.
-- [~] 7. Docs: `docs/articles/user-notices.md` (what a notice mail carries), the email README, the sample if it
+- [x] 7. Docs: `docs/articles/user-notices.md` (what a notice mail carries), the email README, the sample if it
       shows notice mail.
 - [ ] 8. Full suite on both targets.
 - [ ] 9. Close-out: NuGet re-check, archive `feature.md` to the plan directory, remove `plan/`, push, PR with

@@ -156,7 +156,8 @@ A mail in an optional category carries a footer — a sentence saying why it cam
 both the HTML and the text body, in the template's `{{footer}}` when there is one — and the `List-Unsubscribe`
 header. When the link is https it also carries
 `List-Unsubscribe-Post: List-Unsubscribe=One-Click`, so a mail provider can offer its own one-click button
-(RFC 8058). Mail in a required category carries none of this.
+(RFC 8058). Mail in a required category carries none of this, except an automatic notice: it carries a way to
+turn that notice off — see [Turning a notice off from its mail](user-notices.md#turning-a-notice-off-from-its-mail).
 
 `MapThargaMailUnsubscribe()` answers the link at `UnsubscribePath` (default `/mail/unsubscribe`):
 
