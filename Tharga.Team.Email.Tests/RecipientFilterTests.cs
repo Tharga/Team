@@ -34,83 +34,83 @@ public class RecipientFilterTests
     [Fact]
     public void ADomainEntry_AcceptsAnyLocalPartOnThatDomain()
     {
-        var filter = new RecipientFilter(["fortdocs.se"]);
+        var filter = new RecipientFilter(["contoso.se"]);
 
-        Assert.True(filter.Accepts("support@fortdocs.se"));
-        Assert.True(filter.Accepts("billing@fortdocs.se"));
+        Assert.True(filter.Accepts("support@contoso.se"));
+        Assert.True(filter.Accepts("billing@contoso.se"));
     }
 
     [Fact]
     public void ADomainEntry_RejectsTheOtherSite()
     {
-        var filter = new RecipientFilter(["fortdocs.se"]);
+        var filter = new RecipientFilter(["contoso.se"]);
 
-        Assert.False(filter.Accepts("support@eplicta.se"));
+        Assert.False(filter.Accepts("support@fabrikam.se"));
     }
 
     [Fact]
     public void AnAddressEntry_AcceptsOnlyThatAddress()
     {
-        var filter = new RecipientFilter(["support@fortdocs.se"]);
+        var filter = new RecipientFilter(["support@contoso.se"]);
 
-        Assert.True(filter.Accepts("support@fortdocs.se"));
-        Assert.False(filter.Accepts("billing@fortdocs.se"));
+        Assert.True(filter.Accepts("support@contoso.se"));
+        Assert.False(filter.Accepts("billing@contoso.se"));
     }
 
     [Fact]
     public void APlusAddressedReplyTo_IsAcceptedByADomainEntry()
     {
-        var filter = new RecipientFilter(["fortdocs.se"]);
+        var filter = new RecipientFilter(["contoso.se"]);
 
-        Assert.True(filter.Accepts("support+64f1c2@fortdocs.se"));
+        Assert.True(filter.Accepts("support+64f1c2@contoso.se"));
     }
 
     [Fact]
     public void APlusAddressedReplyTo_IsAcceptedByTheAddressItWasDerivedFrom()
     {
-        var filter = new RecipientFilter(["support@fortdocs.se"]);
+        var filter = new RecipientFilter(["support@contoso.se"]);
 
-        Assert.True(filter.Accepts("support+64f1c2@fortdocs.se"));
+        Assert.True(filter.Accepts("support+64f1c2@contoso.se"));
     }
 
     [Fact]
     public void MatchingIgnoresCase_OnBothSides()
     {
-        Assert.True(new RecipientFilter(["FortDocs.SE"]).Accepts("Support@fortdocs.se"));
-        Assert.True(new RecipientFilter(["support@fortdocs.se"]).Accepts("SUPPORT@FORTDOCS.SE"));
+        Assert.True(new RecipientFilter(["Contoso.SE"]).Accepts("Support@contoso.se"));
+        Assert.True(new RecipientFilter(["support@contoso.se"]).Accepts("SUPPORT@CONTOSO.SE"));
     }
 
     [Fact]
     public void ADomainEntryWrittenWithALeadingAt_IsAccepted()
     {
-        Assert.True(new RecipientFilter(["@fortdocs.se"]).Accepts("support@fortdocs.se"));
+        Assert.True(new RecipientFilter(["@contoso.se"]).Accepts("support@contoso.se"));
     }
 
     [Fact]
     public void AHeaderCarryingADisplayName_IsMatchedOnItsAddress()
     {
-        var filter = new RecipientFilter(["fortdocs.se"]);
+        var filter = new RecipientFilter(["contoso.se"]);
 
-        Assert.True(filter.Accepts("\"FortDocs Support\" <support@fortdocs.se>"));
+        Assert.True(filter.Accepts("\"Contoso Support\" <support@contoso.se>"));
     }
 
     [Fact]
     public void SeveralEntries_AreAllHonoured()
     {
-        var filter = new RecipientFilter(["fortdocs.se", "help@eplicta.se"]);
+        var filter = new RecipientFilter(["contoso.se", "help@fabrikam.se"]);
 
-        Assert.True(filter.Accepts("anything@fortdocs.se"));
-        Assert.True(filter.Accepts("help@eplicta.se"));
-        Assert.False(filter.Accepts("other@eplicta.se"));
+        Assert.True(filter.Accepts("anything@contoso.se"));
+        Assert.True(filter.Accepts("help@fabrikam.se"));
+        Assert.False(filter.Accepts("other@fabrikam.se"));
     }
 
     [Fact]
     public void AcceptsAny_TakesTheMailWhenOneOfItsRecipientsMatches()
     {
-        var filter = new RecipientFilter(["fortdocs.se"]);
+        var filter = new RecipientFilter(["contoso.se"]);
 
-        Assert.True(filter.AcceptsAny(["someone@eplicta.se", "support@fortdocs.se"]));
-        Assert.False(filter.AcceptsAny(["someone@eplicta.se", "other@example.com"]));
+        Assert.True(filter.AcceptsAny(["someone@fabrikam.se", "support@contoso.se"]));
+        Assert.False(filter.AcceptsAny(["someone@fabrikam.se", "other@example.com"]));
         Assert.False(filter.AcceptsAny([]));
         Assert.False(filter.AcceptsAny(null));
     }
@@ -118,10 +118,10 @@ public class RecipientFilterTests
     [Fact]
     public void SomethingThatIsNotAnAddress_IsRejected()
     {
-        var filter = new RecipientFilter(["fortdocs.se"]);
+        var filter = new RecipientFilter(["contoso.se"]);
 
-        Assert.False(filter.Accepts("fortdocs.se"));
-        Assert.False(filter.Accepts("@fortdocs.se"));
+        Assert.False(filter.Accepts("contoso.se"));
+        Assert.False(filter.Accepts("@contoso.se"));
         Assert.False(filter.Accepts("support@"));
         Assert.False(filter.Accepts(""));
         Assert.False(filter.Accepts(null));

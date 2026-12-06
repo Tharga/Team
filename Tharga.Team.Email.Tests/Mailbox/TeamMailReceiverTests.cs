@@ -20,7 +20,7 @@ public class TeamMailReceiverTests
         _notifier.MailUpdated += (_, e) => _notified.Add(e);
     }
 
-    private TeamMailReceiver Receiver() => new(_keys, _mail, _content, _notifier, Options.Create(new TeamMailboxOptions { Domain = "fortdocs.app", Suffix = "-case" }), new SteppingTimeProvider(Now));
+    private TeamMailReceiver Receiver() => new(_keys, _mail, _content, _notifier, Options.Create(new TeamMailboxOptions { Domain = "contoso.app", Suffix = "-case" }), new SteppingTimeProvider(Now));
 
     private static InboundMail Mail(string deliveredTo, string messageId = "<m1@example.org>") => new(
         MessageId: messageId,
@@ -32,13 +32,13 @@ public class TeamMailReceiverTests
         Uid: 7,
         Raw: [1, 2, 3],
         FromName: "Anna Andersson",
-        To: ["primarykey01-case@fortdocs.app"],
+        To: ["primarykey01-case@contoso.app"],
         Cc: ["someone@example.org"]);
 
     [Fact]
     public async Task MailToATeamsAddress_IsKeptForThatTeam_WithItsEnvelope()
     {
-        Assert.True(await Receiver().ReceiveAsync(Mail("primarykey01-case+case42@fortdocs.app"), CancellationToken.None));
+        Assert.True(await Receiver().ReceiveAsync(Mail("primarykey01-case+case42@contoso.app"), CancellationToken.None));
 
         var item = Assert.Single(_mail.All);
         Assert.Equal("team-a", item.TeamKey);
@@ -47,14 +47,14 @@ public class TeamMailReceiverTests
         Assert.Equal(Now, item.ReceivedAt);
         Assert.Equal("Anna Andersson", item.Envelope.FromName);
         Assert.Equal(["someone@example.org"], item.Envelope.Cc);
-        Assert.Equal("primarykey01-case+case42@fortdocs.app", item.Envelope.DeliveredTo);
+        Assert.Equal("primarykey01-case+case42@contoso.app", item.Envelope.DeliveredTo);
         Assert.Null(item.Outcome);
     }
 
     [Fact]
     public async Task TheRawMessage_IsKept_UnderTheMailsId()
     {
-        await Receiver().ReceiveAsync(Mail("primarykey01-case@fortdocs.app"), CancellationToken.None);
+        await Receiver().ReceiveAsync(Mail("primarykey01-case@contoso.app"), CancellationToken.None);
 
         var item = Assert.Single(_mail.All);
         Assert.Equal([1, 2, 3], await _content.GetAsync(item.Id));
@@ -63,9 +63,9 @@ public class TeamMailReceiverTests
     [Fact]
     public async Task TheSameDeliveryReadTwice_IsKeptOnce_AndAnnouncedOnce()
     {
-        await Receiver().ReceiveAsync(Mail("primarykey01-case@fortdocs.app"), CancellationToken.None);
+        await Receiver().ReceiveAsync(Mail("primarykey01-case@contoso.app"), CancellationToken.None);
 
-        Assert.False(await Receiver().ReceiveAsync(Mail("primarykey01-case@fortdocs.app"), CancellationToken.None));
+        Assert.False(await Receiver().ReceiveAsync(Mail("primarykey01-case@contoso.app"), CancellationToken.None));
 
         Assert.Single(_mail.All);
         Assert.Single(_notified);
@@ -79,8 +79,8 @@ public class TeamMailReceiverTests
     {
         _keys.Add(new TeamMailKeyRecord { TeamKey = "team-b", Key = "teambkey0001", Role = MailKeyRole.Primary, CreatedAt = Now });
 
-        await Receiver().ReceiveAsync(Mail("primarykey01-case@fortdocs.app"), CancellationToken.None);
-        await Receiver().ReceiveAsync(Mail("teambkey0001-case@fortdocs.app"), CancellationToken.None);
+        await Receiver().ReceiveAsync(Mail("primarykey01-case@contoso.app"), CancellationToken.None);
+        await Receiver().ReceiveAsync(Mail("teambkey0001-case@contoso.app"), CancellationToken.None);
 
         Assert.Equal(["team-a", "team-b"], _mail.All.Select(x => x.TeamKey).Order());
     }
@@ -88,7 +88,7 @@ public class TeamMailReceiverTests
     [Fact]
     public async Task MailToARetiringKey_ReachesTheTeam_MarkedWithTheRetirementDate()
     {
-        await Receiver().ReceiveAsync(Mail("secondary001-case@fortdocs.app"), CancellationToken.None);
+        await Receiver().ReceiveAsync(Mail("secondary001-case@contoso.app"), CancellationToken.None);
 
         var item = Assert.Single(_mail.All);
         Assert.Equal(MailRouteReason.RetiringKey, item.Reason);
@@ -98,7 +98,7 @@ public class TeamMailReceiverTests
     [Fact]
     public async Task MailToAnAddressNobodyHolds_IsKeptByThePostmaster()
     {
-        await Receiver().ReceiveAsync(Mail("nosuchkey000-case@fortdocs.app"), CancellationToken.None);
+        await Receiver().ReceiveAsync(Mail("nosuchkey000-case@contoso.app"), CancellationToken.None);
 
         var item = Assert.Single(_mail.All);
         Assert.Null(item.TeamKey);
@@ -112,7 +112,7 @@ public class TeamMailReceiverTests
     {
         _content.FailNextSave = true;
 
-        await Assert.ThrowsAsync<IOException>(() => Receiver().ReceiveAsync(Mail("primarykey01-case@fortdocs.app"), CancellationToken.None));
+        await Assert.ThrowsAsync<IOException>(() => Receiver().ReceiveAsync(Mail("primarykey01-case@contoso.app"), CancellationToken.None));
 
         Assert.Empty(_mail.All);
         Assert.Empty(_notified);
@@ -121,17 +121,17 @@ public class TeamMailReceiverTests
     [Fact]
     public void AMailsId_DependsOnTheDelivery_NotOnWhenItWasRead()
     {
-        var first = InboundMailId.For("<m1@example.org>", "a-case@fortdocs.app", [1]);
+        var first = InboundMailId.For("<m1@example.org>", "a-case@contoso.app", [1]);
 
-        Assert.Equal(first, InboundMailId.For(" <m1@example.org> ", "A-Case@FortDocs.app", [9]));
-        Assert.NotEqual(first, InboundMailId.For("<m1@example.org>", "b-case@fortdocs.app", [1]));
+        Assert.Equal(first, InboundMailId.For(" <m1@example.org> ", "A-Case@Contoso.app", [9]));
+        Assert.NotEqual(first, InboundMailId.For("<m1@example.org>", "b-case@contoso.app", [1]));
         Assert.Matches("^[0-9a-f]{32}$", first);
     }
 
     [Fact]
     public void AMailWithNoMessageId_IsKnownByItsContent()
     {
-        Assert.Equal(InboundMailId.For(null, "a-case@fortdocs.app", [1, 2]), InboundMailId.For("", "other@fortdocs.app", [1, 2]));
-        Assert.NotEqual(InboundMailId.For(null, "a-case@fortdocs.app", [1, 2]), InboundMailId.For(null, "a-case@fortdocs.app", [1, 3]));
+        Assert.Equal(InboundMailId.For(null, "a-case@contoso.app", [1, 2]), InboundMailId.For("", "other@contoso.app", [1, 2]));
+        Assert.NotEqual(InboundMailId.For(null, "a-case@contoso.app", [1, 2]), InboundMailId.For(null, "a-case@contoso.app", [1, 3]));
     }
 }

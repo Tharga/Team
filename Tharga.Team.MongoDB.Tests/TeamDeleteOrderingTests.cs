@@ -7,8 +7,8 @@ namespace Tharga.Team.MongoDB.Tests;
 /// dropping the team's database, and turns a drop failure into a <see cref="TeamStorageException"/>.
 /// </summary>
 /// <remarks>
-/// <b>Reported by Eplicta FortDocs, Tharga/Team#224.</b> Deleting a team threw a raw
-/// <c>MongoCommandException</c> into the UI because their CI database user may not drop databases, and the
+/// <b>Reported in Tharga/Team#224.</b> Deleting a team threw a raw
+/// <c>MongoCommandException</c> into the UI because the host's CI database user may not drop databases, and the
 /// drop ran <i>first</i>.
 /// <para>
 /// The ordering is the half that matters even when nothing throws in front of a user. The two writes cannot
@@ -18,7 +18,7 @@ namespace Tharga.Team.MongoDB.Tests;
 /// Deleting the record first leaves an orphaned database, which is inert.
 /// </para>
 /// <para>
-/// FortDocs were lucky — the drop threw before anything changed — so this was reported as an error-handling
+/// The host was lucky — the drop threw before anything changed — so this was reported as an error-handling
 /// problem. It is the ordering that would have lost data.
 /// </para>
 /// </remarks>

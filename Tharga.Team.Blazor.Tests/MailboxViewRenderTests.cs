@@ -19,9 +19,9 @@ public class MailboxViewRenderTests : BunitContext
     private const string TeamKey = "acme";
     private static readonly DateTime Now = new(2026, 10, 15, 12, 0, 0, DateTimeKind.Utc);
 
-    private static readonly TeamMailKey Primary = new() { Key = "8fjgthitwne3", Role = MailKeyRole.Primary, Address = "8fjgthitwne3-case@fortdocs.app", CreatedAt = Now };
+    private static readonly TeamMailKey Primary = new() { Key = "8fjgthitwne3", Role = MailKeyRole.Primary, Address = "8fjgthitwne3-case@contoso.app", CreatedAt = Now };
     private static readonly TeamMailKey Fresh = new() { Key = "newkey000000", Role = MailKeyRole.Primary, Address = "newkey000000-case@example.app", CreatedAt = Now };
-    private static readonly TeamMailKey Retiring = new() { Key = "oldkey000000", Role = MailKeyRole.Secondary, Address = "oldkey000000-case@fortdocs.app", CreatedAt = Now.AddDays(-200), RetiresAt = Now.AddDays(30) };
+    private static readonly TeamMailKey Retiring = new() { Key = "oldkey000000", Role = MailKeyRole.Secondary, Address = "oldkey000000-case@contoso.app", CreatedAt = Now.AddDays(-200), RetiresAt = Now.AddDays(30) };
 
     private void Common()
     {
@@ -58,7 +58,7 @@ public class MailboxViewRenderTests : BunitContext
     {
         var view = RenderAddress(new TeamMailAddresses { TeamKey = TeamKey, Primary = Primary }, out _);
 
-        Assert.Contains("8fjgthitwne3-case@fortdocs.app", view.Markup);
+        Assert.Contains("8fjgthitwne3-case@contoso.app", view.Markup);
         Assert.Contains("aria-label=\"Copy\"", view.Markup);
         Assert.DoesNotContain("Previous address", view.Markup);
     }
@@ -69,7 +69,7 @@ public class MailboxViewRenderTests : BunitContext
         var view = RenderAddress(new TeamMailAddresses { TeamKey = TeamKey, Primary = Primary, Secondary = Retiring }, out _);
 
         Assert.Contains("Previous address", view.Markup);
-        Assert.Contains("oldkey000000-case@fortdocs.app", view.Markup);
+        Assert.Contains("oldkey000000-case@contoso.app", view.Markup);
         Assert.Contains("Still accepted until", view.Markup);
     }
 
@@ -83,7 +83,7 @@ public class MailboxViewRenderTests : BunitContext
         await view.InvokeAsync(() => view.FindAll("button").First(b => b.TextContent.Contains("Create address")).Click());
 
         mailbox.Verify(x => x.EnsureKeyAsync(TeamKey, default), Times.Once);
-        Assert.Contains("8fjgthitwne3-case@fortdocs.app", view.Markup);
+        Assert.Contains("8fjgthitwne3-case@contoso.app", view.Markup);
     }
 
     [Fact]
@@ -177,7 +177,7 @@ public class MailboxViewRenderTests : BunitContext
     {
         var view = RenderAddress(new TeamMailAddresses { TeamKey = TeamKey, Primary = Primary }, out _, allowChange: false);
 
-        Assert.Contains("8fjgthitwne3-case@fortdocs.app", view.Markup);
+        Assert.Contains("8fjgthitwne3-case@contoso.app", view.Markup);
         Assert.DoesNotContain(view.FindAll("button"), b => b.TextContent.Contains("Change address"));
     }
 

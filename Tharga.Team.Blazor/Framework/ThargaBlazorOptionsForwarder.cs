@@ -9,7 +9,7 @@ namespace Tharga.Team.Blazor.Framework;
 /// <b>Everything, by reflection, rather than a hand-written list.</b> The list is how the bug happened:
 /// <c>AddThargaTeam</c> assigned nine named properties, so a tenth added later was accepted from the
 /// caller and silently discarded — the host configured a feature, nothing failed, and the feature simply
-/// never turned on. That is the same failure Eplicta reported for <c>IconOptions.MaxUploadBytes</c>
+/// never turned on. That is the same failure a host reported for <c>IconOptions.MaxUploadBytes</c>
 /// (Tharga/Team#177), on the same path, and it will keep recurring for as long as forwarding is a list
 /// somebody has to remember to extend.
 /// <para>

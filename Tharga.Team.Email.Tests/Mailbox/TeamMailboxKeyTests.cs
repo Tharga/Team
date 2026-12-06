@@ -9,7 +9,7 @@ public class TeamMailboxKeyTests
 
     private readonly InMemoryTeamMailKeyStore _store = new();
     private readonly SteppingTimeProvider _time = new(new DateTime(2026, 10, 15, 12, 0, 0, DateTimeKind.Utc));
-    private readonly TeamMailboxOptions _options = new() { Domain = "fortdocs.app", Suffix = "-case" };
+    private readonly TeamMailboxOptions _options = new() { Domain = "contoso.app", Suffix = "-case" };
 
     private TeamMailboxService Service(Func<int, string> generate = null) => new(_store, new InMemoryTeamMailStore(), new TeamMailNotifier(), Substitute.For<Tharga.Team.Service.ITeamPrincipalAccessor>(), Options.Create(_options), _time, null, generate);
 
@@ -31,7 +31,7 @@ public class TeamMailboxKeyTests
         var addresses = await Service().EnsureKeyAsync(TeamKey);
 
         Assert.Matches("^[a-z0-9]{12}$", addresses.Primary.Key);
-        Assert.Equal($"{addresses.Primary.Key}-case@fortdocs.app", addresses.Primary.Address);
+        Assert.Equal($"{addresses.Primary.Key}-case@contoso.app", addresses.Primary.Address);
         Assert.Equal(MailKeyRole.Primary, addresses.Primary.Role);
         Assert.Equal(Now, addresses.Primary.CreatedAt);
         Assert.DoesNotContain(TeamKey, addresses.Primary.Address);
@@ -134,7 +134,7 @@ public class TeamMailboxKeyTests
     {
         var addresses = await Service().EnsureKeyAsync(TeamKey);
 
-        Assert.Equal($"{addresses.Primary.Key}-case+0f8d4e2a91c7@fortdocs.app", await Service().GetItemAddressAsync(TeamKey, "0f8d4e2a91c7"));
+        Assert.Equal($"{addresses.Primary.Key}-case+0f8d4e2a91c7@contoso.app", await Service().GetItemAddressAsync(TeamKey, "0f8d4e2a91c7"));
     }
 
     [Fact]
@@ -151,7 +151,7 @@ public class TeamMailboxKeyTests
         var address = await provisioning.EnsureItemAddressAsync(TeamKey, "0f8d4e2a91c7");
 
         var primary = (await Service().GetAddressesAsync(TeamKey)).Primary;
-        Assert.Equal($"{primary.Key}-case+0f8d4e2a91c7@fortdocs.app", address);
+        Assert.Equal($"{primary.Key}-case+0f8d4e2a91c7@contoso.app", address);
         Assert.Single(_store.All);
     }
 

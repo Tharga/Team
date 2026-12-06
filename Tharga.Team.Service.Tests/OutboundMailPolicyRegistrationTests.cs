@@ -37,9 +37,9 @@ public class OutboundMailPolicyRegistrationTests
     /// binder turns a single value into an empty array, which silently allowed no domain at all.
     /// </summary>
     [Theory]
-    [InlineData("fortdocs.se,eplicta.se")]
-    [InlineData("fortdocs.se;eplicta.se")]
-    [InlineData(" fortdocs.se , eplicta.se ")]
+    [InlineData("contoso.se,fabrikam.se")]
+    [InlineData("contoso.se;fabrikam.se")]
+    [InlineData(" contoso.se , fabrikam.se ")]
     public void AllowedDomainsGivenAsOneValue_AreSplit(string value)
     {
         using var provider = Build(s => s.AddOutboundMailPolicy(), new Dictionary<string, string>
@@ -49,18 +49,18 @@ public class OutboundMailPolicyRegistrationTests
 
         var policy = (OutboundMailPolicy)provider.GetRequiredService<IOutboundMailPolicy>();
 
-        Assert.Equal(["fortdocs.se", "eplicta.se"], policy.AllowedDomains);
+        Assert.Equal(["contoso.se", "fabrikam.se"], policy.AllowedDomains);
     }
 
     [Fact]
-    public void TheSectionIsMatchedWhateverItsCase_AsFortDocsWritesIt()
+    public void TheSectionIsMatchedWhateverItsCase_AsHostsWriteIt()
     {
         using var provider = Build(s => s.AddOutboundMailPolicy(), new Dictionary<string, string>
         {
-            ["EMail:Override:AllowedDomains"] = "fortdocs.se,eplicta.se"
+            ["EMail:Override:AllowedDomains"] = "contoso.se,fabrikam.se"
         });
 
-        Assert.Equal(["fortdocs.se", "eplicta.se"], ((OutboundMailPolicy)provider.GetRequiredService<IOutboundMailPolicy>()).AllowedDomains);
+        Assert.Equal(["contoso.se", "fabrikam.se"], ((OutboundMailPolicy)provider.GetRequiredService<IOutboundMailPolicy>()).AllowedDomains);
     }
 
     [Fact]
@@ -68,15 +68,15 @@ public class OutboundMailPolicyRegistrationTests
     {
         using var provider = Build(s => s.AddOutboundMailPolicy(), new Dictionary<string, string>
         {
-            ["Email:Override:Address"] = "test-inbox@eplicta.se",
-            ["Email:Override:AllowedDomains:0"] = "eplicta.se",
-            ["Email:Override:AllowedDomains:1"] = "fortdocs.se"
+            ["Email:Override:Address"] = "test-inbox@fabrikam.se",
+            ["Email:Override:AllowedDomains:0"] = "fabrikam.se",
+            ["Email:Override:AllowedDomains:1"] = "contoso.se"
         });
 
         var options = provider.GetRequiredService<IOptions<OutboundMailPolicyOptions>>().Value;
 
-        Assert.Equal("test-inbox@eplicta.se", options.Address);
-        Assert.Equal(["eplicta.se", "fortdocs.se"], options.AllowedDomains);
+        Assert.Equal("test-inbox@fabrikam.se", options.Address);
+        Assert.Equal(["fabrikam.se", "contoso.se"], options.AllowedDomains);
     }
 
     [Fact]
@@ -85,10 +85,10 @@ public class OutboundMailPolicyRegistrationTests
         using var provider = Build(s =>
         {
             s.AddOutboundMailPolicy();
-            s.Configure<OutboundMailPolicyOptions>(o => o.Address = "test-inbox@eplicta.se");
+            s.Configure<OutboundMailPolicyOptions>(o => o.Address = "test-inbox@fabrikam.se");
         });
 
-        Assert.Equal("test-inbox@eplicta.se", provider.GetRequiredService<IOptions<OutboundMailPolicyOptions>>().Value.Address);
+        Assert.Equal("test-inbox@fabrikam.se", provider.GetRequiredService<IOptions<OutboundMailPolicyOptions>>().Value.Address);
     }
 
     [Fact]
@@ -103,7 +103,7 @@ public class OutboundMailPolicyRegistrationTests
 
     [Theory]
     [InlineData("Production", null, null)]
-    [InlineData("Staging", "test-inbox@eplicta.se", LogLevel.Information)]
+    [InlineData("Staging", "test-inbox@fabrikam.se", LogLevel.Information)]
     [InlineData("Staging", null, LogLevel.Warning)]
     public async Task AtStartup_ThePolicyInForceIsReported_OutsideProductionOnly(string environment, string address, LogLevel? expected)
     {

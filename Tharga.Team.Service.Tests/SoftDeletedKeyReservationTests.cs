@@ -6,7 +6,7 @@ namespace Tharga.Team.Service.Tests;
 /// <remarks>
 /// <b>Without this, deleting a team hands its key to the next one created.</b> Key generation asks whether
 /// a team holds the key, and that read now excludes soft-deleted teams — so a deleted team's key reads as
-/// free. In a deployment that derives a team's database name from its key (Eplicta FortDocs runs
+/// free. In a deployment that derives a team's database name from its key (one host runs
 /// <c>DatabasePart = teamKey</c>), the new team is then pointed at the deleted team's data.
 /// <para>
 /// That is the corruption Tharga/Team#224 is about, reached by a route the issue did not anticipate: not a

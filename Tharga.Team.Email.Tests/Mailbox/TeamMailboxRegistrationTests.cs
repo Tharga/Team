@@ -19,16 +19,16 @@ public class TeamMailboxRegistrationTests
         return services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
     }
 
-    private static void Fortdocs(TeamMailboxOptions o)
+    private static void Contoso(TeamMailboxOptions o)
     {
-        o.Domain = "fortdocs.app";
+        o.Domain = "contoso.app";
         o.Suffix = "-case";
     }
 
     [Fact]
     public void TheMailboxService_IsRegistered_BehindTheScopeProxy()
     {
-        using var provider = Build(Fortdocs);
+        using var provider = Build(Contoso);
         using var scope = provider.CreateScope();
 
         var service = scope.ServiceProvider.GetRequiredService<ITeamMailboxService>();
@@ -39,7 +39,7 @@ public class TeamMailboxRegistrationTests
     [Fact]
     public void ThePostmaster_IsRegistered_BehindTheScopeProxy()
     {
-        using var provider = Build(Fortdocs);
+        using var provider = Build(Contoso);
         using var scope = provider.CreateScope();
 
         Assert.IsNotType<PostmasterService>(scope.ServiceProvider.GetRequiredService<IPostmasterService>());
@@ -48,7 +48,7 @@ public class TeamMailboxRegistrationTests
     [Fact]
     public void RemovingATeam_RemovesItsMailbox()
     {
-        using var provider = Build(Fortdocs);
+        using var provider = Build(Contoso);
 
         Assert.Contains(provider.GetServices<ITeamPurgeParticipant>(), x => x is TeamMailboxPurgeParticipant);
     }
@@ -56,7 +56,7 @@ public class TeamMailboxRegistrationTests
     [Fact]
     public void TheNotifier_IsOneForTheWholeApplication()
     {
-        using var provider = Build(Fortdocs);
+        using var provider = Build(Contoso);
         using var first = provider.CreateScope();
         using var second = provider.CreateScope();
 
@@ -68,13 +68,13 @@ public class TeamMailboxRegistrationTests
     {
         using var provider = Build(o =>
         {
-            Fortdocs(o);
+            Contoso(o);
             o.RetirementPeriod = TimeSpan.FromDays(14);
         });
 
         var options = provider.GetRequiredService<IOptions<TeamMailboxOptions>>().Value;
 
-        Assert.Equal("fortdocs.app", options.Domain);
+        Assert.Equal("contoso.app", options.Domain);
         Assert.Equal("-case", options.Suffix);
         Assert.Equal(TimeSpan.FromDays(14), options.RetirementPeriod);
     }
@@ -84,7 +84,7 @@ public class TeamMailboxRegistrationTests
     {
         using var provider = Build(o =>
         {
-            o.Domain = "fortdocs.app";
+            o.Domain = "contoso.app";
             o.Prefix = "case-";
             o.AcceptedFormats = [new TeamMailAddressFormat { Suffix = "-case" }];
         });
@@ -98,7 +98,7 @@ public class TeamMailboxRegistrationTests
     [Fact]
     public void WithoutAPrefixOrFormats_TheDefaultsAreAsBefore()
     {
-        using var provider = Build(Fortdocs);
+        using var provider = Build(Contoso);
 
         var options = provider.GetRequiredService<IOptions<TeamMailboxOptions>>().Value;
 
@@ -116,7 +116,7 @@ public class TeamMailboxRegistrationTests
     {
         Assert.Throws<InvalidOperationException>(() => Build(o =>
         {
-            o.Domain = "fortdocs.app";
+            o.Domain = "contoso.app";
             o.Prefix = prefix;
             o.AcceptedFormats = [new TeamMailAddressFormat { Prefix = acceptedPrefix, Suffix = acceptedSuffix }];
         }));
@@ -127,7 +127,7 @@ public class TeamMailboxRegistrationTests
     {
         Assert.Throws<InvalidOperationException>(() => Build(o =>
         {
-            o.Domain = "fortdocs.app";
+            o.Domain = "contoso.app";
             o.AcceptedFormats = [null];
         }));
     }
@@ -135,7 +135,7 @@ public class TeamMailboxRegistrationTests
     [Fact]
     public void ByDefault_ReadingAndHandlingAreForUsers_AndChangingTheAddressForAdministrators()
     {
-        using var provider = Build(Fortdocs);
+        using var provider = Build(Contoso);
         var scopes = provider.GetRequiredService<IScopeRegistry>();
 
         Assert.Contains(MailboxScopes.Read, scopes.GetScopesForAccessLevel(AccessLevel.User));
@@ -149,7 +149,7 @@ public class TeamMailboxRegistrationTests
     {
         using var provider = Build(o =>
         {
-            Fortdocs(o);
+            Contoso(o);
             o.ReadAccessLevel = null;
             o.HandleAccessLevel = null;
             o.ManageAccessLevel = null;
@@ -164,7 +164,7 @@ public class TeamMailboxRegistrationTests
     [Fact]
     public void ThePostmasterScopes_AreSystemScopes()
     {
-        using var provider = Build(Fortdocs);
+        using var provider = Build(Contoso);
         var system = provider.GetRequiredService<ISystemScopeRegistry>();
 
         Assert.Contains(system.All, x => x.Name == SystemMailboxScopes.PostmasterRead);
@@ -189,7 +189,7 @@ public class TeamMailboxRegistrationTests
 
         Assert.Throws<ArgumentOutOfRangeException>(() => services.AddThargaTeamMailbox(o =>
         {
-            Fortdocs(o);
+            Contoso(o);
             o.KeyLength = 4;
         }));
     }
@@ -197,7 +197,7 @@ public class TeamMailboxRegistrationTests
     [Fact]
     public void WithoutIMAPSettings_NothingReadsTheMailbox()
     {
-        using var provider = Build(Fortdocs);
+        using var provider = Build(Contoso);
 
         Assert.DoesNotContain(provider.GetServices<Microsoft.Extensions.Hosting.IHostedService>(), x => x is TeamMailboxPoller);
     }
@@ -208,7 +208,7 @@ public class TeamMailboxRegistrationTests
         var services = new ServiceCollection();
         services.AddThargaTeamMailbox(o =>
         {
-            Fortdocs(o);
+            Contoso(o);
             o.Mail.Imap.Host = "imap.example.org";
         });
 
@@ -220,7 +220,7 @@ public class TeamMailboxRegistrationTests
     [Fact]
     public async Task WithoutIMAPSettings_TheHealthCheckSaysSo_WithoutConnecting()
     {
-        using var provider = Build(Fortdocs);
+        using var provider = Build(Contoso);
 
         var health = await provider.GetRequiredService<ITeamMailboxHealth>().CheckAsync();
 
@@ -233,7 +233,7 @@ public class TeamMailboxRegistrationTests
     {
         using var provider = Build(o =>
         {
-            Fortdocs(o);
+            Contoso(o);
             o.Mail.Imap.Host = "127.0.0.1";
             o.Mail.Imap.Port = 1;
             o.Mail.Timeout = TimeSpan.FromSeconds(2);
@@ -249,7 +249,7 @@ public class TeamMailboxRegistrationTests
     [Fact]
     public void Provisioning_IsTheUncheckedService_ForHostCodeOnly()
     {
-        using var provider = Build(Fortdocs);
+        using var provider = Build(Contoso);
         using var scope = provider.CreateScope();
 
         Assert.IsType<TeamMailboxService>(scope.ServiceProvider.GetRequiredService<ITeamMailboxProvisioning>());

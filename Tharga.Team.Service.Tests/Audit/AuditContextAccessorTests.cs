@@ -11,7 +11,7 @@ namespace Tharga.Team.Service.Tests.Audit;
 /// </summary>
 public class AuditContextAccessorTests
 {
-    private static readonly AuditActor Worker = new("fortdocs-worker");
+    private static readonly AuditActor Worker = new("report-worker");
 
     [Fact]
     public void NoScope_HasNoActor()
@@ -29,7 +29,7 @@ public class AuditContextAccessorTests
             var entry = Build();
             Assert.Equal(AuditCallerType.System, entry.CallerType);
             Assert.Equal(AuditCallerSource.Background, entry.CallerSource);
-            Assert.Equal("fortdocs-worker", entry.CallerIdentity);
+            Assert.Equal("report-worker", entry.CallerIdentity);
         }
 
         Assert.Equal(AuditCallerType.Unknown, Build().CallerType);
@@ -46,7 +46,7 @@ public class AuditContextAccessorTests
             await Task.Yield();
             await Task.Delay(1);
 
-            Assert.Equal("fortdocs-worker", Build().CallerIdentity);
+            Assert.Equal("report-worker", Build().CallerIdentity);
         }
     }
 
@@ -63,7 +63,7 @@ public class AuditContextAccessorTests
                 Assert.Equal("inner-job", Build().CallerIdentity);
             }
 
-            Assert.Equal("fortdocs-worker", Build().CallerIdentity);
+            Assert.Equal("report-worker", Build().CallerIdentity);
         }
 
         Assert.Null(sut.Current);
@@ -121,7 +121,7 @@ public class AuditContextAccessorTests
 
         using (sut.Push(Worker))
         {
-            Assert.Equal("fortdocs-worker", Build(Accessor(authenticated: false)).CallerIdentity);
+            Assert.Equal("report-worker", Build(Accessor(authenticated: false)).CallerIdentity);
         }
     }
 

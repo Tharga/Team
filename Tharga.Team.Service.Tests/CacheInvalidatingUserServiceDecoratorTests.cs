@@ -123,7 +123,7 @@ public class CacheInvalidatingUserServiceDecoratorTests
         Assert.Contains("u1", host.Invalidated);
     }
 
-    /// <summary>The exact case PlutusWave hit: a rename that commits and then reads back stale.</summary>
+    /// <summary>The exact case a host hit: a rename that commits and then reads back stale.</summary>
     [Fact]
     public async Task SetUserName_InvalidatesEvenWhenTheHostOverrodePersistence()
     {

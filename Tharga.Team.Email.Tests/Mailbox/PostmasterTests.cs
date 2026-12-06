@@ -29,7 +29,7 @@ public class PostmasterTests
         {
             Id = id,
             TeamKey = teamKey,
-            Envelope = new MailEnvelope { MessageId = $"<{id}@example.org>", From = "anna@example.org", DeliveredTo = "oldkey-case@fortdocs.app", Subject = subject, To = ["oldkey-case@fortdocs.app"] },
+            Envelope = new MailEnvelope { MessageId = $"<{id}@example.org>", From = "anna@example.org", DeliveredTo = "oldkey-case@contoso.app", Subject = subject, To = ["oldkey-case@contoso.app"] },
             Reason = teamKey == null ? MailRouteReason.RetiredKey : MailRouteReason.PrimaryKey,
             ReceivedAt = receivedAt
         });
@@ -116,7 +116,7 @@ public class PostmasterTests
         services.AddSingleton<IInboundMailContentStore>(_content);
         services.AddSingleton(new CompositeAuditLogger([auditLogger], Options.Create(new AuditOptions())));
         services.AddSingleton<IAuditEntryFactory>(new AuditEntryFactory(new Microsoft.AspNetCore.Http.HttpContextAccessor()));
-        var sweep = new PostmasterRetentionSweep(services.BuildServiceProvider().GetRequiredService<IServiceScopeFactory>(), Options.Create(new TeamMailboxOptions { Domain = "fortdocs.app" }), new SteppingTimeProvider(Now));
+        var sweep = new PostmasterRetentionSweep(services.BuildServiceProvider().GetRequiredService<IServiceScopeFactory>(), Options.Create(new TeamMailboxOptions { Domain = "contoso.app" }), new SteppingTimeProvider(Now));
 
         var deleted = await sweep.SweepAsync(CancellationToken.None);
 

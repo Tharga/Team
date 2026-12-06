@@ -12,8 +12,8 @@ namespace Tharga.Team;
 /// authorization, after every scope check has already passed.
 /// <para>
 /// The operator can do nothing about it from the UI, so the message names what the <i>deployment</i> has to
-/// grant rather than suggesting the caller lacks permission. Reported by Eplicta FortDocs
-/// (Tharga/Team#224), where a `MongoCommandException` reached the error page.
+/// grant rather than suggesting the caller lacks permission. Reported in
+/// Tharga/Team#224, where a `MongoCommandException` reached the error page.
 /// </para>
 /// <para>
 /// Thrown by the storage adapter, not by the domain. A missing <i>scope</i> is still

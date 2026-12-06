@@ -1,6 +1,6 @@
 /* The panel paints its own surface. A Radzen sidebar's background and RadzenText's colour are the same value in
    some themes, so text inside a sidebar can render invisible; painting a content surface fixes every descendant at
-   once, and both sides are theme variables, so it follows a theme switch. (Learned in FortDocs' AssistantPanel.) */
+   once, and both sides are theme variables, so it follows a theme switch. */
 .support-panel {
     position: relative;
     display: flex;

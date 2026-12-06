@@ -25,7 +25,7 @@ public static class SystemTeamScopes
     /// include it.
     /// <para>
     /// Splitting it means a deployment can withhold both this scope and the database grant and still delete
-    /// teams normally, which is what Eplicta FortDocs asked for in Tharga/Team#224.
+    /// teams normally, which is what Tharga/Team#224 asked for.
     /// </para>
     /// <para>
     /// <b>Restoring needs no scope of its own.</b> It is strictly less destructive than the delete it

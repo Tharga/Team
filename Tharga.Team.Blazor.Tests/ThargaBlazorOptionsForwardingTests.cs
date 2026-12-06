@@ -11,7 +11,7 @@ namespace Tharga.Team.Blazor.Tests;
 /// tenth added later was silently dropped — the host configured a feature, nothing failed, and the
 /// feature never turned on.
 /// <para>
-/// This is the same shape Eplicta reported as Tharga/Team#177 for
+/// This is the same shape a host reported as Tharga/Team#177 for
 /// <c>IconOptions.MaxUploadBytes</c>: an options object whose values are copied selectively, where the
 /// omission is invisible at every point a developer would look. A per-property fix would have left the
 /// tenth, eleventh and twelfth to be found the same way, so forwarding is now total and this asserts it

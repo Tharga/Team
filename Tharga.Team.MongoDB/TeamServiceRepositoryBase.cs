@@ -99,7 +99,7 @@ public abstract class TeamServiceRepositoryBase<TTeamEntity, TMember> : TeamServ
     /// failure fails. Dropping first and then failing to delete the record leaves a <i>live team pointing
     /// at deleted data</i>: it still lists, still resolves, still authorizes, and every read against it
     /// returns empty. Deleting the record first leaves an orphaned database, which is inert and which a
-    /// sweep can find. Reported by Eplicta FortDocs (Tharga/Team#224), where the drop happened to throw
+    /// sweep can find. Reported in Tharga/Team#224, where the drop happened to throw
     /// first and nothing was lost.
     /// <para>
     /// A drop failure is wrapped as <see cref="TeamStorageException"/> rather than allowed to surface as a

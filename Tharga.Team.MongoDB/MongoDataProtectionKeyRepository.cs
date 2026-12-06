@@ -15,7 +15,7 @@ namespace Tharga.Team.MongoDB;
 /// <remarks>
 /// <b>Why it matters here:</b> a team's AI key is stored encrypted with Data Protection. Without a key ring every
 /// instance shares and every restart keeps, an instance that did not write a key cannot read it, and every stored
-/// key becomes unreadable the day the keys are lost. Modelled on FortDocs' <c>MongoXmlRepository</c>.
+/// key becomes unreadable the day the keys are lost.
 /// <para>
 /// <see cref="IXmlRepository"/> is synchronous, so the database work runs on a pool thread, off any synchronization
 /// context, to avoid a deadlock.

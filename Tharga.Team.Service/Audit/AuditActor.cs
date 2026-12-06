@@ -11,7 +11,7 @@
 /// <see cref="AuditCallerType.Unknown"/>.
 /// </remarks>
 /// <param name="Identity">
-/// Who to record — a service or job name (<c>"retention-sweep"</c>, <c>"fortdocs-worker"</c>). This lands
+/// Who to record — a service or job name (<c>"retention-sweep"</c>, <c>"report-worker"</c>). This lands
 /// in <see cref="AuditEntry.CallerIdentity"/>, so make it something a reader can act on.
 /// </param>
 /// <param name="CallerType">Defaults to <see cref="AuditCallerType.System"/>.</param>

@@ -14,7 +14,7 @@
 @inject IServiceProvider Services
 
 @* Help beside every page: the support conversation, and the assistant where the team has one, in a right-hand sidebar
-   the host places inside its RadzenLayout. Modelled on FortDocs' AssistantPanel. Everything goes through
+   the host places inside its RadzenLayout. Everything goes through
    ISupportCaseService, so the conversation here is the same case the support page shows. *@
 
 @if (_teamKey != null && (_assistantOffered || _supportOffered))
