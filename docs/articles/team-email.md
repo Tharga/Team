@@ -9,7 +9,7 @@ MIME handling both need. Four things use it:
 - **[Mail to users](user-mail.md)** — categories, unsubscribe links and a persisted queue, with
   [messages](user-messages.md) and [automatic notices](user-notices.md) on top. New in 4.2.
 
-The package exists so that MailKit reaches only hosts that use mail. `Tharga.Team.Blazor` never references it:
+The package exists so that MailKit, on version 5 since 4.17, reaches only hosts that use mail. `Tharga.Team.Blazor` never references it:
 the views depend on contracts in `Tharga.Team` alone.
 
 ## The transport
@@ -368,6 +368,18 @@ still wins, whichever is registered first.
 **With [mail to users](user-mail.md#invitations) registered, this sender is replaced**: invitations are recorded in
 its outbox, sent from `UserMailOptions.Mail` in one immediate attempt, marked bounced when they come back, and
 shown in the invited person's mail history. `AddThargaEmailInvitations()` is then unnecessary.
+
+## Moving to 4.17
+
+- **The package is on MailKit 5.** Its own API is unchanged, and no MailKit or MimeKit type is part of it.
+- **Check your other mail dependencies.** MimeKit 5 ships no `MimeKit.dll`; its code is in `MimeKit.Core`, and DKIM,
+  S/MIME and PGP are in `MimeKit.Cryptography`. A package of your own, or one you take, that was built on MailKit or
+  MimeKit 4 still restores and builds without errors. Then it fails at run time with
+  `FileNotFoundException: MimeKit, Version=4.x` the first time it sends or parses mail.
+  - Move those dependencies to MailKit or MimeKit 5 as well.
+  - If one cannot move yet, stay on 4.16 until it can. 4.16 has everything else up to this release.
+- **A direct reference to MailKit 4** in your own project now fails the restore with a package downgrade error
+  (NU1605). Raise it to 5, or remove it if it was only there for Tharga.Team.Email.
 
 ## Moving to 4.2
 

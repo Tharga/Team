@@ -79,11 +79,24 @@ The SMTP invitation sender, through the same transport and the outbound mail pol
 
 ## Dependencies
 
-- [MailKit](https://www.nuget.org/packages/MailKit) — IMAP, SMTP and MIME.
+- [MailKit](https://www.nuget.org/packages/MailKit) 5 — IMAP, SMTP and MIME, through `MimeKit.Core`.
+- [MimeKit.Cryptography](https://www.nuget.org/packages/MimeKit.Cryptography) — DKIM, which verifies an inbound sender.
 - [DnsClient](https://www.nuget.org/packages/DnsClient) — the DNS lookups for DKIM keys.
 - [AngleSharp](https://www.nuget.org/packages/AngleSharp) — parsing mail HTML for its text, its quoted thread and its images.
 - The ASP.NET Core shared framework, privately — Data Protection and the unsubscribe route.
 - [Tharga.Team.Service](https://www.nuget.org/packages/Tharga.Team.Service) — the outbound mail policy, audit logging and the HTML sanitizer.
+
+## Moving to 4.17
+
+- **The package is on MailKit 5.** Its own API is unchanged, and no MailKit or MimeKit type is part of it.
+- **Check your other mail dependencies.** MimeKit 5 ships no `MimeKit.dll`; its code is in `MimeKit.Core`, and DKIM,
+  S/MIME and PGP are in `MimeKit.Cryptography`. A package of your own, or one you take, that was built on MailKit or
+  MimeKit 4 still restores and builds without errors. Then it fails at run time with
+  `FileNotFoundException: MimeKit, Version=4.x` the first time it sends or parses mail.
+  - Move those dependencies to MailKit or MimeKit 5 as well.
+  - If one cannot move yet, stay on 4.16 until it can. 4.16 has everything else up to this release.
+- **A direct reference to MailKit 4** in your own project now fails the restore with a package downgrade error
+  (NU1605). Raise it to 5, or remove it if it was only there for Tharga.Team.Email.
 
 ## Moving to 4.2
 

@@ -46,7 +46,7 @@ Tharga.Team ── plain .NET, no external dependencies
 ├── Tharga.Team.Images ── icon squaring + downscaling (optional)
 │   └── + SkiaSharp
 ├── Tharga.Team.Email ── e-mail transport, team mailboxes, mail to users (optional)
-│   └── + Tharga.Team.Service, MailKit, DnsClient, AngleSharp
+│   └── + Tharga.Team.Service, MailKit 5, MimeKit.Cryptography, DnsClient, AngleSharp
 ├── Tharga.Team.Support ── support module, Slack notifications (optional)
 │   └── + Tharga.Team.Service, Tharga.Team.Email
 ├── Tharga.Team.Support.Anthropic ── a team's own AI provider for the assistant (optional)
