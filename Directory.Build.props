@@ -6,15 +6,15 @@
   -->
   <PropertyGroup Condition="'$(TargetFramework)' == 'net10.0'">
     <!-- Microsoft.AspNetCore.*, Microsoft.Extensions.* and System.* packages that ship with the runtime. -->
-    <MsRuntimeVersion>10.0.15</MsRuntimeVersion>
+    <MsRuntimeVersion>10.0.16</MsRuntimeVersion>
     <!-- Microsoft.Extensions.AI and Microsoft.Extensions.AI.OpenAI are versioned on their own line. -->
     <MsExtensionsAiVersion>10.11.1</MsExtensionsAiVersion>
     <!-- Swashbuckle 11 requires Microsoft.OpenApi 3.x, which Microsoft.AspNetCore.OpenApi 10.x does not. -->
     <SwashbuckleVersion>10.3.1</SwashbuckleVersion>
   </PropertyGroup>
   <PropertyGroup Condition="'$(TargetFramework)' == 'net11.0'">
-    <MsRuntimeVersion>11.0.0</MsRuntimeVersion>
-    <MsExtensionsAiVersion>11.0.1</MsExtensionsAiVersion>
+    <MsRuntimeVersion>11.0.1</MsRuntimeVersion>
+    <MsExtensionsAiVersion>11.1.0</MsExtensionsAiVersion>
     <SwashbuckleVersion>11.0.1</SwashbuckleVersion>
   </PropertyGroup>
 </Project>

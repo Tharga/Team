@@ -117,7 +117,7 @@ public static class ScopeReference
     }
 
     /// <summary>
-    /// The roles that grant at least one scope the team can see — what the role bar offers. A role whose
+    /// The roles that grant at least one scope the team can see — what the role selector offers. A role whose
     /// every scope is hidden for the team is left out; a role with no scopes at all is kept, since nothing
     /// hides it.
     /// </summary>
@@ -137,7 +137,7 @@ public static class ScopeReference
     }
 
     /// <summary>
-    /// The member's own role assignments, narrowed to those the page knows about — what the role bar shows
+    /// The member's own role assignments, narrowed to those the page knows about — what the role selector shows
     /// as already selected.
     /// </summary>
     /// <param name="memberRoles">The member's assigned role names, from their team member record.</param>

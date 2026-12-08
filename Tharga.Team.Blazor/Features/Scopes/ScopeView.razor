@@ -51,14 +51,24 @@
         {
             <RadzenStack Orientation="Orientation.Vertical" Gap="0">
                 <RadzenLabel Text="@_text[ScopeViewText.Roles]" />
-                <RadzenSelectBar @bind-Value="_selectedRolesValue" TValue="IEnumerable<string>" Multiple="true" Change="@(_ => RecomputeGrants())" Size="ButtonSize.Small">
-                    <Items>
-                        @foreach (var role in _allRoleNames)
-                        {
-                            <RadzenSelectBarItem Text="@ScopeReference.RoleText(RoleLabel, role)" Value="@role" />
-                        }
-                    </Items>
-                </RadzenSelectBar>
+                @if (RoleSelectorPresentation.ShowAsDropDown(_roleChoices.Select(c => c.Text), RoleSelector))
+                {
+                    <RadzenDropDown @bind-Value="_selectedRolesValue" TValue="IEnumerable<string>" Data="@_roleChoices"
+                                    TextProperty="@nameof(RoleChoice.Text)" ValueProperty="@nameof(RoleChoice.Value)" Multiple="true"
+                                    AllowFiltering="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" FilterOperator="StringFilterOperator.Contains"
+                                    Change="@(_ => RecomputeGrants())" aria-label="@_text[ScopeViewText.Roles]" Style="min-width: 16rem;" />
+                }
+                else
+                {
+                    <RadzenSelectBar @bind-Value="_selectedRolesValue" TValue="IEnumerable<string>" Multiple="true" Change="@(_ => RecomputeGrants())" Size="ButtonSize.Small">
+                        <Items>
+                            @foreach (var choice in _roleChoices)
+                            {
+                                <RadzenSelectBarItem Text="@choice.Text" Value="@choice.Value" />
+                            }
+                        </Items>
+                    </RadzenSelectBar>
+                }
             </RadzenStack>
         }
     </RadzenStack>
@@ -201,11 +211,18 @@
     /// same here.
     /// </summary>
     /// <remarks>
-    /// Only what is shown changes: the role bar items and the "Granted by" badges. The identifier stays the value the page matches
+    /// Only what is shown changes: the roles to pick, in the bar or the drop-down, and the "Granted by" badges. The identifier stays the value the page matches
     /// the member's assigned roles on, so what the member holds is still pre-selected. Left null, or returning nothing for a role,
     /// the identifier is shown.
     /// </remarks>
     [Parameter] public Func<string, string> RoleLabel { get; set; }
+
+    /// <summary>
+    /// How the roles are offered. <see cref="RoleSelectorLayout.Auto"/>, the default, shows a bar of buttons while the roles fit on one
+    /// line and a searchable drop-down with a checkbox per role once they do not, judged from the width of the names shown.
+    /// <see cref="RoleSelectorLayout.Bar"/> and <see cref="RoleSelectorLayout.DropDown"/> force one form.
+    /// </summary>
+    [Parameter] public RoleSelectorLayout RoleSelector { get; set; } = RoleSelectorLayout.Auto;
 
     private static readonly ScopeGrant NotGranted = new(false, false, Array.Empty<string>(), false);
 
@@ -214,6 +231,7 @@
     private IReadOnlyList<ScopeGroup> _groups = [];
     private Func<string, string> _groupHeading = key => key;
     private IReadOnlyList<string> _allRoleNames = Array.Empty<string>();
+    private IReadOnlyList<RoleChoice> _roleChoices = [];
     private IReadOnlyList<TenantRoleDefinition> _resolvedRoles = Array.Empty<TenantRoleDefinition>();
     private Dictionary<string, ScopeGrant> _grants = new();
     private IReadOnlyList<SystemScopeDefinition> _systemScopes = Array.Empty<SystemScopeDefinition>();
@@ -279,7 +297,7 @@
     private string SelectorLabel(AccessLevel level) => level == AccessLevel.Administrator ? _text[ScopeViewText.LevelOwnerAdministrator] : _text[AccessLevelText.For(level)];
 
     /// <summary>
-    /// Rebuilds the rows and the role bar from <paramref name="roles"/>, or from <see cref="Roles"/> when a
+    /// Rebuilds the rows and the roles to pick from <paramref name="roles"/>, or from <see cref="Roles"/> when a
     /// host supplied it.
     /// </summary>
     private void ApplyRoles(IScopeRegistry scopeRegistry, IReadOnlyList<TenantRoleDefinition> roles)
@@ -290,6 +308,7 @@
 
         _rows = ScopeReference.WithoutHidden(ScopeReference.BuildForRoles(scopeRegistry, _resolvedRoles), _hiddenScopes);
         _allRoleNames = _resolvedRoles.Select(r => r.Name).ToList();
+        _roleChoices = [.. _allRoleNames.Select(role => new RoleChoice(role, ScopeReference.RoleText(RoleLabel, role)))];
         _sections = ScopeGrouping.Sections(_rows, r => r.Group, _groups, _groupHeading, _text[ScopeViewText.Ungrouped]);
     }
 
