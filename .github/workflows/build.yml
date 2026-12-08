@@ -7,9 +7,15 @@ on:
     branches: [master]
 
 env:
-  # Bump by hand only when a consumer must act to keep working: a removed or renamed member, a changed
-  # default, or a grant now required for an existing capability. Purely additive API is a patch.
-  # Only the patch is automatic.
+  # The version is MAJOR_MINOR and an automatic patch. A patch carries fixes only, so a consumer can take it
+  # unattended. Raise the minor by hand, in the pull request that makes the change, for any change to public API:
+  # - new public API: a type, member, parameter or text key, even when nothing existing changes;
+  # - a new member on a public interface, which an implementer must add: the pull request description lists it
+  #   under "Breaking for implementers", naming the interface and the members;
+  # - anything else a consumer must act on to keep working: a removed or renamed member, a changed default, or
+  #   a grant now required for an existing capability.
+  # A minor that has not been released yet (no tag for it) is not raised again. Note below what each minor
+  # brought, and what a consumer must do, if anything (Tharga/Team#628).
   #
   # 3.22: 'support:read' no longer authorizes replying to, closing or reopening a case. A host that
   # granted only that scope must grant 'support:manage' for those people to keep working.
@@ -44,7 +50,12 @@ env:
   # 4.15: UserMail.SensitiveBody (with IUserMailOutbox.PurgesSensitiveBody; an outbox that does not declare it refuses
   # a sensitive mail) and the invitation mail is sent sensitive; ending one's other sessions audits each session ended
   # (IUserSessionStore.EndOthersReturningAsync, AuthAuditEntries.OtherSessionEnded and OtherSessionsEnded).
-  MAJOR_MINOR: '4.15'
+  # 4.15.3 added ITeamMailboxService.RotateKeyRetiringPreviousAsync and SetPrefixAsync as a patch, which an
+  # implementer must add; it should have been a minor (Tharga/Team#628).
+  #
+  # 4.16: new public API only, nothing to do. TeamComponentText gained the titles the team menu shows when a
+  # transfer, leave or delete is refused, and the transfer prompt (Tharga/Team#629).
+  MAJOR_MINOR: '4.16'
 
 permissions:
   contents: write

@@ -27,6 +27,8 @@ A NuGet library: GitHub issues have been the backlog and incoming requests since
 ## Workflow Overrides
 
 - The PR description is used for **release notes** — write it at a level suitable for package consumers (what changed, why, how to use it). Avoid internal implementation details.
+- **Any new public API is a minor version, not only a breaking change** (overrides *Coding Guidelines* → "Suggest bumping of minor version when compatibility is broken"). A patch carries fixes only, so a consumer can take it unattended. A pull request that adds public API (a type, member, parameter or text key) or changes it raises `MAJOR_MINOR` in `.github/workflows/build.yml` and adds a note there, unless that minor has not been released yet. The rule and its history are in that file (Tharga/Team#628).
+- **A new member on a public interface goes under "Breaking for implementers"** in the PR description, naming the interface and each member, so an implementer (a decorator, a host's own store) knows what to add before taking the update. Keep such members abstract: no default implementation that forwards or throws, so an implementer has to decide how its own rule applies.
 
 ## Priority — which case to pick next
 
