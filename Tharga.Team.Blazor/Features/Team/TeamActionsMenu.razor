@@ -203,8 +203,7 @@
             new ConfirmOptions { OkButtonText = Text[TeamComponentText.ConfirmLeaveTeamAccept], CancelButtonText = Text[TeamComponentText.Cancel] });
         if (response != true) return;
 
-        await TeamDirectoryService.LeaveTeamAsync(Team.Key);
-        await Changed.InvokeAsync();
+        await TryChangeAsync(TeamComponentText.CouldNotLeaveTeam, () => TeamDirectoryService.LeaveTeamAsync(Team.Key));
     }
 
     private async Task TransferOwnership()
@@ -231,23 +230,22 @@
 
         var result = await DialogService.OpenAsync(Text[TeamComponentText.TransferOwnershipTitle], ds =>
             @<RadzenStack Gap="1rem">
-                <RadzenText>Select the new owner of team '@team.Name':</RadzenText>
+                <RadzenText>@Text.Format(TeamComponentText.TransferOwnershipPrompt, team.Name)</RadzenText>
                 <RadzenDropDown TValue="string" @bind-Value="selectedKey"
                                 Data="@memberOptions"
                                 TextProperty="Display"
                                 ValueProperty="Key" />
                 <RadzenStack Orientation="Orientation.Horizontal" JustifyContent="JustifyContent.Right" Gap="0.5rem">
                     <RadzenButton Text="@Text[TeamComponentText.Transfer]" ButtonStyle="ButtonStyle.Warning" Click="@(_ => ds.Close(true))" />
-                    <RadzenButton Text="@Text[TeamComponentText.Cancel]" ButtonStyle="ButtonStyle.Light" Click="@(_ => ds.Close(false))" />
+                    <CancelButton Text="@Text[TeamComponentText.Cancel]" Click="@(() => { ds.Close(false); return Task.CompletedTask; })" />
                 </RadzenStack>
             </RadzenStack>,
             new DialogOptions { Width = "400px" });
 
         if (result is not true) return;
 
-        await TeamManagementService.TransferOwnershipAsync(team.Key, selectedKey);
-        await Changed.InvokeAsync();
-        NotificationService.Notify(NotificationSeverity.Success, Text[TeamComponentText.OwnershipTransferred]);
+        if (await TryChangeAsync(TeamComponentText.CouldNotTransferOwnership, () => TeamManagementService.TransferOwnershipAsync(team.Key, selectedKey)))
+            NotificationService.Notify(NotificationSeverity.Success, Text[TeamComponentText.OwnershipTransferred]);
     }
 
     private async Task DeleteTeam()
@@ -258,8 +256,29 @@
             new ConfirmOptions { OkButtonText = Text[TeamComponentText.ConfirmDeleteTeamAccept], CancelButtonText = Text[TeamComponentText.Cancel] });
         if (response != true) return;
 
-        await TeamManagementService.DeleteTeamAsync(Team.Key);
+        await TryChangeAsync(TeamComponentText.CouldNotDeleteTeam, () => TeamManagementService.DeleteTeamAsync(Team.Key));
+    }
+
+    /// <summary>
+    /// Makes a change the service may refuse: after a concurrent change, for the last administrator leaving, or by a host's own
+    /// rule. A refusal is shown with its message instead of reaching the host's error boundary, and the teams are read again
+    /// either way, so the menu shows the team as it now is (Tharga/Team#629). True when the change was made.
+    /// </summary>
+    private async Task<bool> TryChangeAsync(TextKey refusedTitle, Func<Task> change)
+    {
+        var made = true;
+        try
+        {
+            await change();
+        }
+        catch (Exception e) when (e is UnauthorizedAccessException or InvalidOperationException or ArgumentException)
+        {
+            made = false;
+            NotificationService.Notify(NotificationSeverity.Error, Text[refusedTitle], e.Message);
+        }
+
         await Changed.InvokeAsync();
+        return made;
     }
 
     private async Task RequestTeamAccessAsync()

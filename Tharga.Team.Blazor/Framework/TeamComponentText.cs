@@ -71,6 +71,9 @@ public static class TeamComponentText
     /// <summary>The confirming button: the action's verb, since only an invitation brings the caller back (Tharga/Team#606).</summary>
     public static readonly TextKey ConfirmLeaveTeamAccept = new("team.component.confirmLeaveTeamAccept", "Leave team");
 
+    /// <summary>The title when leaving is refused; the refusal's own message is the detail (Tharga/Team#629).</summary>
+    public static readonly TextKey CouldNotLeaveTeam = new("team.component.couldNotLeaveTeam", "Could not leave the team");
+
     public static readonly TextKey MemberNotFound = new("team.component.memberNotFound", "Member not found");
     public static readonly TextKey MemberNotFoundDetail = new("team.component.memberNotFoundDetail",
         "The member could not be located. Please reload the page.");
@@ -80,6 +83,13 @@ public static class TeamComponentText
         "There are no other active members to transfer ownership to.");
 
     public static readonly TextKey TransferOwnershipTitle = new("team.component.transferOwnershipTitle", "Transfer Ownership");
+
+    /// <summary><c>{0}</c> is the team's name.</summary>
+    public static readonly TextKey TransferOwnershipPrompt = new("team.component.transferOwnershipPrompt", "Select the new owner of team '{0}':");
+
+    /// <summary>The title when a transfer is refused; the refusal's own message is the detail (Tharga/Team#629).</summary>
+    public static readonly TextKey CouldNotTransferOwnership = new("team.component.couldNotTransferOwnership", "Could not transfer ownership");
+
     public static readonly TextKey Transfer = new("team.component.transfer", "Transfer");
     public static readonly TextKey Cancel = new("team.component.cancel", "Cancel");
     public static readonly TextKey OwnershipTransferred = new("team.component.ownershipTransferred", "Ownership transferred");
@@ -137,6 +147,9 @@ public static class TeamComponentText
 
     /// <summary>The confirming button: the action's verb, since a deleted team cannot be brought back (Tharga/Team#606).</summary>
     public static readonly TextKey ConfirmDeleteTeamAccept = new("team.component.confirmDeleteTeamAccept", "Delete");
+
+    /// <summary>The title when deleting is refused; the refusal's own message is the detail (Tharga/Team#629).</summary>
+    public static readonly TextKey CouldNotDeleteTeam = new("team.component.couldNotDeleteTeam", "Could not delete the team");
 
     public static readonly TextKey ConfirmSuspendTitle = new("team.component.confirmSuspendTitle", "Suspend access to this team?");
     public static readonly TextKey ConfirmSuspendDetail = new("team.component.confirmSuspendDetail",
@@ -197,12 +210,13 @@ public static class TeamComponentText
         PagingSummary, PageSize, ColumnTeam, ColumnYourAccess, YourAccessTooltip, YourConsentAccessTooltip, ColumnConsent, ColumnMembers,
         NoTeamsCanCreate, NoTeams, CreateTeam, RenameTitle, IconTitle, InviteUserTitle, InvitationSent,
         EmailSentTo, EmailFailed, CouldNotSendEmail, InviteLinkCopied, ConfirmRemoveMember, ConfirmRemoveMemberTitle, ConfirmRemoveMemberAccept,
-        ConfirmLeaveTeam, ConfirmLeaveTeamTitle, ConfirmLeaveTeamAccept, MemberNotFound,
-        MemberNotFoundDetail, NoEligibleMembers, NoEligibleMembersDetail, TransferOwnershipTitle, Transfer,
+        ConfirmLeaveTeam, ConfirmLeaveTeamTitle, ConfirmLeaveTeamAccept, CouldNotLeaveTeam, MemberNotFound,
+        MemberNotFoundDetail, NoEligibleMembers, NoEligibleMembersDetail, TransferOwnershipTitle, TransferOwnershipPrompt,
+        CouldNotTransferOwnership, Transfer,
         Cancel, OwnershipTransferred, ColumnEmail, ColumnName, ClearNameOverride, NameOverrideTooltip,
         EditDisplayName, ColumnAccessLevel, ColumnRoles, ColumnScopeOverrides, ColumnScopes, ColumnStatus,
         InvitedAt, Suspended, ColumnLastSeen, NotAMember, NotAMemberTooltip, ConsentTooltip, NoAccess, NoAccessLevel,
-        ConsentAccessFor, ConfirmDeleteTeam, ConfirmDeleteTeamTitle, ConfirmDeleteTeamAccept, ConfirmSuspendTitle, ConfirmSuspendDetail,
+        ConsentAccessFor, ConfirmDeleteTeam, ConfirmDeleteTeamTitle, ConfirmDeleteTeamAccept, CouldNotDeleteTeam, ConfirmSuspendTitle, ConfirmSuspendDetail,
         ConfirmSuspendAccept, CouldNotSuspend,
         CouldNotRestore, SuspendedTooltip, SuspendedByTooltip, ActionCopyInviteLink, ActionAuditLog, ActionAuditSubject,
         ActionRestoreAccess, ActionSuspendAccess, ActionRemoveMember, ActionInviteUser, ActionSetIcon,
