@@ -611,10 +611,12 @@ public class TeamEntryGuardTests
 
     private sealed class FakeAuthState(ClaimsPrincipal principal) : AuthenticationStateProvider
     {
-        public override Task<AuthenticationState> GetAuthenticationStateAsync() => Task.FromResult(new AuthenticationState(principal));
+        private readonly Task<AuthenticationState> _state = Task.FromResult(new AuthenticationState(principal));
+
+        public override Task<AuthenticationState> GetAuthenticationStateAsync() => _state;
 
         /// <summary>The circuit's claims were brought up to date, as the revalidating provider does after a guard's answer changed.</summary>
-        public void Refreshed() => NotifyAuthenticationStateChanged(GetAuthenticationStateAsync());
+        public void Refreshed() => NotifyAuthenticationStateChanged(_state);
     }
 
     private (TeamEntryService Service, FakeNavigation Navigation) EntryService(ClaimsPrincipal principal = null)
@@ -724,9 +726,11 @@ public class TeamEntryGuardTests
         teamService.Setup(x => x.GetTeamPageAsync(It.IsAny<TeamPageRequest>())).ReturnsAsync(() => new TeamPage([.. teams.Select(TeamSummary.Of)], null));
         var scripts = new List<string>();
         var js = new Mock<Microsoft.JSInterop.IJSRuntime>();
+#pragma warning disable BL0016 // A mock setup names the call; nothing calls the browser
         js.Setup(x => x.InvokeAsync<Microsoft.JSInterop.Infrastructure.IJSVoidResult>("eval", It.IsAny<object[]>()))
             .Callback<string, object[]>((_, args) => scripts.Add((string)args[0]))
             .Returns(ValueTask.FromResult<Microsoft.JSInterop.Infrastructure.IJSVoidResult>(null));
+#pragma warning restore BL0016
         var local = new Mock<Blazored.LocalStorage.ILocalStorageService>();
         local.Setup(x => x.GetItemAsStringAsync(It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync((string key, CancellationToken _) => _browser.GetValueOrDefault(key));
         local.Setup(x => x.SetItemAsStringAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))

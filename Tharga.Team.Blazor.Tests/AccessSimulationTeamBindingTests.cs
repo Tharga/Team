@@ -203,9 +203,11 @@ public class AccessSimulationTeamBindingTests
 
         string script = null;
         var js = new Mock<IJSRuntime>();
+#pragma warning disable BL0016 // A mock setup names the call; nothing calls the browser
         js.Setup(x => x.InvokeAsync<Microsoft.JSInterop.Infrastructure.IJSVoidResult>("eval", It.IsAny<object[]>()))
             .Callback<string, object[]>((_, args) => script = (string)args[0])
             .Returns(ValueTask.FromResult<Microsoft.JSInterop.Infrastructure.IJSVoidResult>(null));
+#pragma warning restore BL0016
 
         var options = new ThargaBlazorOptions();
         options.Simulation.Enabled = true;

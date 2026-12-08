@@ -52,9 +52,11 @@ public class TeamStateServicePrerenderTests
     private TeamStateService CreateSut(bool withEntry = true)
     {
         var js = new Mock<IJSRuntime>();
+#pragma warning disable BL0016 // A mock setup names the call; nothing calls the browser
         js.Setup(x => x.InvokeAsync<IJSVoidResult>("eval", It.IsAny<object[]>()))
             .Callback<string, object[]>((_, args) => _scripts.Add((string)args[0]))
             .Returns(ValueTask.FromResult<IJSVoidResult>(null));
+#pragma warning restore BL0016
 
         return new TeamStateService(_teamService.Object, _navigation, _local.Object, js.Object, _auth, Options.Create(new ThargaBlazorOptions()), _logger, withEntry ? _entry.Object : null);
     }
@@ -170,9 +172,11 @@ public class TeamStateServicePrerenderTests
 
     private sealed class ChangingAuthState(ClaimsPrincipal principal) : AuthenticationStateProvider
     {
-        public override Task<AuthenticationState> GetAuthenticationStateAsync() => Task.FromResult(new AuthenticationState(principal));
+        private readonly Task<AuthenticationState> _state = Task.FromResult(new AuthenticationState(principal));
 
-        public void Change() => NotifyAuthenticationStateChanged(GetAuthenticationStateAsync());
+        public override Task<AuthenticationState> GetAuthenticationStateAsync() => _state;
+
+        public void Change() => NotifyAuthenticationStateChanged(_state);
     }
 
     private sealed class RecordingLogger : ILogger<TeamStateService>

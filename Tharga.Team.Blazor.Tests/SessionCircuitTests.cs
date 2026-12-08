@@ -39,6 +39,14 @@ public class SessionCircuitTests
 
     private static TimeSpan Min(double minutes) => TimeSpan.FromMinutes(minutes);
 
+    private async Task<bool?> IsAuthenticatedAsync()
+    {
+#pragma warning disable BL0013 // A test reads the provider once, after the fact, to see whether the circuit signed the person out
+        var state = await _auth.GetAuthenticationStateAsync();
+#pragma warning restore BL0013
+        return state.User.Identity?.IsAuthenticated;
+    }
+
     private SessionOptions Configured(Action<SessionOptions> configure = null) => Options(o =>
     {
         o.EndedPath = EndedPath;
@@ -352,8 +360,7 @@ public class SessionCircuitTests
         await AdvanceAsync(circuit, Min(10) + TimeSpan.FromSeconds(1));
 
         Assert.Null(TheTimer.DueAt);
-        var state = await _auth.GetAuthenticationStateAsync();
-        Assert.False(state.User.Identity?.IsAuthenticated);
+        Assert.False(await IsAuthenticatedAsync());
     }
 
     /// <summary>
@@ -371,8 +378,7 @@ public class SessionCircuitTests
         await AdvanceAsync(circuit, Min(10) + TimeSpan.FromSeconds(1));
 
         Assert.Equal(SessionCircuitState.Ended, circuit.State);
-        var state = await _auth.GetAuthenticationStateAsync();
-        Assert.False(state.User.Identity?.IsAuthenticated);
+        Assert.False(await IsAuthenticatedAsync());
     }
 
     [Fact]
@@ -459,8 +465,7 @@ public class SessionCircuitTests
         Assert.Equal("signout", Assert.Single(_audit).Action);
         var heard = Assert.Single(_heard);
         Assert.Equal((UserKey, SessionEndReason.SignedOut, false), (heard.UserKey, heard.Reason, heard.FromRemote));
-        var state = await _auth.GetAuthenticationStateAsync();
-        Assert.False(state.User.Identity?.IsAuthenticated);
+        Assert.False(await IsAuthenticatedAsync());
     }
 
     [Fact]
