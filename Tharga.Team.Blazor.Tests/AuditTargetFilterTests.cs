@@ -10,6 +10,13 @@ namespace Tharga.Team.Blazor.Tests;
 /// </summary>
 public class AuditTargetFilterTests
 {
+    private static AuditLogView PinnedTo(AuditPinnedFilter pin)
+    {
+#pragma warning disable BL0005 // The view is never rendered: the test only reads the query it builds from the pin
+        return new AuditLogView { PinnedFilter = pin };
+#pragma warning restore BL0005
+    }
+
     [Fact]
     public void TheKindAndKeyTyped_AreCarriedIntoTheQuery()
     {
@@ -43,12 +50,9 @@ public class AuditTargetFilterTests
     [Fact]
     public void APinnedTarget_WinsOverWhatIsTyped()
     {
-        var view = new AuditLogView
-        {
-            PinnedFilter = new AuditPinnedFilter { TargetKind = AuditTargetKinds.User, TargetKey = "u-1" },
-            _filterTargetKind = AuditTargetKinds.Team,
-            _filterTargetKey = "somebody-else"
-        };
+        var view = PinnedTo(new AuditPinnedFilter { TargetKind = AuditTargetKinds.User, TargetKey = "u-1" });
+        view._filterTargetKind = AuditTargetKinds.Team;
+        view._filterTargetKey = "somebody-else";
 
         var query = view.BuildQuery();
 
@@ -60,7 +64,7 @@ public class AuditTargetFilterTests
     [Fact]
     public void AMemberPin_KeepsTheTeamAsWellAsTheTarget()
     {
-        var view = new AuditLogView { PinnedFilter = new AuditPinnedFilter { TargetKind = AuditTargetKinds.User, TargetKey = "u-1", TeamKey = "acme" } };
+        var view = PinnedTo(new AuditPinnedFilter { TargetKind = AuditTargetKinds.User, TargetKey = "u-1", TeamKey = "acme" });
 
         var query = view.BuildQuery();
 

@@ -36,9 +36,11 @@ public class SelectedTeamActivityStampTests
             .Setup(x => x.GetItemAsStringAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((string)null);
 
+#pragma warning disable BL0016 // A mock setup names the call; nothing calls the browser
         _js
             .Setup(x => x.InvokeAsync<IJSVoidResult>(It.IsAny<string>(), It.IsAny<object[]>()))
             .Returns(new ValueTask<IJSVoidResult>(Mock.Of<IJSVoidResult>()));
+#pragma warning restore BL0016
     }
 
     private TeamStateService CreateSut()
