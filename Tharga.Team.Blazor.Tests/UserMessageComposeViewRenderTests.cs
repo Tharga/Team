@@ -35,7 +35,8 @@ public class UserMessageComposeViewRenderTests : BunitContext
     private static readonly UserMessageAddressee DanAdded = new() { UserKey = "dan", Name = "Dan", EMail = "dan@example.org", TeamKeys = ["beta"], Added = true };
     private static readonly UserMessageCandidate Dan = new() { UserKey = "dan", Name = "Dan", EMail = "dan@example.org", TeamKeys = ["beta"] };
 
-    private IRenderedComponent<UserMessageComposeView> Render(Action<SentUserMessage> sent = null, Func<UserMessageRecipients, int, UserMessageAddresseePage> list = null, IThargaTextProvider texts = null)
+    private IRenderedComponent<UserMessageComposeView> Render(Action<SentUserMessage> sent = null, Func<UserMessageRecipients, int, UserMessageAddresseePage> list = null, IThargaTextProvider texts = null,
+        Action<ComponentParameterCollectionBuilder<UserMessageComposeView>> initial = null)
     {
         list ??= (selection, _) => selection.UserKeys.Contains("dan")
             ? new UserMessageAddresseePage { Items = [Anna, DanAdded], Total = 2 }
@@ -63,8 +64,30 @@ public class UserMessageComposeViewRenderTests : BunitContext
         Services.AddRadzenComponents();
         JSInterop.Mode = JSRuntimeMode.Loose;
 
-        return Render<UserMessageComposeView>(p => p.Add(x => x.MessageSent, sent ?? (_ => { })));
+        return Render<UserMessageComposeView>(p =>
+        {
+            p.Add(x => x.MessageSent, sent ?? (_ => { }));
+            initial?.Invoke(p);
+        });
     }
+
+    private IRenderedComponent<UserMessageComposeView> RenderOpenedWith(IReadOnlyList<string> teams = null, string category = null, IReadOnlyList<AccessLevel> levels = null)
+        => Render(initial: p =>
+        {
+            if (teams != null) p.Add(x => x.InitialTeamKeys, teams);
+            if (category != null) p.Add(x => x.InitialCategory, category);
+            if (levels != null) p.Add(x => x.InitialAccessLevels, levels);
+        });
+
+    private static IEnumerable<string> ChosenTeams(IRenderedComponent<UserMessageComposeView> view)
+        => view.FindComponents<RadzenDropDown<IEnumerable<string>>>()[0].Instance.Value;
+
+    private static string ChosenCategory(IRenderedComponent<UserMessageComposeView> view) => view.FindComponent<RadzenDropDown<string>>().Instance.Value;
+
+    private static bool Everyone(IRenderedComponent<UserMessageComposeView> view) => view.FindComponents<RadzenSwitch>()[1].Instance.Value;
+
+    private void VerifyListedIn(string category, Times times)
+        => _messages.Verify(x => x.GetAddresseesAsync(It.IsAny<UserMessageRecipients>(), category, It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), times);
 
     private static Task SwitchAsync(IRenderedComponent<UserMessageComposeView> view, int index, bool value)
         => view.InvokeAsync(() => view.FindComponents<RadzenSwitch>()[index].Instance.Change.InvokeAsync(value));
@@ -412,5 +435,76 @@ public class UserMessageComposeViewRenderTests : BunitContext
         var view = Render(texts: provider.Object);
 
         Assert.Contains("Alla organisationer", view.Markup);
+    }
+
+    /// <summary>A host that already knows whom it writes to hands the teams and the category over, and the list counts them at once (Tharga/Team#636).</summary>
+    [Fact]
+    public void OpenedWithTeamsAndACategory_ShowsThemChosen_AndListsEveryoneInThem()
+    {
+        var view = RenderOpenedWith(teams: ["beta"], category: "news");
+
+        Assert.Equal(["beta"], ChosenTeams(view));
+        Assert.Equal("news", ChosenCategory(view));
+        Assert.True(Everyone(view));
+        VerifyListed(r => !r.AllTeams && r.TeamKeys.SequenceEqual(new[] { "beta" }) && r.EveryMember && r.AccessLevels.Length == 0, Times.Once());
+        VerifyListedIn("news", Times.Once());
+        Assert.Equal("4", view.Find("[data-reaches]").GetAttribute("data-reaches"));
+    }
+
+    [Fact]
+    public void OpenedWithAccessLevels_ReachesThoseLevelsOnly()
+    {
+        var view = RenderOpenedWith(teams: ["alpha"], levels: [AccessLevel.Owner]);
+
+        Assert.False(Everyone(view));
+        Assert.Equal([AccessLevel.Owner], view.FindComponent<RadzenCheckBoxList<AccessLevel>>().Instance.Value);
+        VerifyListed(r => r.TeamKeys.SequenceEqual(new[] { "alpha" }) && !r.EveryMember && r.AccessLevels.SequenceEqual(new[] { AccessLevel.Owner }), Times.Once());
+    }
+
+    /// <summary>A team the composer does not offer, a level it does not offer and a category staff may not write in are left out, without an error.</summary>
+    [Fact]
+    public void WhatTheComposerDoesNotOffer_IsLeftOut()
+    {
+        var view = RenderOpenedWith(teams: ["gone", "alpha", "alpha"], category: "secret", levels: [AccessLevel.Administrator]);
+
+        Assert.Equal(["alpha"], ChosenTeams(view));
+        Assert.Equal("service", ChosenCategory(view));
+        Assert.True(Everyone(view));
+        VerifyListed(r => r.TeamKeys.SequenceEqual(new[] { "alpha" }) && r.EveryMember, Times.Once());
+    }
+
+    [Fact]
+    public void OpenedWithNothingTheComposerOffers_IsAsIfOpenedEmpty()
+    {
+        var view = RenderOpenedWith(teams: ["gone"], category: "secret");
+
+        Assert.Empty(ChosenTeams(view));
+        Assert.Equal("service", ChosenCategory(view));
+        Assert.False(Everyone(view));
+        Assert.NotNull(view.Find("[data-no-teams]"));
+        VerifyListed(_ => true, Times.Never());
+    }
+
+    [Fact]
+    public async Task WhatWasHandedOver_StaysEditable()
+    {
+        var view = RenderOpenedWith(teams: ["beta"], category: "news");
+
+        await ChooseTeamsAsync(view, "alpha", "beta");
+
+        Assert.Equal(["alpha", "beta"], ChosenTeams(view));
+        VerifyListed(r => r.TeamKeys.SequenceEqual(new[] { "alpha", "beta" }) && r.EveryMember, Times.Once());
+    }
+
+    /// <summary>The parameters are read once, when the composer opens, so a host re-rendering does not overwrite what staff chose since.</summary>
+    [Fact]
+    public async Task TheParameters_AreReadOnce_WhenTheComposerOpens()
+    {
+        var view = RenderOpenedWith(teams: ["beta"]);
+        await ChooseTeamsAsync(view, "alpha");
+
+        view.Render(p => p.Add(x => x.InitialTeamKeys, ["beta"]));
+
+        Assert.Equal(["alpha"], ChosenTeams(view));
     }
 }
