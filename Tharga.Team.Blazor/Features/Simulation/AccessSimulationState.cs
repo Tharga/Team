@@ -86,11 +86,8 @@ public sealed class AccessSimulationState
     /// </remarks>
     public async Task<AccessSimulation> GetActiveAsync()
     {
-        // Read at each call and never kept. A simulation is started by a full reload, so the claim cannot change under a running circuit.
-#pragma warning disable BL0013
-        var state = await _authenticationStateProvider.GetAuthenticationStateAsync();
-        return AccessSimulationCookie.Read(state.User.FindFirst(AccessSimulationCookie.ClaimType)?.Value);
-#pragma warning restore BL0013
+        var principal = await PrincipalAsync();
+        return AccessSimulationCookie.Read(principal.FindFirst(AccessSimulationCookie.ClaimType)?.Value);
     }
 
     /// <summary>
@@ -117,10 +114,10 @@ public sealed class AccessSimulationState
     {
         if (!Enabled) return false;
 
-        var state = await _authenticationStateProvider.GetAuthenticationStateAsync();
+        var principal = await PrincipalAsync();
 
-        if (ClaimsCanAnswer(state.User))
-            return state.User.HasClaim(TeamClaimTypes.Scope, SimulationScopes.Simulate);
+        if (ClaimsCanAnswer(principal))
+            return principal.HasClaim(TeamClaimTypes.Scope, SimulationScopes.Simulate);
 
         var grant = await ResolveRealGrantAsync();
         return grant != null && grant.Scopes.Contains(SimulationScopes.Simulate, StringComparer.OrdinalIgnoreCase);
@@ -341,11 +338,11 @@ public sealed class AccessSimulationState
     {
         if (!Enabled) return false;
 
-        var state = await _authenticationStateProvider.GetAuthenticationStateAsync();
+        var principal = await PrincipalAsync();
 
-        if (AccessSimulationCookie.IsActive(state.User)) return false;
+        if (AccessSimulationCookie.IsActive(principal)) return false;
 
-        return TeamScopeGate.HasSystemScope(state.User, SimulationScopes.Demo);
+        return TeamScopeGate.HasSystemScope(principal, SimulationScopes.Demo);
     }
 
     /// <remarks>
@@ -393,10 +390,18 @@ public sealed class AccessSimulationState
         _navigationManager.NavigateTo(_navigationManager.Uri, forceLoad: true);
     }
 
+    private async Task<ClaimsPrincipal> PrincipalAsync()
+    {
+        // Read at each call and never kept, so no answer is older than the call; a simulation itself starts with a full reload.
+#pragma warning disable BL0013
+        return (await _authenticationStateProvider.GetAuthenticationStateAsync()).User;
+#pragma warning restore BL0013
+    }
+
     private async Task<string> SelectedTeamKeyAsync()
     {
-        var state = await _authenticationStateProvider.GetAuthenticationStateAsync();
-        return state.User.FindFirst(Constants.TeamKeyCookie)?.Value;
+        var principal = await PrincipalAsync();
+        return principal.FindFirst(Constants.TeamKeyCookie)?.Value;
     }
 
     /// <summary>
@@ -415,12 +420,12 @@ public sealed class AccessSimulationState
         var teamKey = await SelectedTeamKeyAsync();
         if (teamKey == null) return null;
 
-        var state = await _authenticationStateProvider.GetAuthenticationStateAsync();
-        var user = await _userService.GetCurrentUserAsync(state.User);
+        var principal = await PrincipalAsync();
+        var user = await _userService.GetCurrentUserAsync(principal);
 
         // The real grant, so the roles a simulation removed count again: consent is resolved from them.
         return await new TeamGrantResolver(_teamService, _scopeRegistry, _tenantRoleService)
-            .ResolveAsync(AccessSimulationFilter.RestoreRemovedRoles(state.User), user?.Key, teamKey, _consentAccessLevel);
+            .ResolveAsync(AccessSimulationFilter.RestoreRemovedRoles(principal), user?.Key, teamKey, _consentAccessLevel);
     }
 
     /// <summary>
@@ -449,8 +454,8 @@ public sealed class AccessSimulationState
     /// </remarks>
     private async Task<IReadOnlyDictionary<string, IUser>> IdentityLookupAsync()
     {
-        var state = await _authenticationStateProvider.GetAuthenticationStateAsync();
-        var source = UserDirectoryGate.Resolve(TeamScopeGate.HasSystemScope(state.User, SystemUserScopes.Manage));
+        var principal = await PrincipalAsync();
+        var source = UserDirectoryGate.Resolve(TeamScopeGate.HasSystemScope(principal, SystemUserScopes.Manage));
 
         var users = source == UserDirectorySource.FullDirectory
             ? await _userService.GetAsync().ToArrayAsync()
