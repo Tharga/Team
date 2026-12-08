@@ -170,6 +170,11 @@ The proxy's per-call trace is off for this service; it writes its own entries, u
   formatted body and files, a **Preview** button that opens the mail as the service renders it, and Send, which
   asks first. `MessageSent` is raised with the logged message; `UserSearchLimit` (20) caps one search and
   `RecipientPageSize` (25, at most 100) is how many recipients the list reads at a time, more on request.
+  To open it with a selection already made, for example the teams a host just switched a feature on for, pass
+  `InitialTeamKeys`, `InitialCategory` and, for some members only, `InitialAccessLevels`:
+  `<UserMessageComposeView InitialTeamKeys="@_switchedOn" InitialCategory="news" />`. Teams without levels reach
+  everyone in them. They are read once, when the composer opens, and staff can change them like any choice; a team,
+  level or category the composer does not offer is left out. New in 4.17.
 - **`MailPreviewDialog`** — what Preview opens: the headers the recipient sees, then the body in an `iframe`
   given the HTML as `srcdoc` and sandboxed with no permissions, so the template's styles stay inside it and nothing
   in it runs. `MailPreviewDialog.ShowAsync(dialogService, title, preview, fileNames, recipientCount)` opens it from a
