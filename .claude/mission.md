@@ -81,6 +81,9 @@ type into a contract or port; adding a package that quarantines no dependency an
 for WebAssembly or a desktop client. Until then, incremental wins.
 
 ## External References
+
+The maintainer's private notes, under `$DOC_ROOT`. A contributor works without them, from `CONTRIBUTING.md` (see *Maintainer or contributor* in `.claude/CLAUDE.md`).
+
 - **Shared instructions**: `$DOC_ROOT/Tharga/shared-instructions.md`
 - **Target architecture**: `$DOC_ROOT/Tharga/plans/Toolkit/Platform/architecture-v4.md` — read before designing new surface; see Design Direction above
 - **Plan directory**: `$DOC_ROOT/Tharga/plans/Toolkit/Platform`

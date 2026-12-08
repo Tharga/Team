@@ -601,3 +601,4 @@ Individual `Add*` methods remain available for partial/custom setups. See the **
 - [Implementation Guide](docs/articles/implementation-guide.md)
 - [Documentation site](https://team.tharga.net)
 - [Report an issue](https://github.com/Tharga/Team/issues)
+- [Contributing](CONTRIBUTING.md)
