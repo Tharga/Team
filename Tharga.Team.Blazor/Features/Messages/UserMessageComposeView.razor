@@ -231,6 +231,24 @@ else
     /// <summary>How many recipients the list reads at a time, at most 100; more are read on request.</summary>
     [Parameter] public int RecipientPageSize { get; set; } = 25;
 
+    /// <summary>
+    /// The teams chosen when the composer opens, for a host that already knows whom it writes to. Who in them starts as everyone,
+    /// unless <see cref="InitialAccessLevels"/> names levels.
+    /// </summary>
+    /// <remarks>
+    /// Read once, when the composer opens: staff can change the choice, and a later change of the parameter does not overwrite it. A
+    /// team the composer does not offer is left out.
+    /// </remarks>
+    [Parameter] public IReadOnlyList<string> InitialTeamKeys { get; set; }
+
+    /// <summary>The access levels chosen when the composer opens, for a message meant for some members only, such as owners and administrators.</summary>
+    /// <remarks>Read once, when the composer opens. A level the composer does not offer is left out.</remarks>
+    [Parameter] public IReadOnlyList<AccessLevel> InitialAccessLevels { get; set; }
+
+    /// <summary>The category chosen when the composer opens.</summary>
+    /// <remarks>Read once, when the composer opens. A category staff may not write in is ignored, and the first one is chosen, as without it.</remarks>
+    [Parameter] public string InitialCategory { get; set; }
+
     [Inject] private IThargaTextProvider TextProvider { get; set; }
 
     private TextSet _text = TextSet.Empty;
@@ -303,9 +321,22 @@ else
                 MaxFileBytes = _choices.Limits.MaxAttachmentBytes,
                 MaxTotalBytes = _choices.Limits.MaxAttachmentBytes
             };
+
+            ApplyInitialSelection();
+            await RefreshListAsync();
         }
 
         _ready = true;
+    }
+
+    /// <summary>What the host handed over, narrowed to what the composer offers: teams without levels reach everyone in them.</summary>
+    private void ApplyInitialSelection()
+    {
+        _teamKeys = [.. (InitialTeamKeys ?? []).Where(key => _choices.Teams.Any(team => team.Key == key)).Distinct()];
+        _levels = [.. (InitialAccessLevels ?? []).Where(level => _choices.AccessLevels.Contains(level)).Distinct()];
+        _everyone = _teamKeys.Length > 0 && _levels.Length == 0;
+
+        if (_choices.Categories.Any(category => category.Key == InitialCategory)) _category = InitialCategory;
     }
 
     private string CategoryName(string key)
