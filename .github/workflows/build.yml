@@ -54,7 +54,8 @@ env:
   # implementer must add; it should have been a minor (Tharga/Team#628).
   #
   # 4.16: new public API only, nothing to do. TeamComponentText gained the titles the team menu shows when a
-  # transfer, leave or delete is refused, and the transfer prompt (Tharga/Team#629).
+  # transfer, leave or delete is refused, and the transfer prompt (Tharga/Team#629). ScopeView.RoleSelector, of the
+  # new RoleSelectorLayout, offers the roles as a searchable drop-down when they do not fit on one line (Tharga/Team#632).
   MAJOR_MINOR: '4.16'
 
 permissions:
