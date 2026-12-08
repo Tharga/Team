@@ -133,7 +133,7 @@ else
 
     /// <summary>
     /// Whether an opened case contains the assignee picker. <c>false</c> leaves only that out, for a host that places <see cref="SupportAssigneePicker"/>
-    /// itself, for example inside <see cref="Extras"/>; the filter and the card header's assignee are not affected. Needs <see cref="ShowAssignee"/>.
+    /// itself, for example inside <see cref="CaseExtras"/>; the filter and the card header's assignee are not affected. Needs <see cref="ShowAssignee"/>.
     /// Raise the picker's <c>Changed</c> to have the surrounding list read the case again.
     /// </summary>
     [Parameter] public bool ShowAssigneePicker { get; set; } = true;
