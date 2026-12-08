@@ -30,8 +30,9 @@ Branch: `fix/629-team-menu-refusals`
 
 ## Last session
 
-2026-12-08: picked up #629, plan written. Next: step 1.
+2026-12-08: picked up #629 (assigned), steps 1-5 done in a14bc87, b59e96c and 8150e88; 19684 tests green on net10.0 and
+net11.0. Next: push the branch for testing (needs approval), then on the user's word close out (step 6).
 
 ## README changes needed
 
-To be decided in step 5.
+None: no README covers the team menu. `docs/articles/implementation-guide.md` was updated in step 5.
