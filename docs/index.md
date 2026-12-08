@@ -4,7 +4,7 @@ _layout: landing
 
 # Tharga.Team
 
-Multi-tenant **team, user, and API-key management** for Blazor applications. Built for **.NET 8 / 9 / 10**. Provides teams with members and invitations, an access-level + scope + tenant-role authorization model, system API keys, audit logging, and a set of ready-made Blazor UI components — all backed by pluggable persistence (MongoDB out of the box).
+Multi-tenant **team, user, and API-key management** for Blazor applications. Built for **.NET 10 and .NET 11**. Provides teams with members and invitations, an access-level + scope + tenant-role authorization model, system API keys, audit logging, and a set of ready-made Blazor UI components — all backed by pluggable persistence (MongoDB out of the box).
 
 ## Packages
 
@@ -45,6 +45,13 @@ app.UseThargaTeam();
 - **Consent** — a team grants global roles cross-team access at a chosen access level.
 
 See [Roles & scopes](articles/implementation-guide.md#step-7b-managing-roles--scopes-reference) for the full reference.
+
+## Versioning
+
+All packages share one version, `major.minor.patch`.
+
+- **A patch is fixes only.** It adds no public API and changes none, so it is safe to take without reading the notes first.
+- **A minor brings new public API**, and anything a host must act on to keep working. Read its [release notes](https://github.com/Tharga/Team/releases) before taking it. When a public interface gains members, the notes list them under **Breaking for implementers**: a class of your own that implements the interface, such as a decorator, must add them before it compiles.
 
 ## Where next
 

@@ -23,6 +23,13 @@ A suite of NuGet packages for building multi-tenant Blazor applications with tea
 
 Every package targets `net10.0` and `net11.0`. A `net10.0` host resolves the 10.x line of the Microsoft.* packages and a `net11.0` host the 11.x line, so taking Tharga.Team on .NET 10 never pulls in a .NET 11 package.
 
+## Versioning
+
+All packages share one version, `major.minor.patch`.
+
+- **A patch is fixes only.** It adds no public API and changes none, so it is safe to take without reading the notes first.
+- **A minor brings new public API**, and anything a host must act on to keep working. Read its [release notes](https://github.com/Tharga/Team/releases) before taking it. When a public interface gains members, the notes list them under **Breaking for implementers**: a class of your own that implements the interface, such as a decorator, must add them before it compiles.
+
 ## Dependency graph
 
 ```
