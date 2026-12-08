@@ -1172,6 +1172,11 @@ public class MyTeamService : TeamServiceRepositoryBase<TeamEntity, TeamMember>
 > on a replacement `ITeamRepository`), returning false when the store refused. Left alone they do what the store
 > did before, so nothing breaks, but the overlap remains possible. A refused call fails with the same message as
 > the existing check (changed after 4.2, Tharga/Team#342).
+>
+> **A rule of your own on transfers**, such as how often a team may change hands, goes in an override of
+> `TransferTeamOwnershipAsync` that throws `InvalidOperationException` with a message meant for the person
+> transferring. The team menu shows that message as the error (Tharga/Team#629). Do not return false for it:
+> false means the store refused the write, and the message would then say the team changed meanwhile.
 
 ### _Imports.razor
 
@@ -2796,6 +2801,11 @@ neither can the last administrator of a team that has no owner. Both are refused
 merely hidden in the UI. **A suspended administrator does not count as cover**: suspension withdraws every
 scope, so they cannot be the one left holding `member:manage`. The same guards apply to an administrator
 removing themselves through `RemoveMemberAsync`.
+
+The team menu shows a refused leave, transfer or delete as an error notification carrying the service's
+message, and reads the teams again so the menu matches the team as it now is. The refusal does not reach the
+host's error boundary (Tharga/Team#629). Each has its own title in `TeamComponentText`: `CouldNotLeaveTeam`,
+`CouldNotTransferOwnership` and `CouldNotDeleteTeam`.
 
 ```csharp
 @inject ITeamDirectoryService TeamDirectory

@@ -206,6 +206,12 @@ public abstract class TeamServiceBase : ITeamService
     /// <remarks>
     /// The default is the two writes this class made before, promoting before demoting so a failure between them
     /// never leaves the team without an owner. See <see cref="SetTeamMemberRoleUnlessOwnerAsync"/>.
+    /// <para>
+    /// <b>An override adding a rule of its own refuses by throwing</b> <see cref="InvalidOperationException"/> with a
+    /// message meant for the person transferring: the team menu shows that message as the error. Returning false means
+    /// the store refused the write, and <see cref="TransferOwnershipAsync{TMember}"/> then explains it from the team as it
+    /// now is, which for a rule of the host's would wrongly say the team changed meanwhile.
+    /// </para>
     /// </remarks>
     protected virtual async Task<bool> TransferTeamOwnershipAsync(string teamKey, string currentOwnerKey, string newOwnerUserKey)
     {
