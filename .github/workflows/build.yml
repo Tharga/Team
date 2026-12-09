@@ -61,7 +61,13 @@ env:
   # a host whose other dependencies were built on MailKit or MimeKit 4 moves them to 5 as well, or stays on 4.16. Raised
   # although 4.16 was not yet released, so that 4.16 is released without this move. UserMessageComposeView can open
   # with a selection: InitialTeamKeys, InitialAccessLevels and InitialCategory (Tharga/Team#636).
-  MAJOR_MINOR: '4.17'
+  #
+  # 4.18: a signed-in user can be shown the invitations sent to their verified address, once the host sets
+  # InvitationOptions.VerifiedEMail (Tharga/Team#642): TeamInviteView lists them, PendingInvitationsBadge counts them, and
+  # ITeamInvitationObserver is told each time someone is invited. ITeamService.GetInvitationsByEmailAsync and
+  # ITeamInvitationService.GetInvitationsForCurrentUserAsync are new abstract members, so a host's own implementation or
+  # decorator of either must add them. ITeamRepository.GetByInvitedEMailAsync is a default member that finds nothing.
+  MAJOR_MINOR: '4.18'
 
 permissions:
   contents: write

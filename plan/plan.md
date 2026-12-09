@@ -42,25 +42,36 @@ Not taken, each held on purpose: Microsoft.* 11.x on `net10.0` (the 10.x line st
   Done: index `TeamMemberInvitationEMail`. Tharga.MongoDB exposes no collation on reads, so the match is a
   case-insensitive anchored pattern (moved from `UserRepository` into a shared `EMailMatch`), which reads index keys
   rather than seeking. No MongoDB server in the suite: the filter is checked by rendering it, the index by its source.
-- [~] **6. Hook, tests first.** `TeamManagementService.AddMemberAsync` calls each `ITeamInvitationObserver` after
+- [x] **6. Hook, tests first.** `TeamManagementService.AddMemberAsync` calls each `ITeamInvitationObserver` after
   the invitation is created; a throwing observer is logged and does not undo it. Registered like
   `ITeamAccessRequestObserver`.
-- [ ] **7. Blazor, tests first (bUnit).** `TeamInviteView` lists the matched invitations when no code is presented
+  Done: named `InvitedAsync(TeamMemberInvited)`, since inviting an address again renews its invitation and is
+  reported too. New constructor parameter appended last; the Blazor registration's argument list passes it
+  (`TeamServiceResolutionTests.AHostsInvitationObserver_IsToldOfAnInvitation`). Backend committed as `700fab30`.
+- [x] **7. Blazor, tests first (bUnit).** `TeamInviteView` lists the matched invitations when no code is presented
   (Accept, Decline, expired shown as expired, empty message unchanged). `PendingInvitationsBadge`: open count,
   link through `InvitePathResolver`, hidden at zero. Text keys in catalogues listed in `All`.
-- [ ] **8. Docs.** README storage-seam table and startup-check paragraph; the invitations section in
+  Done: declining from the list stays on the page and removes the row; the badge has a public `RefreshAsync()`.
+  New catalogue `PendingInvitationsBadgeText` (one, many); the list reuses `TeamInviteViewText`.
+- [x] **8. Docs.** README storage-seam table and startup-check paragraph; the invitations section in
   `docs/articles`, with the verified-address condition and an example.
-- [ ] **9. Version.** `MAJOR_MINOR` 4.17 → 4.18 in `.github/workflows/build.yml`, with a note naming the new
+  Done: implementation guide *Showing a signed-in user their invitations* (switching on, provider claims, where it
+  appears, the observer, using the service directly, stores and decorators); README *Invitations*; the three
+  package readmes.
+- [x] **9. Version.** `MAJOR_MINOR` 4.17 → 4.18 in `.github/workflows/build.yml`, with a note naming the new
   interface members an implementer must add.
-- [ ] **10. Close-out.** Clean build with no warnings, full suite, `dotnet outdated` again, then stop for the
+- [~] **10. Close-out.** Clean build with no warnings, full suite, `dotnet outdated` again, then stop for the
   user to test from the pushed branch.
+  Done so far: `--no-incremental` build 0 warnings, 0 errors; full suite 19,850 passed, 0 failed; `dotnet outdated`
+  finds only the analyzer's deliberate `Microsoft.CodeAnalysis.CSharp` 4.8.0 hold. Waiting on: push approval, then the
+  user's test.
 
 ## Last session
 
 2026-12-09: branch created, packages updated and committed, design decided with the user (see
-`feature.md` → *Decisions*). Next: step 2.
+`feature.md` → *Decisions*), steps 2 to 9 done. Next: finish step 10, push, and the user tests from the branch.
 
-## README changes needed at the end
+## README changes (done in step 8)
 
 - `Tharga.Team/README.md`: a row for the new store member in *TeamServiceBase: what you must override*, and the
   startup check covering it when `InvitationOptions.VerifiedEMail` is set.
