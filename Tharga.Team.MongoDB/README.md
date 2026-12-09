@@ -7,7 +7,7 @@ MongoDB persistence layer for [Tharga.Team](https://www.nuget.org/packages/Tharg
 
 ## What's included
 
-- `TeamRepository` / `ITeamRepository` - MongoDB-backed team storage.
+- `TeamRepository` / `ITeamRepository` - MongoDB-backed team storage. `GetByInvitedEMailAsync` finds the live teams holding an invitation to an address, for showing a signed-in user their invitations (4.18); it is answered from the index `TeamMemberInvitationEMail` on `Members.Invitation.EMail`, created at startup. A repository of your own keeps compiling, finds nothing by default, and is logged as an error at startup when `InvitationOptions.VerifiedEMail` is set.
 - `UserRepository` / `IUserRepository` - MongoDB-backed user storage.
 - `TeamRepositoryCollection` / `UserRepositoryCollection` - MongoDB collection definitions with indexes.
 - `TeamMemberBase` - Base record for team member entities.

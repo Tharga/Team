@@ -443,6 +443,22 @@ the invitation page needs to stay on screen, and note that `ITeamService.SelectT
 when an invitation is accepted**, because the screen that accepted it now makes the selection itself.
 Creating a team still raises it.
 
+**A signed-in user can be shown the invitations sent to their own address (4.18)**, without the link: listed on
+the invitation page to answer, and counted in a `<PendingInvitationsBadge />` you place in your header. It is off
+until you say which address the sign-in provider has verified, because a matched invitation is handed over with its
+code:
+
+```csharp
+builder.Services.Configure<InvitationOptions>(o =>
+    o.VerifiedEMail = principal => principal.FindFirst("email_verified")?.Value == "true"
+        ? principal.FindFirst("email")?.Value
+        : null);
+```
+
+Register an `ITeamInvitationObserver` to be told each time someone is invited, to reach them before the mail does.
+See [the implementation guide](docs/articles/implementation-guide.md#showing-a-signed-in-user-their-invitations)
+for the security condition, the badge and what a store or decorator of your own must add.
+
 **With [mail to users](#mail-to-users) registered, the invitation mail goes through it (4.2)**: recorded, sent in
 one immediate attempt from its address so the inviter is told whether it went, shown in the invited person's mail
 history and marked bounced when it comes back. A sender of your own is kept.
