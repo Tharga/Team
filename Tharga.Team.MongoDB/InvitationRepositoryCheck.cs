@@ -81,6 +81,16 @@ internal sealed class InvitationRepositoryCheck<TTeamEntity, TMember>(
                     "is left holding an expired link. Implement it to set the expiry of the matching invitation.",
                     repositoryType.Name, expiry, invitationOptions.Value.Lifetime);
             }
+
+            var byEmail = nameof(ITeamRepository<TTeamEntity, TMember>.GetByInvitedEMailAsync);
+            if (invitationOptions?.Value?.VerifiedEMail != null && TeamRepositoryCompleteness.UsesDefault(repositoryType, interfaceType, byEmail))
+            {
+                logger?.LogError(
+                    "'{Repository}' does not implement {Method}, and InvitationOptions.VerifiedEMail is set. Without it no " +
+                    "signed-in user is shown the invitations sent to their address. Implement it to return the live teams " +
+                    "holding an outstanding invitation to that address, compared ignoring case.",
+                    repositoryType.Name, byEmail);
+            }
         }
         catch (Exception ex)
         {

@@ -12,6 +12,7 @@ public class TeamServiceCompletenessTests
 {
     private const string AllTeams = "GetAllTeamsInternalAsync";
     private const string InviteLookup = "GetTeamKeyByInviteKeyInternalAsync";
+    private const string EmailLookup = "GetInvitationsByEmailInternalAsync";
 
     /// <summary>A host that overrode nothing cross-team — the reported case.</summary>
     private sealed class DirectService(IUserService userService) : TestTeamService(userService);
@@ -90,6 +91,41 @@ public class TeamServiceCompletenessTests
     public void AnInviteLookupOverrideAnywhereInTheChain_ReportsNothingForIt(Type serviceType)
     {
         Assert.DoesNotContain(TeamServiceCompleteness.Find(serviceType, teamsReadReachable: true), g => g.Member == InviteLookup);
+    }
+
+    private sealed class OverridesEmailLookup(IUserService userService) : TestTeamService(userService)
+    {
+        protected override Task<TeamInvitationKey[]> GetInvitationsByEmailInternalAsync(string email) => Task.FromResult<TeamInvitationKey[]>([]);
+    }
+
+    /// <summary>
+    /// With <see cref="InvitationOptions.VerifiedEMail"/> set, a store that cannot find invitations by address shows
+    /// every signed-in user an empty list (Tharga/Team#642).
+    /// </summary>
+    [Fact]
+    public void DirectService_WithInvitationMatchingOn_ReportsTheEmailLookup()
+    {
+        var gap = Assert.Single(
+            TeamServiceCompleteness.Find(typeof(DirectService), teamsReadReachable: false, invitationsByEmail: true),
+            g => g.Member == EmailLookup);
+
+        Assert.Contains(nameof(InvitationOptions.VerifiedEMail), gap.Consequence);
+    }
+
+    [Fact]
+    public void DirectService_WithInvitationMatchingOff_DoesNotReportTheEmailLookup()
+    {
+        Assert.DoesNotContain(
+            TeamServiceCompleteness.Find(typeof(DirectService), teamsReadReachable: false, invitationsByEmail: false),
+            g => g.Member == EmailLookup);
+    }
+
+    [Fact]
+    public void OverridingTheEmailLookup_ReportsNothingForIt()
+    {
+        Assert.DoesNotContain(
+            TeamServiceCompleteness.Find(typeof(OverridesEmailLookup), teamsReadReachable: false, invitationsByEmail: true),
+            g => g.Member == EmailLookup);
     }
 
     [Fact]

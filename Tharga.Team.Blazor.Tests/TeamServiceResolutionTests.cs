@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.DependencyInjection;
+using Moq;
 using Tharga.Team.Blazor.Framework;
 
 namespace Tharga.Team.Blazor.Tests;
@@ -104,6 +105,34 @@ public class TeamServiceResolutionTests
     /// A theory over an empty set passes while checking nothing, and this file exists because something
     /// that looked covered was not.
     /// </summary>
+    /// <summary>
+    /// The management service is built from an argument list that has to name each dependency, so a host's observer only
+    /// reaches it if that list passes them on (Tharga/Team#642).
+    /// </summary>
+    [Fact]
+    public async Task AHostsInvitationObserver_IsToldOfAnInvitation()
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddScoped<AuthenticationStateProvider, StubAuthenticationStateProvider>();
+        services.AddThargaTeamBlazor(o => o.RegisterTeamService<StubTeamService, StubUserService, StubMember>());
+
+        var inner = new Mock<ITeamService>();
+        inner.Setup(x => x.AddMemberAsync(It.IsAny<string>(), It.IsAny<InviteUserModel>())).Returns(Task.CompletedTask);
+        services.AddScoped(_ => inner.Object);
+        var observer = new Mock<ITeamInvitationObserver>();
+        observer.Setup(x => x.InvitedAsync(It.IsAny<TeamMemberInvited>(), It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
+        services.AddScoped(_ => observer.Object);
+
+        await using var provider = services.BuildServiceProvider();
+        using var scope = provider.CreateScope();
+        var management = scope.ServiceProvider.GetRequiredService<ITeamManagementService>();
+
+        await management.AddMemberAsync("team-1", new InviteUserModel { Email = "invitee@example.com", AccessLevel = AccessLevel.User });
+
+        observer.Verify(x => x.InvitedAsync(It.Is<TeamMemberInvited>(i => i.EMail == "invitee@example.com"), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
     [Fact]
     public void TheGuard_ActuallyCoversSomething()
     {

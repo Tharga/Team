@@ -173,6 +173,20 @@ public interface ITeamService
     /// </remarks>
     Task<string> GetTeamKeyByInviteKeyAsync(string inviteKey) => Task.FromResult<string>(null);
 
+    /// <summary>
+    /// The outstanding invitations sent to <paramref name="email"/>, in live teams: each one's team and code.
+    /// </summary>
+    /// <remarks>
+    /// <b>Unchecked, like every member here.</b> Whoever learns a code can join, so this must only be reached
+    /// with an address the caller has proved is theirs; <see cref="ITeamInvitationService.GetInvitationsForCurrentUserAsync"/>
+    /// is the checked way in. The address is compared trimmed and ignoring case.
+    /// <para>
+    /// <b>No default implementation.</b> A decorator of your own must forward it, or the invitations it wraps
+    /// are never found.
+    /// </para>
+    /// </remarks>
+    Task<TeamInvitationKey[]> GetInvitationsByEmailAsync(string email);
+
     /// <inheritdoc cref="ITeamManagementService.ExtendInvitationAsync"/>
     Task ExtendInvitationAsync(string teamKey, string inviteKey)
         => throw new NotSupportedException(

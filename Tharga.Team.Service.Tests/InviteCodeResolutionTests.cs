@@ -139,6 +139,8 @@ public class InviteCodeResolutionTests
         public Task<ITeam<T>> GetTeamAsync<T>(string teamKey) where T : ITeamMember
             => Task.FromResult(teamKey == TeamKey ? (ITeam<T>)(object)new StubTeam(TeamKey, "Test Team") : null);
 
+        public Task<TeamInvitationKey[]> GetInvitationsByEmailAsync(string email) => NotUsed<Task<TeamInvitationKey[]>>();
+
         private static T NotUsed<T>() => throw new NotSupportedException("Not part of the resolve path under test.");
 
         public event EventHandler<SelectTeamEventArgs> SelectTeamEvent { add { } remove { } }

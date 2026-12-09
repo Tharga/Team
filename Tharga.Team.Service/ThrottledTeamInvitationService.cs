@@ -62,6 +62,9 @@ internal sealed class ThrottledTeamInvitationService(
         return null;
     }
 
+    /// <remarks>Not throttled: it answers only for the caller's own verified address, so there is nothing to guess.</remarks>
+    public Task<TeamInvitation[]> GetInvitationsForCurrentUserAsync() => inner.GetInvitationsForCurrentUserAsync();
+
     private string Source()
         => httpContextAccessor?.HttpContext?.Connection?.RemoteIpAddress?.ToString() ?? UnknownSource;
 

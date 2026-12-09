@@ -1,6 +1,7 @@
 ﻿using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace Tharga.Team.Blazor.Framework;
 
@@ -73,7 +74,7 @@ internal sealed class TeamServiceCompletenessCheck(
     /// </summary>
     private string DescribeUnreachableGaps(IServiceProvider sp)
     {
-        var gaps = TeamServiceCompleteness.Find(teamServiceType, IsTeamsReadReachable(sp));
+        var gaps = TeamServiceCompleteness.Find(teamServiceType, IsTeamsReadReachable(sp), IsInvitationMatchingOn(sp));
         if (gaps.Count == 0) return null;
 
         var detail = string.Join(Environment.NewLine, gaps.Select(g => $"  - {g}"));
@@ -96,6 +97,9 @@ internal sealed class TeamServiceCompletenessCheck(
 
         return byRole || byKey;
     }
+
+    private static bool IsInvitationMatchingOn(IServiceProvider sp)
+        => sp.GetService<IOptions<InvitationOptions>>()?.Value?.VerifiedEMail != null;
 
     private void Report(string message)
     {

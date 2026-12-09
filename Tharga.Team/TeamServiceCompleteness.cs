@@ -36,6 +36,18 @@ public static class TeamServiceCompleteness
     /// reported. The invitation lookup is reported regardless, since any invitation reaches it.
     /// </param>
     public static IReadOnlyList<TeamServiceGap> Find(Type teamServiceType, bool teamsReadReachable)
+        => Find(teamServiceType, teamsReadReachable, invitationsByEmail: false);
+
+    /// <summary>
+    /// The gaps in <paramref name="teamServiceType"/>, filtered to what the host can actually reach.
+    /// </summary>
+    /// <param name="teamServiceType">The registered team service.</param>
+    /// <param name="teamsReadReachable">As in <see cref="Find(Type, bool)"/>.</param>
+    /// <param name="invitationsByEmail">
+    /// Whether <see cref="InvitationOptions.VerifiedEMail"/> is set, so signed-in users are shown the invitations
+    /// sent to their address. Without it nothing looks invitations up by address, so that gap is not reported.
+    /// </param>
+    public static IReadOnlyList<TeamServiceGap> Find(Type teamServiceType, bool teamsReadReachable, bool invitationsByEmail)
     {
         if (teamServiceType == null || !typeof(TeamServiceBase).IsAssignableFrom(teamServiceType)) return [];
 
@@ -56,6 +68,14 @@ public static class TeamServiceCompleteness
                 "every invitation link carries only its code, and without this lookup none of them resolves — the " +
                 "recipient is told the link is no longer valid. Override it to find the single live team holding " +
                 "an outstanding invitation with that code"));
+        }
+
+        if (invitationsByEmail && !Overrides(teamServiceType, "GetInvitationsByEmailInternalAsync"))
+        {
+            gaps.Add(new TeamServiceGap("GetInvitationsByEmailInternalAsync",
+                $"'{nameof(InvitationOptions)}.{nameof(InvitationOptions.VerifiedEMail)}' is set, and without this lookup " +
+                "no signed-in user is ever shown the invitations sent to their address. Override it to find the " +
+                "outstanding invitations for an address in live teams, or leave the option unset"));
         }
 
         return gaps;

@@ -54,6 +54,9 @@ public class AuditingTeamServiceDecorator : ITeamService
     /// </remarks>
     public Task<string> GetTeamKeyByInviteKeyAsync(string inviteKey) => _inner.GetTeamKeyByInviteKeyAsync(inviteKey);
 
+    /// <remarks>Not audited: a read with no side effect, returning codes that must not be written to the log.</remarks>
+    public Task<TeamInvitationKey[]> GetInvitationsByEmailAsync(string email) => _inner.GetInvitationsByEmailAsync(email);
+
     // Not audited by design: enumeration is a read with no side effect. Mutations a cross-team caller
     // performs inside a team still flow through the audited methods below.
     public IAsyncEnumerable<ITeam> GetAllTeamsAsync() => _inner.GetAllTeamsAsync();

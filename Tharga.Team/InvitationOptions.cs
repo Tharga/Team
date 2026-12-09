@@ -1,3 +1,5 @@
+using System.Security.Claims;
+
 namespace Tharga.Team;
 
 /// <summary>
@@ -26,6 +28,26 @@ public class InvitationOptions
     /// </para>
     /// </remarks>
     public TimeSpan? Lifetime { get; set; }
+
+    /// <summary>
+    /// The address the sign-in provider has verified for a signed-in user, or <c>null</c> when it has not.
+    /// Setting this turns on showing a signed-in user the invitations sent to that address
+    /// (<see cref="ITeamInvitationService.GetInvitationsForCurrentUserAsync"/>); <c>null</c>, the default,
+    /// leaves it off.
+    /// </summary>
+    /// <remarks>
+    /// <b>Return an address only when your provider has verified it.</b> A matched invitation is handed to the
+    /// caller with its code, and the code is all it takes to join. Some providers issue an <c>email</c> claim
+    /// that is unverified or that the user can edit (Microsoft Entra multi-tenant applications, for one), so
+    /// matching on it would let someone accept another person's invitation by setting their own address to it.
+    /// <code>
+    /// o.VerifiedEMail = principal => principal.FindFirst("email_verified")?.Value == "true"
+    ///     ? principal.FindFirst("email")?.Value
+    ///     : null;
+    /// </code>
+    /// The address is compared with each invitation's trimmed and ignoring case.
+    /// </remarks>
+    public Func<ClaimsPrincipal, string> VerifiedEMail { get; set; }
 
     /// <summary>
     /// How many failed resolves a source may make inside <see cref="ThrottleWindow"/> before failures start

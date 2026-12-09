@@ -744,6 +744,15 @@ public abstract class TeamServiceBase : ITeamService
     }
 
     /// <inheritdoc />
+    public async Task<TeamInvitationKey[]> GetInvitationsByEmailAsync(string email)
+    {
+        var wanted = email?.Trim();
+        if (string.IsNullOrEmpty(wanted)) return [];
+
+        return await GetInvitationsByEmailInternalAsync(wanted) ?? [];
+    }
+
+    /// <inheritdoc />
     public async Task ExtendInvitationAsync(string teamKey, string inviteKey)
     {
         var invitation = await GetInvitationInternalAsync(teamKey, inviteKey);
@@ -877,6 +886,20 @@ public abstract class TeamServiceBase : ITeamService
     protected virtual Task<string> GetTeamKeyByInviteKeyInternalAsync(string inviteKey)
     {
         return Task.FromResult<string>(null);
+    }
+
+    /// <summary>
+    /// Backs <see cref="GetInvitationsByEmailAsync"/>: the team and code of every outstanding invitation sent to
+    /// <paramref name="email"/> in a live team, compared ignoring case. The address arrives trimmed and never empty.
+    /// </summary>
+    /// <remarks>
+    /// <b>Virtual so a host with its own store keeps compiling, and the default finds nothing.</b> Only reached when
+    /// <see cref="InvitationOptions.VerifiedEMail"/> is set, and then <c>TeamServiceCompletenessCheck</c> reports a
+    /// service that has not overridden it, naming this member.
+    /// </remarks>
+    protected virtual Task<TeamInvitationKey[]> GetInvitationsByEmailInternalAsync(string email)
+    {
+        return Task.FromResult<TeamInvitationKey[]>([]);
     }
 
     /// <summary>

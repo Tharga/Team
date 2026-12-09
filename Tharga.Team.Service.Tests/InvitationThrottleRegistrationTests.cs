@@ -23,6 +23,7 @@ public class InvitationThrottleRegistrationTests
     private sealed class StubInvitationService : ITeamInvitationService
     {
         public Task<TeamInvitation> GetInvitationAsync(string inviteCode) => Task.FromResult<TeamInvitation>(null);
+        public Task<TeamInvitation[]> GetInvitationsForCurrentUserAsync() => Task.FromResult<TeamInvitation[]>([]);
     }
 
     [Fact]
