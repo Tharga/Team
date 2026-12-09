@@ -132,6 +132,50 @@ public class InvitationRepositoryCheckTests
 
     /// <summary>A diagnostic must never be why an application fails to boot.</summary>
     [Fact]
+    public void TheBuiltInRepository_ImplementsTheEmailLookup()
+    {
+        Assert.False(TeamRepositoryCompleteness.UsesDefault(
+            typeof(TeamRepository<DefaultTeamEntity, DefaultTeamMember>),
+            typeof(ITeamRepository<DefaultTeamEntity, DefaultTeamMember>),
+            nameof(ITeamRepository<DefaultTeamEntity, DefaultTeamMember>.GetByInvitedEMailAsync)));
+    }
+
+    [Fact]
+    public async Task TheDefaultEmailLookup_FindsNothing()
+    {
+        ITeamRepository<DefaultTeamEntity, DefaultTeamMember> repository = new RepositoryWithInviteLookup();
+
+        Assert.Empty(await repository.GetByInvitedEMailAsync("invitee@example.com"));
+    }
+
+    /// <summary>
+    /// With matching by address on, a repository that cannot find invitations by address shows every signed-in user an
+    /// empty list (Tharga/Team#642).
+    /// </summary>
+    [Fact]
+    public async Task WithMatchingOn_ARepositoryWithoutTheEmailLookup_IsLoggedAsAnError_NamingItAndTheMember()
+    {
+        var logger = new CapturingLogger();
+
+        await RunAsync(new RepositoryWithInviteLookup(), logger, verifiedEMail: _ => null);
+
+        var entry = Assert.Single(logger.Entries);
+        Assert.Equal(LogLevel.Error, entry.Level);
+        Assert.Contains(nameof(RepositoryWithInviteLookup), entry.Message);
+        Assert.Contains("GetByInvitedEMailAsync", entry.Message);
+    }
+
+    [Fact]
+    public async Task WithMatchingOn_ARepositoryWithTheEmailLookup_LogsNothing()
+    {
+        var logger = new CapturingLogger();
+
+        await RunAsync(new RepositoryWithEmailLookup(), logger, verifiedEMail: _ => null);
+
+        Assert.Empty(logger.Entries);
+    }
+
+    [Fact]
     public async Task ARepositoryThatCannotBeResolved_DoesNotFailStartup()
     {
         var services = new ServiceCollection();
@@ -144,12 +188,12 @@ public class InvitationRepositoryCheckTests
         Assert.Equal(LogLevel.Warning, Assert.Single(logger.Entries).Level);
     }
 
-    private static Task RunAsync(ITeamRepository<DefaultTeamEntity, DefaultTeamMember> repository, CapturingLogger logger, TimeSpan? lifetime = null)
+    private static Task RunAsync(ITeamRepository<DefaultTeamEntity, DefaultTeamMember> repository, CapturingLogger logger, TimeSpan? lifetime = null, Func<System.Security.Claims.ClaimsPrincipal, string> verifiedEMail = null)
     {
         var services = new ServiceCollection();
         services.AddSingleton(repository);
 
-        var options = Options.Create(new InvitationOptions { Lifetime = lifetime });
+        var options = Options.Create(new InvitationOptions { Lifetime = lifetime, VerifiedEMail = verifiedEMail });
 
         return new InvitationRepositoryCheck<DefaultTeamEntity, DefaultTeamMember>(services.BuildServiceProvider(), logger, options)
             .StartAsync(CancellationToken.None);
@@ -191,6 +235,11 @@ public class InvitationRepositoryCheckTests
     private class RepositoryWithInviteLookup : RepositoryWithoutInviteLookup, ITeamRepository<DefaultTeamEntity, DefaultTeamMember>
     {
         public Task<DefaultTeamEntity> GetByInviteKeyAsync(string inviteKey) => Task.FromResult<DefaultTeamEntity>(null);
+    }
+
+    private sealed class RepositoryWithEmailLookup : RepositoryWithInviteLookup, ITeamRepository<DefaultTeamEntity, DefaultTeamMember>
+    {
+        public Task<DefaultTeamEntity[]> GetByInvitedEMailAsync(string email) => Task.FromResult<DefaultTeamEntity[]>([]);
     }
 
     private sealed class RepositoryWithInvitations : RepositoryWithInviteLookup, ITeamRepository<DefaultTeamEntity, DefaultTeamMember>

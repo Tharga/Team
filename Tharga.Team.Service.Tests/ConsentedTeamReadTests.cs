@@ -342,6 +342,8 @@ public class ConsentedTeamReadTests
             return consented ? new ITeam[] { Team }.ToAsyncEnumerable() : AsyncEnumerable.Empty<ITeam>();
         }
 
+        public Task<TeamInvitationKey[]> GetInvitationsByEmailAsync(string email) => NotUsed<Task<TeamInvitationKey[]>>();
+
         private static T NotUsed<T>() => throw new NotSupportedException("Not part of the read path under test.");
 
         public event EventHandler<SelectTeamEventArgs> SelectTeamEvent { add { } remove { } }

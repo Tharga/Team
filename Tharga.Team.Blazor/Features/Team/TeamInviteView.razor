@@ -23,13 +23,45 @@
             <Authorized>
                 <RadzenText Text="@_text.Format(TeamInviteViewText.Invitation, _invitation.TeamName)" />
                 <RadzenStack Orientation="Orientation.Horizontal" Gap="1rem">
-                    <StandardButton Text="@_text[TeamInviteViewText.Accept]" Icon="check_circle" Click="JoinTeam" />
+                    <StandardButton Text="@_text[TeamInviteViewText.Accept]" Icon="check_circle" Click="@(() => JoinTeam(_invitation))" />
                     <StandardButton Text="@_text[TeamInviteViewText.Decline]" Icon="do_not_disturb_on" Click="Decline" />
                 </RadzenStack>
             </Authorized>
         </AuthorizeView>
     </CascadingAuthenticationState>
 </RadzenStack>
+
+@if (_outcome == InviteOutcome.Pending)
+{
+    <CascadingAuthenticationState>
+        <AuthorizeView>
+            <Authorized>
+                <RadzenStack Gap="1rem">
+                    @foreach (var invitation in _pending)
+                    {
+                        @if (invitation.Status == InvitationStatus.Expired)
+                        {
+                            <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem" class="rz-p-2">
+                                <RadzenIcon Icon="mail" />
+                                <RadzenText TextStyle="TextStyle.Body1">@_text.Format(TeamInviteViewText.Expired, invitation.TeamName)</RadzenText>
+                            </RadzenStack>
+                        }
+                        else
+                        {
+                            <RadzenStack>
+                                <RadzenText Text="@_text.Format(TeamInviteViewText.Invitation, invitation.TeamName)" />
+                                <RadzenStack Orientation="Orientation.Horizontal" Gap="1rem">
+                                    <StandardButton Text="@_text[TeamInviteViewText.Accept]" Icon="check_circle" Click="@(() => JoinTeam(invitation))" />
+                                    <StandardButton Text="@_text[TeamInviteViewText.Decline]" Icon="do_not_disturb_on" Click="@(() => DeclinePending(invitation))" />
+                                </RadzenStack>
+                            </RadzenStack>
+                        }
+                    }
+                </RadzenStack>
+            </Authorized>
+        </AuthorizeView>
+    </CascadingAuthenticationState>
+}
 
 @{
     var message = Message();
@@ -44,12 +76,13 @@
 
 @code
 {
-    private enum InviteOutcome { Loading, NoCode, Invalid, AlreadyMember, Expired, Open }
+    private enum InviteOutcome { Loading, NoCode, Invalid, AlreadyMember, Expired, Open, Pending }
 
     // Starts as Loading, not NoCode: the view renders at the first await below, and a visitor who followed a
     // link would otherwise read "no pending invitations" until the lookup lands.
     private InviteOutcome _outcome = InviteOutcome.Loading;
     private TeamInvitation _invitation;
+    private List<TeamInvitation> _pending = [];
     private IUser _user;
     private TextSet _text = TextSet.Empty;
 
@@ -77,7 +110,7 @@
         var inviteCode = await GetInviteCode();
         if (string.IsNullOrEmpty(inviteCode))
         {
-            _outcome = InviteOutcome.NoCode;
+            await ListPendingAsync();
             return;
         }
 
@@ -105,6 +138,23 @@
         {
             await LocalStorage.RemoveItemAsync(Constants.TeamInviteCode);
         }
+    }
+
+    /// <summary>
+    /// With no link presented, the invitations sent to the signed-in user's verified address. Empty unless the host has set
+    /// <c>InvitationOptions.VerifiedEMail</c>.
+    /// </summary>
+    private async Task ListPendingAsync()
+    {
+        _pending = [.. await TeamInvitationService.GetInvitationsForCurrentUserAsync() ?? []];
+        if (_pending.Count == 0)
+        {
+            _outcome = InviteOutcome.NoCode;
+            return;
+        }
+
+        _user = await UserService.GetCurrentUserAsync();
+        _outcome = InviteOutcome.Pending;
     }
 
     /// <summary>What to tell the visitor when there is nothing to answer, or null when the join prompt shows.</summary>
@@ -147,12 +197,12 @@
     /// has just created — so the caller's not-yet-rebuilt claims do not refuse it.
     /// </para>
     /// </remarks>
-    private async Task JoinTeam()
+    private async Task JoinTeam(TeamInvitation invitation)
     {
-        await TeamManagementService.SetInvitationResponseAsync(_invitation.TeamKey, _user.Key, _invitation.InviteKey, true);
+        await TeamManagementService.SetInvitationResponseAsync(invitation.TeamKey, _user.Key, invitation.InviteKey, true);
         await LocalStorage.RemoveItemAsync(Constants.TeamInviteCode);
 
-        var team = await TeamManagementService.GetTeamByKeyAsync(_invitation.TeamKey);
+        var team = await TeamManagementService.GetTeamByKeyAsync(invitation.TeamKey);
         if (team != null) await TeamStateService.SetSelectedTeamAsync(team, false);
 
         NavigateHome();
@@ -168,6 +218,19 @@
         await LocalStorage.RemoveItemAsync(Constants.TeamInviteCode);
 
         NavigateHome();
+    }
+
+    /// <summary>
+    /// Declines one invitation from the list and takes it off, staying on the page so the rest can still be answered.
+    /// </summary>
+    private async Task DeclinePending(TeamInvitation invitation)
+    {
+        await TeamManagementService.SetInvitationResponseAsync(invitation.TeamKey, _user.Key, invitation.InviteKey, false);
+
+        _pending.Remove(invitation);
+        if (_pending.Count == 0) _outcome = InviteOutcome.NoCode;
+
+        StateHasChanged();
     }
 
     /// <summary>

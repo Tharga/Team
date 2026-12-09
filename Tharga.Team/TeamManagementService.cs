@@ -37,6 +37,7 @@ public class TeamManagementService<TMember> : ITeamManagementService, ITeamLifec
     private readonly InvitationOptions _invitation;
     private readonly TeamGrantResolver _grants;
     private readonly ITeamAccessRequestObserver[] _requestObservers;
+    private readonly ITeamInvitationObserver[] _invitationObservers;
     private readonly ILogger _logger;
 
     public TeamManagementService(ITeamService inner)
@@ -73,7 +74,8 @@ public class TeamManagementService<TMember> : ITeamManagementService, ITeamLifec
         IOptions<ConsentOptions> consentOptions,
         IOptions<InvitationOptions> invitationOptions = null,
         IEnumerable<ITeamAccessRequestObserver> requestObservers = null,
-        ILogger<TeamManagementService<TMember>> logger = null)
+        ILogger<TeamManagementService<TMember>> logger = null,
+        IEnumerable<ITeamInvitationObserver> invitationObservers = null)
     {
         _inner = inner;
         _userService = userService;
@@ -82,6 +84,7 @@ public class TeamManagementService<TMember> : ITeamManagementService, ITeamLifec
         _consent = consentOptions?.Value ?? new ConsentOptions();
         _invitation = invitationOptions?.Value ?? new InvitationOptions();
         _requestObservers = [.. requestObservers ?? []];
+        _invitationObservers = [.. invitationObservers ?? []];
         _logger = logger;
         _grants = new TeamGrantResolver(inner, scopeRegistry, tenantRoleService);
     }
@@ -89,7 +92,42 @@ public class TeamManagementService<TMember> : ITeamManagementService, ITeamLifec
     public Task<ITeam> CreateTeamAsync(string name = null) => _inner.CreateTeamAsync(name);
     public Task RenameTeamAsync(string teamKey, string name) => _inner.RenameTeamAsync<TMember>(teamKey, name);
     public Task DeleteTeamAsync(string teamKey) => _inner.DeleteTeamAsync<TMember>(teamKey);
-    public Task AddMemberAsync(string teamKey, InviteUserModel model) => _inner.AddMemberAsync(teamKey, model);
+    /// <inheritdoc />
+    /// <remarks>Each <see cref="ITeamInvitationObserver"/> is told once the invitation is stored.</remarks>
+    public async Task AddMemberAsync(string teamKey, InviteUserModel model)
+    {
+        await _inner.AddMemberAsync(teamKey, model);
+        await NotifyInvitedAsync(teamKey, model?.Email);
+    }
+
+    /// <summary>Tells every invitation observer; one that fails is logged and never undoes the invitation.</summary>
+    private async Task NotifyInvitedAsync(string teamKey, string email)
+    {
+        if (_invitationObservers.Length == 0 || string.IsNullOrWhiteSpace(email)) return;
+
+        string teamName = null;
+        try
+        {
+            teamName = (await _inner.GetTeamByKeyAsync(teamKey))?.Name;
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            _logger?.LogWarning(e, "Team {TeamKey} could not be read back to name it to its invitation observers.", teamKey);
+        }
+
+        var invited = new TeamMemberInvited(teamKey, teamName, email.Trim());
+        foreach (var observer in _invitationObservers)
+        {
+            try
+            {
+                await observer.InvitedAsync(invited);
+            }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                _logger?.LogWarning(e, "{Observer} could not be told that someone was invited to team {TeamKey}.", observer.GetType().Name, teamKey);
+            }
+        }
+    }
     public Task RemoveMemberAsync(string teamKey, string userKey) => _inner.RemoveMemberAsync(teamKey, userKey);
 
     /// <inheritdoc cref="ITeamDirectoryService.LeaveTeamAsync"/>
@@ -409,11 +447,74 @@ public class TeamManagementService<TMember> : ITeamManagementService, ITeamLifec
         // would confirm whether a team exists to someone who only has a link.
         if (teamKey == null || inviteKey == null) return null;
 
+        return await DescribeInvitationAsync(teamKey, inviteKey, () => CurrentUserAsync());
+    }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// Reads through <c>_inner</c>, as <see cref="GetInvitationAsync"/> does: the invitee holds no scope on these
+    /// teams. The check is the address <see cref="InvitationOptions.VerifiedEMail"/> vouches for, and each
+    /// invitation found is described exactly as following its link would describe it.
+    /// </remarks>
+    public async Task<TeamInvitation[]> GetInvitationsForCurrentUserAsync()
+    {
+        var address = await VerifiedAddressAsync();
+        if (address == null) return [];
+
+        var user = await CurrentUserAsync();
+        if (user == null) return [];
+
+        var found = new List<TeamInvitation>();
+        foreach (var key in await _inner.GetInvitationsByEmailAsync(address) ?? [])
+        {
+            var invitation = await DescribeInvitationAsync(key.TeamKey, key.InviteKey, () => Task.FromResult(user));
+            if (invitation is { AlreadyMember: false }) found.Add(invitation);
+        }
+
+        return
+        [
+            .. found
+                .OrderBy(x => x.TeamName, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(x => x.TeamKey, StringComparer.Ordinal)
+        ];
+    }
+
+    private async Task<IUser> CurrentUserAsync()
+        => _userService == null ? null : await _userService.GetCurrentUserAsync();
+
+    /// <summary>
+    /// The address the host trusts for the signed-in caller, trimmed, or null when the feature is off, nobody is signed
+    /// in, or the host vouches for no address.
+    /// </summary>
+    private async Task<string> VerifiedAddressAsync()
+    {
+        if (_invitation.VerifiedEMail == null || _principalAccessor == null) return null;
+
+        var principal = await _principalAccessor.GetCurrentAsync();
+        if (principal?.Identity?.IsAuthenticated != true) return null;
+
+        try
+        {
+            var address = _invitation.VerifiedEMail(principal)?.Trim();
+            return string.IsNullOrEmpty(address) ? null : address;
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            _logger?.LogWarning(e, "InvitationOptions.VerifiedEMail failed, so no invitations are shown to the signed-in user.");
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// What one outstanding invitation looks like to the person it was sent to, or null when the team no longer holds it.
+    /// </summary>
+    private async Task<TeamInvitation> DescribeInvitationAsync(string teamKey, string inviteKey, Func<Task<IUser>> caller)
+    {
         var team = await _inner.GetTeamAsync<TMember>(teamKey);
         var invited = team?.Members?.FirstOrDefault(x => x.Invitation?.InviteKey == inviteKey);
         if (invited == null) return null;
 
-        var user = _userService == null ? null : await _userService.GetCurrentUserAsync();
+        var user = await caller();
         var alreadyMember = user != null &&
             team.Members.Any(x => x.Key == user.Key && x.Invitation == null);
 

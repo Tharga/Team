@@ -138,6 +138,17 @@ public interface ITeamRepository<TTeamEntity, TMember> : IRepository
     /// by <c>InvitationRepositoryCheck</c> (Tharga/Team#286).
     /// </remarks>
     Task<TTeamEntity> GetByInviteKeyAsync(string inviteKey) => Task.FromResult<TTeamEntity>(null);
+
+    /// <summary>
+    /// The live teams holding an outstanding invitation sent to <paramref name="email"/>, compared ignoring case and
+    /// surrounding spaces. Backed by the <c>Members.Invitation.EMail</c> index.
+    /// </summary>
+    /// <remarks>
+    /// Returns whole teams; the caller picks out the invited rows. The default finds nothing, so a host with its own
+    /// repository keeps compiling. It is only reached when <see cref="InvitationOptions.VerifiedEMail"/> is set, and then
+    /// <c>InvitationRepositoryCheck</c> reports a repository left at the default (Tharga/Team#642).
+    /// </remarks>
+    Task<TTeamEntity[]> GetByInvitedEMailAsync(string email) => Task.FromResult<TTeamEntity[]>([]);
     Task SetConsentAsync(string teamKey, string[] consentedRoles, AccessLevel? accessLevel = null);
     Task SetCustomRolesAsync(string teamKey, IReadOnlyList<TenantRoleDefinition> customRoles);
     IAsyncEnumerable<TTeamEntity> GetTeamsByConsentAsync(string[] roles);

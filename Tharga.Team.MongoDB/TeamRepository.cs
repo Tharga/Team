@@ -249,6 +249,25 @@ internal class TeamRepository<TTeamEntity, TMember> : ITeamRepository<TTeamEntit
         return matches.Length == 1 ? matches[0] : null;
     }
 
+    /// <remarks>
+    /// A case-insensitive pattern over the <c>TeamMemberInvitationEMail</c> index. It cannot seek the index the way an
+    /// equality would, but it reads index keys instead of documents, which is enough for a lookup made once when a
+    /// signed-in user's invitations are first shown.
+    /// </remarks>
+    public async Task<TTeamEntity[]> GetByInvitedEMailAsync(string email)
+    {
+        var wanted = email?.Trim();
+        if (string.IsNullOrEmpty(wanted)) return [];
+
+        var builder = Builders<TTeamEntity>.Filter;
+        var filter = builder.Eq(x => x.DeletedAt, null)
+                     & builder.Regex(InvitationEMailField, EMailMatch.Pattern(wanted));
+
+        return await _collection.GetAsync(filter).ToArrayAsync();
+    }
+
+    private const string InvitationEMailField = "Members.Invitation.EMail";
+
     public Task SetInvitationExpiryAsync(string teamKey, string inviteKey, DateTime? expiresAt)
     {
         // Only the expiry is written, so InviteKey -- and with it every link already mailed -- is untouched.

@@ -82,6 +82,9 @@ internal class TeamRepositoryCollection<TTeamEntity, TMember> : DiskRepositoryCo
         // still indexes the nulls. Uniqueness comes from 72 bits of entropy instead, and the repository
         // refuses an ambiguous match rather than choosing.
         new(Builders<TTeamEntity>.IndexKeys.Ascending("Members.Invitation.InviteKey"),
-            new CreateIndexOptions { Name = "TeamMemberInviteKey" })
+            new CreateIndexOptions { Name = "TeamMemberInviteKey" }),
+        // Finds the invitations sent to a signed-in user's address (Tharga/Team#642). Not unique, for the reason above.
+        new(Builders<TTeamEntity>.IndexKeys.Ascending("Members.Invitation.EMail"),
+            new CreateIndexOptions { Name = "TeamMemberInvitationEMail" })
     ];
 }

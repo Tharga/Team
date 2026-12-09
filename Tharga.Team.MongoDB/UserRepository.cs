@@ -87,7 +87,7 @@ internal class UserRepository<TUserEntity> : IUserRepository<TUserEntity>
         if (string.IsNullOrEmpty(wanted)) return [];
 
         var filter = new FilterDefinitionBuilder<TUserEntity>()
-            .Regex(x => x.EMail, EMailPattern(wanted));
+            .Regex(x => x.EMail, EMailMatch.Pattern(wanted));
 
         return await _collection.GetAsync(filter).ToArrayAsync();
     }
@@ -111,9 +111,6 @@ internal class UserRepository<TUserEntity> : IUserRepository<TUserEntity>
 
         return builder.Or(builder.Regex(x => x.Name, pattern), builder.Regex(x => x.EMail, pattern));
     }
-
-    internal static BsonRegularExpression EMailPattern(string email)
-        => new($@"^\s*{Regex.Escape(email)}\s*$", "i");
 
     public virtual Task AddAsync(TUserEntity user)
     {

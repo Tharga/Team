@@ -60,4 +60,19 @@ public class InviteLookupCompletenessCheckTests
     {
         await StartCheckAsync(Host<StubTeamService>(throwOnIncomplete: true));
     }
+
+    /// <summary>
+    /// Tharga/Team#642: with matching by address switched on, a store that cannot find invitations by address shows
+    /// every signed-in user an empty list. Off, the same store is complete, which the test above already shows.
+    /// </summary>
+    [Fact]
+    public async Task NoEmailLookup_WithMatchingOn_Strict_FailsStartup_NamingTheMember()
+    {
+        var services = Host<StubTeamService>(throwOnIncomplete: true);
+        services.Configure<InvitationOptions>(o => o.VerifiedEMail = _ => null);
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => StartCheckAsync(services));
+
+        Assert.Contains("GetInvitationsByEmailInternalAsync", ex.Message);
+    }
 }

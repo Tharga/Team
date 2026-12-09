@@ -94,6 +94,7 @@ them.
 |---|---|---|---|
 | `GetAllTeamsInternalAsync` | **Throws**; reported at startup | Any caller holding the `teams:read` system scope | Every team page fails for that caller. Override it, or do not grant `teams:read` |
 | `GetTeamKeyByInviteKeyInternalAsync` | Returns `null`; reported at startup | Opening a short invitation link (the only form the toolkit generates) | Every invitation link opens on "This invitation link is no longer valid" |
+| `GetInvitationsByEmailInternalAsync` | Finds nothing; reported at startup when `InvitationOptions.VerifiedEMail` is set | Showing a signed-in user the invitations sent to their address | No signed-in user is shown an invitation; the list and `PendingInvitationsBadge` stay empty |
 | `GetInvitationInternalAsync` | Reads the roster through `GetMembersAsync` | Accepting an invitation while `InvitationOptions.Lifetime` is set | Nothing, provided your store exposes its members. With a lifetime set, a code the roster does not hold is refused |
 | `GetInvitedMemberNameAsync` | Reads the roster through `GetMembersAsync` | Accepting an invitation | Nothing, provided your store exposes its members |
 | `GetMembersAsync` | Reads a `Members` property (array or list) off the team `GetTeamAsync` returns | Removing a member, leaving, and the invitation defaults above | If your team type has no `Members` property, removing and leaving are **refused** — the Owner and last-administrator guards cannot run without a roster. Override it to return the roster |
@@ -112,6 +113,11 @@ override it is reported the same way, naming the member. With Tharga.Team.MongoD
 `ITeamRepository` that does not implement `GetByInviteKeyAsync` is reported too, as an error in the log — and,
 when `InvitationOptions.Lifetime` is set, so is one that does not implement `SetInvitationExpiryAsync`, which
 now throws by default instead of silently doing nothing.
+
+**And `GetInvitationsByEmailInternalAsync`, when `InvitationOptions.VerifiedEMail` is set** (4.18). Nothing looks
+invitations up by address until a host says which address it trusts, so the check only asks for it then. With
+Tharga.Team.MongoDB, a replacement `ITeamRepository` that does not implement `GetByInvitedEMailAsync` is reported the
+same way.
 
 > Deriving from `TeamServiceRepositoryBase` (in **Tharga.Team.MongoDB**) implements all of these. The table
 > only applies to a service extending `TeamServiceBase` directly.

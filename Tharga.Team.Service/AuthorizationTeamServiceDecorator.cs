@@ -98,6 +98,12 @@ public sealed class AuthorizationTeamServiceDecorator : ITeamService
     /// an invitation link holds nothing on the team yet.
     /// </summary>
     public Task<string> GetTeamKeyByInviteKeyAsync(string inviteKey) => _inner.GetTeamKeyByInviteKeyAsync(inviteKey);
+
+    /// <summary>
+    /// Unscoped, like <see cref="GetTeamKeyByInviteKeyAsync"/>: the invitee holds nothing on the team yet. The check is
+    /// the verified address, made by <c>ITeamInvitationService.GetInvitationsForCurrentUserAsync</c> before it gets here.
+    /// </summary>
+    public Task<TeamInvitationKey[]> GetInvitationsByEmailAsync(string email) => _inner.GetInvitationsByEmailAsync(email);
     /// <remarks>
     /// <b>Checked twice, and the two are different rules.</b> Here: <c>team:manage</c> on the team, so a caller
     /// holding nothing on it is refused before the team is read. In <c>TeamServiceBase</c>: that the caller is

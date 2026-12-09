@@ -1,0 +1,51 @@
+@using System.Globalization
+@using Microsoft.Extensions.Options
+@inject ITeamInvitationService TeamInvitationService
+@inject NavigationManager NavigationManager
+@inject IOptions<ThargaBlazorOptions> BlazorOptions
+@inject IThargaTextProvider TextProvider
+
+@if (_open > 0)
+{
+    <a href="@Href" title="@Title" aria-label="@Title" class="tharga-pending-invitations" style="display: inline-flex; align-items: center; gap: 0.25rem; color: inherit; text-decoration: none;">
+        <RadzenIcon Icon="mail" />
+        <RadzenBadge BadgeStyle="BadgeStyle.Danger" IsPill="true" Text="@_open.ToString(CultureInfo.InvariantCulture)" />
+    </a>
+}
+
+@code
+{
+    private int _open;
+    private TextSet _text = TextSet.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _text = await TextProvider.ResolveAsync(PendingInvitationsBadgeText.All);
+        await LoadAsync();
+    }
+
+    /// <summary>
+    /// Reads the signed-in user's invitations again and redraws the badge.
+    /// </summary>
+    /// <remarks>
+    /// The badge reads once, when it is first rendered. Call this to show an invitation made since then without a reload,
+    /// for example when an <see cref="ITeamInvitationObserver"/> of yours tells the invitee's open circuit.
+    /// </remarks>
+    public async Task RefreshAsync()
+    {
+        await LoadAsync();
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task LoadAsync()
+    {
+        var pending = await TeamInvitationService.GetInvitationsForCurrentUserAsync() ?? [];
+        _open = pending.Count(x => x.Status == InvitationStatus.Open);
+    }
+
+    private string Href => $"{NavigationManager.BaseUri}{InvitePathResolver.Resolve(BlazorOptions.Value.InvitePath)}";
+
+    private string Title => _open == 1
+        ? _text[PendingInvitationsBadgeText.One]
+        : _text.Format(PendingInvitationsBadgeText.Many, _open);
+}

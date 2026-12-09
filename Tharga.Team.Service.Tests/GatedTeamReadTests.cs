@@ -174,6 +174,8 @@ public class GatedTeamReadTests
         public Task<ITeam> GetTeamByKeyAsync(string teamKey) => Task.FromResult<ITeam>(new StubTeam(teamKey, "Team"));
         public IAsyncEnumerable<ITeamMember> GetMembersAsync(string teamKey) => AsyncEnumerable.Empty<ITeamMember>();
 
+        public Task<TeamInvitationKey[]> GetInvitationsByEmailAsync(string email) => NotUsed<Task<TeamInvitationKey[]>>();
+
         private static T NotUsed<T>() => throw new NotSupportedException("Not part of the read path under test.");
 
         public event EventHandler<SelectTeamEventArgs> SelectTeamEvent { add { } remove { } }

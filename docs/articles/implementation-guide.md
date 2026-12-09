@@ -2165,7 +2165,8 @@ outcome has its own sentence and a text key of its own in `TeamInviteViewText`:
 
 | Outcome | Text key | Shown |
 |---|---|---|
-| No code presented | `team.invite.noInvitations` | Only with `ShowEmptyMessage="true"` |
+| No code presented, and invitations sent to the caller's verified address (4.18) | `team.invite.invitation`, `team.invite.expired` (`{0}` = team name) | Listed to answer; see [Showing a signed-in user their invitations](#showing-a-signed-in-user-their-invitations) |
+| No code presented, and nothing to list | `team.invite.noInvitations` | Only with `ShowEmptyMessage="true"` |
 | Code does not resolve — unknown, superseded by a re-invite, withdrawn, or already answered | `team.invite.invalidLink` | Always |
 | Caller is already a member of the team | `team.invite.alreadyMember` (`{0}` = team name) | Always |
 | Invitation has expired | `team.invite.expired` (`{0}` = team name) | Always |
@@ -2335,6 +2336,126 @@ Four properties worth knowing, because each is a deliberate limit rather than an
 Only the first crossing is audited. Auditing every failure past the threshold would bury the signal in the
 noise it exists to report — and the entry deliberately carries no invite code, since a failed code is one
 somebody guessed and the log should not hand candidate codes to everyone who can read it.
+
+### Showing a signed-in user their invitations
+
+*From 4.18 (Tharga/Team#642).* An invitation is normally reached through its link. If the mail is lost or filtered,
+the invitee has no way in, even though the application knows who they are and the invitation names their address.
+Switch this on and a signed-in user sees the invitations sent to **their own verified address**: listed on the
+invitation page with *Yes* and *No*, and counted in a badge you place in your header. It is off by default.
+
+#### Switching it on
+
+Tell the toolkit which address it may trust for the signed-in user:
+
+```csharp
+builder.Services.Configure<InvitationOptions>(o =>
+{
+    o.VerifiedEMail = principal => principal.FindFirst("email_verified")?.Value == "true"
+        ? principal.FindFirst("email")?.Value
+        : null;
+});
+```
+
+`VerifiedEMail` receives the signed-in principal and returns the address your sign-in provider has **verified**, or
+`null` when it has not. Nothing is matched for a caller it returns `null` for, and leaving the option unset keeps the
+feature off. The address is compared with each invitation trimmed and ignoring case.
+
+> **Return only an address the provider has verified.** A matched invitation is handed to the caller with its code,
+> and the code is all it takes to join. Some providers issue an `email` claim that is unverified or that the user
+> can change, so trusting it would let someone accept another person's invitation by giving their own account that
+> address. Which claim proves verification depends on the provider: OpenID Connect providers such as Google and
+> Auth0 send `email_verified`; Microsoft Entra ID does not, and its optional claim `xms_edov` says whether the
+> address's domain is verified. If your provider cannot vouch for the address, leave the option unset.
+
+#### Where the invitations appear
+
+- **`TeamInviteView`, when no invitation link is presented**, lists them: each open one with *Yes* and *No*, an
+  expired one as expired with no answer. *Yes* joins, selects the team and leaves for `HomePath`, exactly as
+  accepting from a link does; *No* declines and takes it off the list, staying on the page. A link, when one is
+  presented, is answered instead, since the visitor came for that invitation. `TeamComponent` embeds the view, so
+  `/team` shows the list too.
+- **`PendingInvitationsBadge`** shows an envelope with the number of open invitations, links to your invitation
+  page (`o.Blazor.InvitePath`, or `/team` when unset), and renders nothing when there are none. Put it wherever your
+  layout shows the signed-in user:
+
+  ```razor
+  <AuthorizeView>
+      <Authorized>
+          <PendingInvitationsBadge />
+      </Authorized>
+  </AuthorizeView>
+  ```
+
+  Its tooltip, also read out by screen readers, comes from `PendingInvitationsBadgeText` (`team.pendingInvitations.one`
+  and `team.pendingInvitations.many`, `{0}` = how many). The list reuses `team.invite.invitation` and
+  `team.invite.expired` from `TeamInviteViewText`.
+
+Teams the caller has already joined and teams that have been deleted are left out. Each invitation carries what
+resolving its link would show (the team's key and name, the address, whether it has expired, its code) and never the
+team's members.
+
+#### Telling the invitee as soon as they are invited
+
+The badge reads the invitations when it is first rendered. To reach someone sooner, register an
+`ITeamInvitationObserver`. It is called each time someone is invited, after the invitation is stored, with the team
+and the address but never the code. Inviting an address again renews its invitation and is reported the same way.
+
+```csharp
+public sealed class InvitationFeed(IMyNotificationFeed feed) : ITeamInvitationObserver
+{
+    public Task InvitedAsync(TeamMemberInvited invited, CancellationToken cancellationToken = default)
+        => feed.PostToAddressAsync(invited.EMail, $"You have been invited to {invited.TeamName}.", cancellationToken);
+}
+
+builder.Services.TryAddEnumerable(ServiceDescriptor.Scoped<ITeamInvitationObserver, InvitationFeed>());
+```
+
+It is told about every invitation, so look the address up in your own user store to decide whom to tell. An
+observer that throws is logged and never undoes the invitation. In a circuit that should update without a reload,
+keep a reference to the badge and call `RefreshAsync()` on it:
+
+```razor
+<PendingInvitationsBadge @ref="_invitations" />
+
+@code {
+    private PendingInvitationsBadge _invitations;
+
+    private Task OnInvitedAsync() => _invitations.RefreshAsync();
+}
+```
+
+#### Using it without the components
+
+The list comes from `ITeamInvitationService`, the same interface that resolves a link. Answer an invitation the way
+the link does:
+
+```csharp
+var invitations = await teamInvitationService.GetInvitationsForCurrentUserAsync();
+foreach (var invitation in invitations.Where(x => x.Status == InvitationStatus.Open))
+{
+    // Show invitation.TeamName; to accept:
+    await teamManagementService.SetInvitationResponseAsync(invitation.TeamKey, currentUser.Key, invitation.InviteKey, true);
+}
+```
+
+It returns an empty array when the option is unset, when nobody is signed in, or when `VerifiedEMail` returns no
+address. Accepting is audited as accepting from a link is.
+
+#### A store or decorator of your own
+
+- **A team service extending `TeamServiceBase` directly** overrides `GetInvitationsByEmailInternalAsync(email)`,
+  returning the team key and code of each outstanding invitation to that address in a live team, compared ignoring
+  case. The default finds nothing; with `VerifiedEMail` set, the startup check reports a service that has not
+  overridden it, naming the member, and `o.Blazor.ThrowOnIncompleteTeamService = true` makes that fatal. A service
+  on `TeamServiceRepositoryBase` (Tharga.Team.MongoDB) already has it.
+- **A replacement `ITeamRepository`** (Tharga.Team.MongoDB) implements `GetByInvitedEMailAsync(email)`, returning
+  the live teams holding an invitation to that address. Left at its default it finds nothing, and with
+  `VerifiedEMail` set it is logged as an error at startup. The built-in repository answers it from a new index,
+  `TeamMemberInvitationEMail` on `Members.Invitation.EMail`, created at startup like the others.
+- **A decorator of `ITeamService` or `ITeamInvitationService`** must forward the new members,
+  `ITeamService.GetInvitationsByEmailAsync` and `ITeamInvitationService.GetInvitationsForCurrentUserAsync`. Both are
+  abstract, so the compiler asks for them.
 
 ### Sending the invitation email
 

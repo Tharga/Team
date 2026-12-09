@@ -81,4 +81,20 @@ public interface ITeamInvitationService
 {
     /// <summary>The invitation this code names, or null.</summary>
     Task<TeamInvitation> GetInvitationAsync(string inviteCode);
+
+    /// <summary>
+    /// The invitations sent to the signed-in user's verified address, so they can be answered without the link.
+    /// </summary>
+    /// <remarks>
+    /// <b>Authorized by the address, and only when the host has said which address it trusts</b>
+    /// (<see cref="InvitationOptions.VerifiedEMail"/>). Empty when that is not set, when nobody is signed in, or
+    /// when it returns no address for the caller.
+    /// <para>
+    /// Each invitation carries what <see cref="GetInvitationAsync"/> returns for its code, never the team's
+    /// members, and is answered the same way: <c>ITeamManagementService.SetInvitationResponseAsync</c> with its
+    /// <see cref="TeamInvitation.TeamKey"/> and <see cref="TeamInvitation.InviteKey"/>. An expired one is included
+    /// with <see cref="InvitationStatus.Expired"/>; a team the caller has already joined is left out.
+    /// </para>
+    /// </remarks>
+    Task<TeamInvitation[]> GetInvitationsForCurrentUserAsync();
 }

@@ -229,6 +229,18 @@ public abstract class TeamServiceRepositoryBase<TTeamEntity, TMember> : TeamServ
         return team?.Key;
     }
 
+    protected override async Task<TeamInvitationKey[]> GetInvitationsByEmailInternalAsync(string email)
+    {
+        var teams = await _teamRepository.GetByInvitedEMailAsync(email) ?? [];
+
+        return
+        [
+            .. teams.SelectMany(team => (team.Members ?? [])
+                .Where(x => x.Invitation != null && string.Equals(x.Invitation.EMail?.Trim(), email, StringComparison.OrdinalIgnoreCase))
+                .Select(x => new TeamInvitationKey(team.Key, x.Invitation.InviteKey)))
+        ];
+    }
+
     protected override Task SetTeamMemberInvitationExpiryAsync(string teamKey, string inviteKey, DateTime? expiresAt)
     {
         return _teamRepository.SetInvitationExpiryAsync(teamKey, inviteKey, expiresAt);
