@@ -151,13 +151,45 @@ internal class TeamRepository<TTeamEntity, TMember> : ITeamRepository<TTeamEntit
             builder.ElemMatch(x => x.Members, m => m.Key == userKey));
     }
 
+    /// <inheritdoc />
+    /// <remarks>
+    /// A <c>$push</c> with the rule in the filter (<see cref="AddFilter"/>), so a second overlapping add of the same person
+    /// matches nothing and changes nothing (Tharga/Team#641). It was a <c>$addToSet</c> of the whole member, which only
+    /// skips an element identical in every field; two adds of one person never are, since each stamps its own times.
+    /// </remarks>
     public Task AddMemberAsync(string teamKey, TMember member)
     {
-        var filter = new FilterDefinitionBuilder<TTeamEntity>()
-            .Eq(x => x.Key, teamKey);
-        var update = new UpdateDefinitionBuilder<TTeamEntity>()
-            .AddToSet(x => x.Members, member);
-        return _collection.UpdateOneAsync(filter, update);
+        var update = Builders<TTeamEntity>.Update.Push(x => x.Members, member);
+        return UpdateMemberAsync(AddFilter(teamKey, member), update);
+    }
+
+    /// <summary>
+    /// The live team, with no row for the member's key when it has one, and, for an invitation, no open invitation to
+    /// the same address.
+    /// </summary>
+    /// <remarks>
+    /// The address is matched exactly. Differently-cased addresses are caught by <c>TeamServiceBase.AddMemberAsync</c>,
+    /// which renews an outstanding invitation it finds ignoring case; only two that race get past both.
+    /// </remarks>
+    internal static FilterDefinition<TTeamEntity> AddFilter(string teamKey, TMember member)
+    {
+        var builder = Builders<TTeamEntity>.Filter;
+        var row = Builders<TMember>.Filter;
+
+        var conditions = new List<FilterDefinition<TTeamEntity>>
+        {
+            builder.Eq(x => x.Key, teamKey),
+            builder.Eq(x => x.DeletedAt, null)
+        };
+
+        if (!string.IsNullOrEmpty(member.Key))
+            conditions.Add(builder.Not(builder.ElemMatch(x => x.Members, row.Eq(m => m.Key, member.Key))));
+
+        var email = member.Invitation?.EMail;
+        if (!string.IsNullOrWhiteSpace(email))
+            conditions.Add(builder.Not(builder.ElemMatch(x => x.Members, row.Eq(m => m.State, MembershipState.Invited) & row.Eq(m => m.Invitation.EMail, email))));
+
+        return builder.And(conditions);
     }
 
     /// <inheritdoc />

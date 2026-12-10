@@ -1434,6 +1434,6 @@ public abstract class TeamServiceBase : ITeamService
     private static ITeamMember[] GetMembersFromTeam(ITeam team)
     {
         var membersProperty = team?.GetType().GetProperty("Members");
-        return (membersProperty?.GetValue(team) as IEnumerable<ITeamMember>)?.ToArray();
+        return TeamMemberRows.FirstPerKey((membersProperty?.GetValue(team) as IEnumerable<ITeamMember>)?.ToArray());
     }
 }
