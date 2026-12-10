@@ -40,16 +40,28 @@ Branch: `feature/645-operator-add-member` (from `master` at 4.18.0).
       `TeamViewContext` to `Framework/TeamRoleOffer`, so the team page and the dialog offer the same ones. Text keys in
       `AddToTeamDialogText` and five new in `UsersListViewText`; the dialog is in `TextCoverageTests.Migrated`. The
       confirming button says OK, like the invite dialog. 13 bUnit tests, 4 for `TeamRoleOffer`, 5 gate cases.
-- [~] 9. **Version.** `MAJOR_MINOR` 4.19 in `build.yml`, with the note.
-- [ ] 10. **Docs.** `docs/articles/user-management.md` and the package READMEs.
-- [ ] 11. **Verify and close out.** Clean build without warnings, full suite on both targets, `plan/` removed, PR.
+- [x] 9. **Version.** `MAJOR_MINOR` 4.19 in `build.yml`, with the note naming the four new abstract members.
+- [x] 10. **Docs.** `user-management.md`: a row in *Which scope gates what*, the auto-registration note, and a new
+      section *Adding a user to a team directly* (scopes, role mapping, outcomes, the invitation it replaces, the
+      conditional write, audit, a store of your own). `implementation-guide.md`: the system scope table. READMEs:
+      `Tharga.Team` (scope list), `Tharga.Team.Blazor` (the row action), `Tharga.Team.MongoDB` (the two repository
+      members).
+- [~] 11. **Verify and close out.** Clean `--no-incremental` build: 0 warnings. Full suite: 20,030 passed on net10.0
+      and net11.0. Waiting for the user to test from the pushed branch; then the close-out (NuGet re-check, archive
+      `feature.md`, remove `plan/`, final commit, PR).
 
 ## Notes
 
+- Tharga/Team#641 (the race in `AddMemberAsync`) is not fixed here. `ITeamRepository.AddMemberUnlessPresentAsync` is
+  the conditional add it proposes, so #641 can reuse it.
+- Accepting an invitation still does not check for an existing membership; with this change the direct add turns the
+  person's invitation into the membership, so it cannot leave one behind.
+
 ## Last session
 
-2026-12-10: plan written, decisions recorded in `feature.md`. Next: step 2.
+2026-12-10: all implementation steps done and committed (five commits). Next: push the branch for testing, then the
+close-out once the user confirms.
 
 ## README changes needed
 
-- `Tharga.Team` README: the new system scope, if the README lists the system scopes.
+Done in step 10.
