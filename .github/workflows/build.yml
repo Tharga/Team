@@ -67,7 +67,14 @@ env:
   # ITeamInvitationObserver is told each time someone is invited. ITeamService.GetInvitationsByEmailAsync and
   # ITeamInvitationService.GetInvitationsForCurrentUserAsync are new abstract members, so a host's own implementation or
   # decorator of either must add them. ITeamRepository.GetByInvitedEMailAsync is a default member that finds nothing.
-  MAJOR_MINOR: '4.18'
+  #
+  # 4.19: an operator holding the new 'teams:add-member' and 'users:manage' system scopes adds an existing user to any
+  # team directly, with no invitation (Tharga/Team#645): ITeamManagementService.AddUserAsMemberAsync, AddMemberResult, and
+  # Add to team in the users list. ITeamService.AddUserAsMemberAsync, ITeamManagementService.AddUserAsMemberAsync,
+  # ITeamRepository.AddMemberUnlessPresentAsync and ITeamRepository.AcceptInvitationAsMemberAsync are new abstract members,
+  # so a host's own implementation or decorator of any of them must add them. A host store deriving TeamServiceBase
+  # overrides AddAcceptedTeamMemberAsync; startup names it once a system role maps the scope.
+  MAJOR_MINOR: '4.19'
 
 permissions:
   contents: write
