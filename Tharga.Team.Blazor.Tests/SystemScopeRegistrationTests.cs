@@ -60,6 +60,7 @@ public class SystemScopeRegistrationTests
     [InlineData(SystemTeamScopes.Purge)]
     [InlineData(SystemTeamScopes.Manage)]
     [InlineData(SystemTeamScopes.SetOwner)]
+    [InlineData(SystemTeamScopes.AddMember)]
     [InlineData(SystemUserScopes.Manage)]
     [InlineData(AuditScopes.Read)]
     public void AddThargaTeamBlazor_RegistersBuiltInSystemScope(string scopeName)

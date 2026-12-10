@@ -46,6 +46,7 @@ public class TextCoverageTests
         "Features/User/UsersView.razor",
         "Features/Audit/AuditLogView.razor",
         "Features/User/AssignOwnerDialog.razor",
+        "Features/User/AddToTeamDialog.razor",
         "Features/Team/SuspendedTeamNotice.razor",
         "Framework/ScopeOverrideEditor.razor",
         "Framework/RoleEditor.razor",

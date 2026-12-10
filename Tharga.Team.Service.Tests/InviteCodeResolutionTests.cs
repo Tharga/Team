@@ -165,6 +165,7 @@ public class InviteCodeResolutionTests
         public Task SetMemberLastSeenAsync(string teamKey) => NotUsed<Task>();
         public Task TransferOwnershipAsync<T>(string teamKey, string newOwnerUserKey) where T : ITeamMember => NotUsed<Task>();
         public Task<SetOwnerResult> SetOwnerAsync<T>(string teamKey, string newOwnerUserKey) where T : ITeamMember => NotUsed<Task<SetOwnerResult>>();
+        public Task<AddMemberResult> AddUserAsMemberAsync(string teamKey, string userKey, AccessLevel accessLevel, string[] tenantRoles = null) => NotUsed<Task<AddMemberResult>>();
         public Task SetTeamConsentAsync(string teamKey, string[] consented, AccessLevel? accessLevel = null) => NotUsed<Task>();
         public IAsyncEnumerable<ITeam> GetConsentedTeamsAsync(string[] userRoles) => NotUsed<IAsyncEnumerable<ITeam>>();
         public Task<IReadOnlyList<TenantRoleDefinition>> GetTeamCustomRolesAsync(string teamKey) => NotUsed<Task<IReadOnlyList<TenantRoleDefinition>>>();

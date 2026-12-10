@@ -142,6 +142,18 @@ public static class UserAdminGate
         => hasSetOwnerScope;
 
     /// <summary>
+    /// Whether a user's row offers adding them to a team directly (Tharga/Team#645).
+    /// </summary>
+    /// <remarks>
+    /// The two <b>system</b> grants the service asks for, <see cref="SystemTeamScopes.AddMember"/> and
+    /// <see cref="SystemUserScopes.Manage"/>, plus <see cref="SystemTeamScopes.Read"/>, without which there is no list of
+    /// teams to choose from. Not offered for a disabled user, whom the service refuses: an action shown and then refused is
+    /// the defect the audit action had before it was gated.
+    /// </remarks>
+    public static bool CanAddToTeam(bool hasAddMemberScope, bool hasUsersManageScope, bool canSeeAllTeams, bool userDisabled)
+        => hasAddMemberScope && hasUsersManageScope && canSeeAllTeams && !userDisabled;
+
+    /// <summary>
     /// Whether the users list offers the per-row audit action. Requires the <b>system</b>
     /// <c>audit:read</c> grant.
     /// </summary>

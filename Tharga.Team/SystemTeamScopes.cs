@@ -89,6 +89,26 @@ public static class SystemTeamScopes
     public const string SetOwner = "teams:set-owner";
 
     /// <summary>
+    /// Authorizes making an existing user a member of <b>any</b> team, directly, with no invitation.
+    /// </summary>
+    /// <remarks>
+    /// <b>Why this is its own scope.</b> Like <see cref="SetOwner"/> it crosses a tenant boundary: the caller is by
+    /// definition not a member of the team they add someone to, and the person added gains whatever access the chosen
+    /// level and roles grant there. The in-team <c>member:manage</c> cannot fit, since it is bound to the caller's own
+    /// team. The operation is for support staff when the invitation route fails: an invitation sent to a misspelled
+    /// address, or a person who signed in some other way and has an account but no team.
+    /// <para>
+    /// <b>It does not hand out <see cref="AccessLevel.Owner"/>.</b> That is <see cref="SetOwner"/>, which only chooses
+    /// among existing members, so making somebody new the owner takes both grants and two deliberate steps.
+    /// </para>
+    /// <para>
+    /// <b>Granted together with <see cref="SystemUserScopes.Manage"/>.</b> The operation reads the user it adds, which
+    /// is user administration, so the gate asks for both and names both when it refuses.
+    /// </para>
+    /// </remarks>
+    public const string AddMember = "teams:add-member";
+
+    /// <summary>
     /// Authorizes renaming <b>any</b> team and setting or clearing its icon, regardless of membership.
     /// The oversight equivalent of the in-team <c>team:manage</c>, for the two operations that are
     /// presentational.

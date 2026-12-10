@@ -19,6 +19,21 @@ public class UserAdminGateTests
         Assert.Equal(expected, UserAdminGate.CanAdministerUsers(hasScope));
     }
 
+    /// <summary>
+    /// The two system grants the service asks for, the cross-team listing that gives the dialog teams to choose from, and a
+    /// user who is not disabled, since the service refuses a disabled one.
+    /// </summary>
+    [Theory]
+    [InlineData(true, true, true, false, true)]
+    [InlineData(false, true, true, false, false)]
+    [InlineData(true, false, true, false, false)]
+    [InlineData(true, true, false, false, false)]
+    [InlineData(true, true, true, true, false)]
+    public void CanAddToTeam_RequiresBothGrants_TheTeamList_AndAnEnabledUser(bool addMember, bool usersManage, bool seeAllTeams, bool disabled, bool expected)
+    {
+        Assert.Equal(expected, UserAdminGate.CanAddToTeam(addMember, usersManage, seeAllTeams, disabled));
+    }
+
     [Theory]
     [InlineData(true, true, true)]
     [InlineData(true, false, false)]

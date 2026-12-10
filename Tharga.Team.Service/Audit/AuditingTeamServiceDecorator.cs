@@ -666,6 +666,37 @@ public class AuditingTeamServiceDecorator : ITeamService
         }
     }
 
+    /// <remarks>
+    /// One entry per call, with the user added as the target. A refusal is recorded as an unsuccessful entry naming
+    /// the <see cref="AddMemberOutcome"/>: an operator reaching into a team they are not in is what a takeover looks like
+    /// on the way in, so an attempt turned away is worth an entry as much as one that went through.
+    /// </remarks>
+    public async Task<AddMemberResult> AddUserAsMemberAsync(string teamKey, string userKey, AccessLevel accessLevel, string[] tenantRoles = null)
+    {
+        var metadata = await WithTeamNameAsync(teamKey, Meta(
+            (AuditMetadataKeys.MemberKey, userKey),
+            (AuditMetadataKeys.MemberAccessLevelNew, accessLevel.ToString()),
+            (AuditMetadataKeys.MemberTenantRoles, Join(tenantRoles))));
+
+        var sw = Stopwatch.StartNew();
+        try
+        {
+            var result = await _inner.AddUserAsMemberAsync(teamKey, userKey, accessLevel, tenantRoles);
+            sw.Stop();
+
+            if (result.FromInvitation) metadata[AuditMetadataKeys.MemberFromInvitation] = "true";
+            Log("add-member", nameof(AddUserAsMemberAsync), sw.ElapsedMilliseconds, result.Added, result.Added ? null : result.Outcome.ToString(), teamKey, metadata);
+
+            return result;
+        }
+        catch (Exception ex)
+        {
+            sw.Stop();
+            Log("add-member", nameof(AddUserAsMemberAsync), sw.ElapsedMilliseconds, false, ex.Message, teamKey, metadata);
+            throw;
+        }
+    }
+
     /// <summary>
     /// Builds a metadata bag, dropping pairs whose value is unknown. A failed "before" read therefore
     /// omits its key rather than recording a misleading null.

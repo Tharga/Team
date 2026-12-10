@@ -220,6 +220,8 @@ public class InvitationRepositoryCheckTests
         public Task SetIconAsync(string teamKey, string reference) => throw new NotImplementedException();
         public Task SetLastSeenAsync(string teamKey, string userKey, DateTime utcNow) => throw new NotImplementedException();
         public Task AddMemberAsync(string teamKey, DefaultTeamMember member) => throw new NotImplementedException();
+        public Task<bool> AddMemberUnlessPresentAsync(string teamKey, DefaultTeamMember member) => throw new NotImplementedException();
+        public Task<bool> AcceptInvitationAsMemberAsync(string teamKey, string inviteKey, string userKey, AccessLevel accessLevel, string[] tenantRoles) => throw new NotImplementedException();
         public Task RemoveMemberAsync(string teamKey, string userKey) => throw new NotImplementedException();
         public Task SetMemberRoleAsync(string teamKey, string userKey, AccessLevel accessLevel) => throw new NotImplementedException();
         public Task SetMemberSuspendedAsync(string teamKey, string userKey, DateTime? suspendedAt, string suspendedBy) => throw new NotImplementedException();

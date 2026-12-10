@@ -128,6 +128,18 @@ public class TeamServiceCompletenessTests
             g => g.Member == EmailLookup);
     }
 
+    /// <summary>
+    /// <see cref="TestTeamService"/> implements the direct add, as the MongoDB store does, so a host extending it has it.
+    /// The reporting case needs a store without it, which the startup check's tests have.
+    /// </summary>
+    [Fact]
+    public void AnAddAcceptedOverrideAnywhereInTheChain_ReportsNothingForIt()
+    {
+        Assert.DoesNotContain(
+            TeamServiceCompleteness.Find(typeof(DirectService), teamsReadReachable: false, invitationsByEmail: false, addMemberReachable: true),
+            g => g.Member == "AddAcceptedTeamMemberAsync");
+    }
+
     [Fact]
     public void EverythingOverridden_ReportsNothing()
     {

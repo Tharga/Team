@@ -189,6 +189,33 @@ public interface ITeamManagementService
     [RequireScope(SystemTeamScopes.SetOwner)]
     Task<SetOwnerResult> SetOwnerAsync(string teamKey, string newOwnerUserKey);
 
+    /// <summary>
+    /// Makes an existing user a member of the team directly, with no invitation and no mail, at
+    /// <paramref name="accessLevel"/> and with <paramref name="tenantRoles"/>. Requires the
+    /// <see cref="SystemTeamScopes.AddMember"/> and <see cref="SystemUserScopes.Manage"/> system scopes.
+    /// </summary>
+    /// <remarks>
+    /// The operator path for when the invitation route fails: the invitation went to a misspelled address, or the person
+    /// signed in some other way and has an account but no team. A team's own administrators keep
+    /// <see cref="AddMemberAsync"/>, which invites.
+    /// <para>
+    /// <b>Refusals are results</b> (<see cref="AddMemberOutcome"/>): a deleted or unknown team, an unknown or disabled
+    /// user, someone already a member, and <see cref="AccessLevel.Owner"/>, which only <see cref="SetOwnerAsync"/>
+    /// hands out. A missing grant throws <see cref="UnauthorizedAccessException"/>.
+    /// </para>
+    /// <para>
+    /// <b>An invitation the person already has on the team becomes the membership</b>, at the level and roles given
+    /// here, rather than staying beside it. One row per person: accepting the old link afterwards would otherwise add
+    /// them a second time. The invitation is found by the user's key (one they declined) or by their email address.
+    /// </para>
+    /// <para>
+    /// Enforcement lives in <c>AuthorizationTeamServiceDecorator</c>; the attribute below documents the operation's
+    /// scope and does not describe the whole rule.
+    /// </para>
+    /// </remarks>
+    [RequireScope(SystemTeamScopes.AddMember)]
+    Task<AddMemberResult> AddUserAsMemberAsync(string teamKey, string userKey, AccessLevel accessLevel, string[] tenantRoles = null);
+
     /// <summary>One team and its members. Requires <c>team:read</c> on that team.</summary>
     [RequireScope(TeamScopes.Read)]
     Task<ITeam<TMember>> GetTeamAsync<TMember>(string teamKey) where TMember : ITeamMember;

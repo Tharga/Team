@@ -111,6 +111,12 @@ public static class AuditMetadataKeys
     /// <summary>Number of teams a user was removed from, on a remove-from-all-teams operation.</summary>
     public const string MemberTeamCount = "member.teamcount";
 
+    /// <summary>
+    /// <c>true</c> when a direct add made the membership from an invitation the person already had on the team, whose
+    /// link then stops working; absent otherwise.
+    /// </summary>
+    public const string MemberFromInvitation = "member.frominvitation";
+
     /// <summary>Icon content type, on a team-icon set.</summary>
     public const string IconContentType = "icon.contenttype";
 

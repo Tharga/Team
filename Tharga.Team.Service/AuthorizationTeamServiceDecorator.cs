@@ -16,6 +16,7 @@ namespace Tharga.Team.Service;
 /// <item>Member invite/remove/role/scope-overrides/display-name — <c>member:manage</c> on the team.</item>
 /// <item>Leave — no scope; the operation names no user but the caller. See <see cref="LeaveTeamAsync"/>.</item>
 /// <item>Remove user from all teams — <c>users:manage</c> (system; backs user deletion).</item>
+/// <item>Add an existing user to any team directly — <c>teams:add-member</c> and <c>users:manage</c> (both system).</item>
 /// <item>Transfer ownership — passed through (Owner-only is enforced by the inner service).</item>
 /// </list>
 /// Reads, consent-team lookup, last-seen touch, invite-code lookup and invitation responses pass through (self-service / not gated here).
@@ -149,6 +150,23 @@ public sealed class AuthorizationTeamServiceDecorator : ITeamService
                 $"Setting the owner of team '{teamKey}' requires the '{SystemTeamScopes.SetOwner}' system scope.");
 
         return await _inner.SetOwnerAsync<TMember>(teamKey, newOwnerUserKey);
+    }
+
+    /// <remarks>
+    /// <b>Two system grants, and no in-team fallback.</b> <see cref="SystemTeamScopes.AddMember"/> authorizes acting on a
+    /// team the caller is not in; <see cref="SystemUserScopes.Manage"/> authorizes reading the user being added, which the
+    /// inner service does through the user store's own gate. Both are asked for here, together, so a caller missing either
+    /// is told about both at once instead of meeting the second deep inside the operation. A team's own administrators
+    /// invite through <see cref="AddMemberAsync"/>, and an in-team claim of either name satisfies nothing.
+    /// </remarks>
+    public async Task<AddMemberResult> AddUserAsMemberAsync(string teamKey, string userKey, AccessLevel accessLevel, string[] tenantRoles = null)
+    {
+        if (!await _authorizer.HasSystemScopeAsync(SystemTeamScopes.AddMember) || !await _authorizer.HasSystemScopeAsync(SystemUserScopes.Manage))
+            throw new UnauthorizedAccessException(
+                $"Adding a user to team '{teamKey}' directly requires the '{SystemTeamScopes.AddMember}' and " +
+                $"'{SystemUserScopes.Manage}' system scopes.");
+
+        return await _inner.AddUserAsMemberAsync(teamKey, userKey, accessLevel, tenantRoles);
     }
 
     // Lifecycle.

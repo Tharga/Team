@@ -334,6 +334,7 @@ doing three different jobs. The complete picture:
 | Delete a team | `users:manage` + `teams:delete` | `teams:read` in practice — see below |
 | Delete a user | `users:manage` | never your own row — see below |
 | Choose who owns a team | `users:manage` + `teams:set-owner` | the new owner must already be a member |
+| Add a user to a team directly | `users:manage` + `teams:add-member` | `teams:read`, for the list of teams to choose from; not offered for a disabled user — see [Adding a user to a team directly](#adding-a-user-to-a-team-directly) |
 | Verify a user against the directory | `users:manage` | a **configured** `IUserDirectoryService` |
 | The directory-only tab | `users:manage` | a **configured** `IUserDirectoryService` |
 | Per-row audit history | `audit:read` | `ShowAuditLogButton="true"` |
@@ -388,7 +389,8 @@ by the framework, because the admin surfaces need them grantable. Omitting them 
 
 If you have written a comment or a test asserting that a system key cannot receive `users:manage` or
 `teams:delete` because you left them out of `ConfigureSystemScopes`, that assertion does not hold. Gate
-those keys by not granting the scope to the key, rather than by relying on registry contents.
+those keys by not granting the scope to the key, rather than by relying on registry contents. The same holds
+for `teams:add-member`, which the framework registers as well.
 
 ### A known asymmetry: deleting users
 
@@ -477,6 +479,70 @@ team to somebody who may never arrive.
 > it is refused at the point of use, with nothing to say why.
 >
 > `AssignOwnerAsync` is removed. `SetOwnerAsync` covers everything it did.
+
+## Adding a user to a team directly
+
+A team's own administrators bring people in by inviting them. When that route fails, support staff need another
+way in: the invitation went to a misspelled address, or the person signed in some other way and has an account but
+no team. The **`teams:add-member`** system scope covers that. It makes an existing user a member of any team
+straight away, with no invitation and no mail.
+
+```csharp
+var result = await teamManagementService.AddUserAsMemberAsync(teamKey, userKey, AccessLevel.User, ["Editor"]);
+if (!result.Added) Console.WriteLine(result.Outcome);
+```
+
+It needs **two** system scopes: `teams:add-member` to act on a team the caller is not in, and `users:manage` to read
+the user being added. The gate asks for both at once and names both when it refuses. Map them to the role that does
+this work:
+
+```csharp
+o.ConfigureSystemRoles = roles =>
+{
+    roles.Map("Support", SystemUserScopes.Manage, SystemTeamScopes.Read, SystemTeamScopes.AddMember);
+};
+```
+
+`teams:read` is not needed by the operation, but the users list needs it to offer a list of teams to choose from.
+With all three, each user's row in `<UsersView />` has **Add to team**: choose a team the user is not in, a level and
+the team's roles. The action is not offered for a disabled user.
+
+The user is added at once, and sees the team the next time their teams are read. A refusal changes nothing and comes
+back as a result rather than an exception:
+
+| `AddMemberOutcome` | When |
+|---|---|
+| `Added` | The user is now a member |
+| `TeamNotFound` | No live team has that key: it does not exist, or it is deleted |
+| `UserNotFound` | No user has that key |
+| `UserDisabled` | The user is disabled. Enable them first |
+| `AlreadyMember` | The user is already a member, suspended or not. Their level and roles are unchanged |
+| `OwnerNotAllowed` | `Owner` was asked for. Add them at another level, then make them owner with `teams:set-owner` |
+
+A missing scope still throws `UnauthorizedAccessException`, like every other gate.
+
+**An invitation the person already has on the team becomes the membership.** That is an open invitation to their
+email address, or one they declined. Its row is made the membership, at the level and roles given here, and its
+link stops working. `AddMemberResult.FromInvitation` says when that happened. Otherwise the person would have a
+membership and an open invitation side by side. Accepting the invitation afterwards would add them a second time,
+and every list keyed by member would break.
+
+**The add is one conditional write.** It succeeds only while the team is live and has no other row for the user, so
+two operators adding the same person at the same moment cannot both succeed.
+
+**Each call is audited**, with the operator as the actor and the user as the target. The entry records the level, the
+roles and whether an invitation was used. A refusal is recorded too, as an unsuccessful entry naming the outcome.
+
+### A team store of your own
+
+`ITeamService.AddUserAsMemberAsync` and `ITeamManagementService.AddUserAsMemberAsync` are new members, so a decorator
+of your own must forward them. A repository of your own implementing `ITeamRepository` adds
+`AddMemberUnlessPresentAsync` and `AcceptInvitationAsMemberAsync`. Each must make its check part of the same write.
+
+A team service deriving `TeamServiceBase` directly overrides `AddAcceptedTeamMemberAsync`. Without it the operation
+throws `NotSupportedException`, and once a system role maps `teams:add-member` the startup check names the member.
+`TeamServiceRepositoryBase` implements it, and builds a new member row with your `CreateTeamMember`, called with the
+level alone, so fields of your own member type are filled as they are for an invitation.
 
 ## Where names are edited
 

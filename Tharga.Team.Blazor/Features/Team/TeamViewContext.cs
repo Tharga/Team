@@ -137,32 +137,8 @@ public sealed class TeamViewContext
 
         foreach (var team in teams)
         {
-            var teamRoles = RolesForTeam(team);
-            if (teamRoles.Count == 0 || RoleVisibilityProvider == null)
-            {
-                _visibleRolesByTeam[team.Key] = teamRoles;
-                continue;
-            }
-
-            var visible = new List<TenantRoleDefinition>(teamRoles.Count);
-            foreach (var role in teamRoles)
-            {
-                if (await RoleVisibilityProvider.IsRoleVisibleAsync(team.Key, role.Name)) visible.Add(role);
-            }
-            _visibleRolesByTeam[team.Key] = visible;
+            _visibleRolesByTeam[team.Key] = await TeamRoleOffer.VisibleAsync(team, RoleDefinitions, TenantRoleService != null, RoleVisibilityProvider);
         }
-    }
-
-    // Code-registered roles plus (when dynamic roles are enabled) the team's own custom roles. Code roles win on a
-    // name clash. Reads the team's custom roles from the already-loaded team document (no extra fetch).
-    private IReadOnlyList<TenantRoleDefinition> RolesForTeam(ITeam team)
-    {
-        if (TenantRoleService == null || team.CustomRoles is not { Count: > 0 }) return RoleDefinitions;
-
-        var codeNames = RoleDefinitions.Select(r => r.Name).ToHashSet(StringComparer.Ordinal);
-        return RoleDefinitions
-            .Concat(team.CustomRoles.Where(r => !codeNames.Contains(r.Name)))
-            .ToList();
     }
 
     // The scope counterpart of BuildVisibleRolesAsync: per team, the registered scopes its ITeamScopeVisibilityProvider

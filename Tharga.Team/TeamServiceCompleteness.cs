@@ -48,6 +48,20 @@ public static class TeamServiceCompleteness
     /// sent to their address. Without it nothing looks invitations up by address, so that gap is not reported.
     /// </param>
     public static IReadOnlyList<TeamServiceGap> Find(Type teamServiceType, bool teamsReadReachable, bool invitationsByEmail)
+        => Find(teamServiceType, teamsReadReachable, invitationsByEmail, addMemberReachable: false);
+
+    /// <summary>
+    /// The gaps in <paramref name="teamServiceType"/>, filtered to what the host can actually reach.
+    /// </summary>
+    /// <param name="teamServiceType">The registered team service.</param>
+    /// <param name="teamsReadReachable">As in <see cref="Find(Type, bool)"/>.</param>
+    /// <param name="invitationsByEmail">As in <see cref="Find(Type, bool, bool)"/>.</param>
+    /// <param name="addMemberReachable">
+    /// Whether a system role maps <see cref="SystemTeamScopes.AddMember"/>, so somebody can add an existing user to a
+    /// team directly. The toolkit registers the scope itself, so its registration says nothing about whether anyone holds
+    /// it; a role mapping does.
+    /// </param>
+    public static IReadOnlyList<TeamServiceGap> Find(Type teamServiceType, bool teamsReadReachable, bool invitationsByEmail, bool addMemberReachable)
     {
         if (teamServiceType == null || !typeof(TeamServiceBase).IsAssignableFrom(teamServiceType)) return [];
 
@@ -76,6 +90,14 @@ public static class TeamServiceCompleteness
                 $"'{nameof(InvitationOptions)}.{nameof(InvitationOptions.VerifiedEMail)}' is set, and without this lookup " +
                 "no signed-in user is ever shown the invitations sent to their address. Override it to find the " +
                 "outstanding invitations for an address in live teams, or leave the option unset"));
+        }
+
+        if (addMemberReachable && !Overrides(teamServiceType, "AddAcceptedTeamMemberAsync"))
+        {
+            gaps.Add(new TeamServiceGap("AddAcceptedTeamMemberAsync",
+                $"a system role maps '{SystemTeamScopes.AddMember}', and adding an existing user to a team directly " +
+                "throws. Override it to add an accepted member in one write that refuses a deleted team and a user " +
+                "already on it, or stop mapping the scope"));
         }
 
         return gaps;

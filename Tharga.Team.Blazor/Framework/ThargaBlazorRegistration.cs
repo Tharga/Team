@@ -288,6 +288,7 @@ public static class ThargaBlazorRegistration
                 // run-as half stays a team scope at Administrator (Tharga/Team#223).
                 scopes.Register(Features.Simulation.SimulationScopes.Demo, "Drop your own system scopes and application roles, to see the application as an ordinary tenant user does.");
                 scopes.Register(SystemTeamScopes.SetOwner, "Make any existing member the sole owner of any team, demoting every other owner. Covers a legacy team with several owners, a handover the sitting owner cannot perform, and a team with none.");
+                scopes.Register(SystemTeamScopes.AddMember, "Make an existing user a member of any team directly, with no invitation, at any level below Owner. Granted together with users:manage.");
             });
 
             services.AddScoped<IUserManagementService>(sp => new UserManagementService(

@@ -160,6 +160,57 @@ internal class TeamRepository<TTeamEntity, TMember> : ITeamRepository<TTeamEntit
         return _collection.UpdateOneAsync(filter, update);
     }
 
+    /// <inheritdoc />
+    /// <remarks>A <c>$push</c> of the one member, with the rule in the filter (<see cref="AbsentFilter"/>).</remarks>
+    public async Task<bool> AddMemberUnlessPresentAsync(string teamKey, TMember member)
+    {
+        var update = Builders<TTeamEntity>.Update.Push(x => x.Members, member);
+
+        var result = await UpdateMemberAsync(AbsentFilter(teamKey, member.Key), update);
+        return result?.Before != null;
+    }
+
+    /// <summary>The live team, with no row of any state for this user.</summary>
+    internal static FilterDefinition<TTeamEntity> AbsentFilter(string teamKey, string userKey)
+    {
+        var builder = Builders<TTeamEntity>.Filter;
+        return builder.And(
+            builder.Eq(x => x.Key, teamKey),
+            builder.Eq(x => x.DeletedAt, null),
+            builder.Not(builder.ElemMatch(x => x.Members, m => m.Key == userKey)));
+    }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// A positional update of the invitation's row. The position comes from the filter's one positive match on the
+    /// members, the invitation's code; the negated match beside it selects no element.
+    /// </remarks>
+    public async Task<bool> AcceptInvitationAsMemberAsync(string teamKey, string inviteKey, string userKey, AccessLevel accessLevel, string[] tenantRoles)
+    {
+        var update = Builders<TTeamEntity>.Update
+            .Set(x => x.Members.FirstMatchingElement().Key, userKey)
+            .Set(x => x.Members.FirstMatchingElement().State, MembershipState.Member)
+            .Set(x => x.Members.FirstMatchingElement().AccessLevel, accessLevel)
+            .Set(x => x.Members.FirstMatchingElement().TenantRoles, tenantRoles)
+            .Set(x => x.Members.FirstMatchingElement().Name, null)
+            .Set(x => x.Members.FirstMatchingElement().Invitation, null);
+
+        var result = await UpdateMemberAsync(InvitationAsMemberFilter(teamKey, inviteKey, userKey), update);
+        return result?.Before != null;
+    }
+
+    /// <summary>The live team holding the invitation, with no row for this user other than the invitation's own.</summary>
+    internal static FilterDefinition<TTeamEntity> InvitationAsMemberFilter(string teamKey, string inviteKey, string userKey)
+    {
+        var builder = Builders<TTeamEntity>.Filter;
+        var member = Builders<TMember>.Filter;
+        return builder.And(
+            builder.Eq(x => x.Key, teamKey),
+            builder.Eq(x => x.DeletedAt, null),
+            builder.ElemMatch(x => x.Members, member.Eq(m => m.Invitation.InviteKey, inviteKey)),
+            builder.Not(builder.ElemMatch(x => x.Members, member.Eq(m => m.Key, userKey) & member.Ne(m => m.Invitation.InviteKey, inviteKey))));
+    }
+
     /// <summary>Removes every row of that member from the team; no-op when the team or the member is missing.</summary>
     /// <remarks>
     /// A <c>$pull</c>, not the remaining members written back, so a change to another member saved meanwhile

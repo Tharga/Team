@@ -202,6 +202,53 @@ internal class TestTeamService : TeamServiceBase
 
     public TestTeam Team(string teamKey) => _teams[teamKey];
 
+    public void MarkDeleted(string teamKey) => _teams[teamKey] = _teams[teamKey] with { DeletedAt = DateTime.UtcNow };
+
+    /// <summary>Counts direct adds that reached the store, so a test can tell "refused before writing" from "refused by the write".</summary>
+    public int AddAcceptedMemberCallCount { get; private set; }
+
+    /// <summary>Runs inside the store write, before its checks, so a test can land a competing change first.</summary>
+    public Action BeforeAddAccepted { get; set; }
+
+    /// <summary>Stands in for a host store that never overrode the hook, so the base throws.</summary>
+    public bool SimulateNoAddAcceptedHook { get; init; }
+
+    /// <summary>The same conditions the MongoDB store puts in its filter: a live team, and no other row with the user's key.</summary>
+    protected override Task<bool> AddAcceptedTeamMemberAsync(string teamKey, string userKey, AccessLevel accessLevel, string[] tenantRoles, string inviteKey)
+    {
+        if (SimulateNoAddAcceptedHook) return base.AddAcceptedTeamMemberAsync(teamKey, userKey, accessLevel, tenantRoles, inviteKey);
+
+        AddAcceptedMemberCallCount++;
+        BeforeAddAccepted?.Invoke();
+
+        if (!_teams.TryGetValue(teamKey, out var team) || team.DeletedAt != null) return Task.FromResult(false);
+
+        var members = (team.Members ?? []).ToArray();
+        if (members.Any(x => x.Key == userKey && (inviteKey == null || x.Invitation?.InviteKey != inviteKey))) return Task.FromResult(false);
+
+        if (inviteKey == null)
+        {
+            var member = new TestMember { Key = userKey, State = MembershipState.Member, AccessLevel = accessLevel, TenantRoles = tenantRoles };
+            _teams[teamKey] = team with { Members = [.. members, member] };
+            return Task.FromResult(true);
+        }
+
+        var index = Array.FindIndex(members, x => x.Invitation?.InviteKey == inviteKey);
+        if (index < 0) return Task.FromResult(false);
+
+        members[index] = members[index] with
+        {
+            Key = userKey,
+            Name = null,
+            State = MembershipState.Member,
+            AccessLevel = accessLevel,
+            TenantRoles = tenantRoles,
+            Invitation = null
+        };
+        _teams[teamKey] = team with { Members = members };
+        return Task.FromResult(true);
+    }
+
     public void SeedConsent(string teamKey, string[] roles, AccessLevel? level, TemporaryConsent temporary = null)
         => _teams[teamKey] = _teams[teamKey] with { ConsentedRoles = roles, ConsentAccessLevel = level, TemporaryConsent = temporary };
 
