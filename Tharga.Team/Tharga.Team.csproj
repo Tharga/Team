@@ -52,6 +52,7 @@
     -->
     <InternalsVisibleTo Include="Tharga.Team.Service" />
     <InternalsVisibleTo Include="Tharga.Team.Blazor" />
+    <InternalsVisibleTo Include="Tharga.Team.MongoDB" />
     <InternalsVisibleTo Include="Tharga.Team.Service.Tests" />
     <InternalsVisibleTo Include="Tharga.Team.Blazor.Tests" />
     <InternalsVisibleTo Include="Tharga.Team.MongoDB.Tests" />

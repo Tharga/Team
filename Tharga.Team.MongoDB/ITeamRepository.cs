@@ -48,6 +48,15 @@ public interface ITeamRepository<TTeamEntity, TMember> : IRepository
     Task RenameAsync(string teamKey, string name);
     Task SetIconAsync(string teamKey, string reference);
     Task SetLastSeenAsync(string teamKey, string userKey, DateTime utcNow);
+    /// <summary>
+    /// Adds <paramref name="member"/>, an invitation on the invitation path, unless the team is deleted, already has a row
+    /// with the member's key, or already has an open invitation to the same address.
+    /// </summary>
+    /// <remarks>
+    /// The built-in repository makes those conditions part of the one write, so two overlapping adds of the same person
+    /// leave one row (Tharga/Team#641). A repository of your own should do the same: checked by reading first, the two
+    /// adds both see the person missing and both add. A refused add is not an error; the person is already there.
+    /// </remarks>
     Task AddMemberAsync(string teamKey, TMember member);
 
     /// <summary>

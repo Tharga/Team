@@ -13,7 +13,19 @@ public abstract record TeamEntityBase<TTeamMemberModel> : EntityBase, ITeam<TTea
     public string Icon { get; init; }
 
     public required string Name { get; init; }
-    public TTeamMemberModel[] Members { get; init; }
+
+    private readonly TTeamMemberModel[] _members;
+
+    /// <summary>The team's member rows, one per member key.</summary>
+    /// <remarks>
+    /// Rows sharing a key are read as the first of them (Tharga/Team#641), so a team stored with one person twice, from
+    /// two adds that overlapped before the add checked itself, no longer breaks the readers that key members by key.
+    /// </remarks>
+    public TTeamMemberModel[] Members
+    {
+        get => _members;
+        init => _members = TeamMemberRows.FirstPerKey(value);
+    }
 
     [BsonIgnoreIfNull]
     public string[] ConsentedRoles { get; init; }
