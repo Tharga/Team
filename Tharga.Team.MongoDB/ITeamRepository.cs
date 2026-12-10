@@ -49,6 +49,29 @@ public interface ITeamRepository<TTeamEntity, TMember> : IRepository
     Task SetIconAsync(string teamKey, string reference);
     Task SetLastSeenAsync(string teamKey, string userKey, DateTime utcNow);
     Task AddMemberAsync(string teamKey, TMember member);
+
+    /// <summary>
+    /// Adds <paramref name="member"/> unless the team is deleted or already has a row with the member's key, as one write
+    /// that checks both. False when refused, including when no team has the key.
+    /// </summary>
+    /// <remarks>
+    /// Backs an operator adding an existing user directly (Tharga/Team#645). The condition is part of the write, so two
+    /// adds of one person at once leave one row rather than two (Tharga/Team#641). No default implementation: a
+    /// repository of your own decides how its store makes the check and the add one operation.
+    /// </remarks>
+    Task<bool> AddMemberUnlessPresentAsync(string teamKey, TMember member);
+
+    /// <summary>
+    /// Turns the invitation holding <paramref name="inviteKey"/> into an accepted membership of <paramref name="userKey"/>
+    /// at <paramref name="accessLevel"/> with <paramref name="tenantRoles"/>, clearing its invitation and invited name.
+    /// Refused, returning false, when the team is deleted, holds no such invitation, or has another row with the user's
+    /// key; the invitation's own row may already carry it, as a declined one does.
+    /// </summary>
+    /// <remarks>
+    /// Backs an operator adding someone who already had an invitation on the team, so the team keeps one row for them
+    /// (Tharga/Team#645). One write, like <see cref="AddMemberUnlessPresentAsync"/>, and no default implementation.
+    /// </remarks>
+    Task<bool> AcceptInvitationAsMemberAsync(string teamKey, string inviteKey, string userKey, AccessLevel accessLevel, string[] tenantRoles);
     Task RemoveMemberAsync(string teamKey, string userKey);
     Task SetMemberRoleAsync(string teamKey, string userKey, AccessLevel accessLevel);
     /// <summary>

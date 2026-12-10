@@ -23,12 +23,18 @@ Branch: `feature/645-operator-add-member` (from `master` at 4.18.0).
 - [x] 5. **Audit.** Action `add-member`, target the user, metadata member key, level, roles and
       `member.frominvitation` (new `AuditMetadataKeys.MemberFromInvitation`). A refusal is an unsuccessful entry whose
       error is the outcome's name. 10 tests in `AddUserAsMemberAuditTests`.
-- [~] 6. **MongoDB store.** `ITeamRepository.AddMemberUnlessPresentAsync` and `AcceptInvitationAsMemberAsync`,
-      `TeamRepository` with the conditions in the filters, `TeamServiceRepositoryBase` override. Filter tests and a
-      database test.
-- [ ] 7. **Completeness check.** Report the seam when `teams:add-member` is grantable and the host store has not
-      implemented it.
-- [ ] 8. **UI.** "Add to team" on each user's row in the Users view, with a dialog to pick team, level and roles;
+- [x] 6. **MongoDB store.** `ITeamRepository.AddMemberUnlessPresentAsync` (a `$push` filtered on a live team with no
+      row for the key) and `AcceptInvitationAsMemberAsync` (a positional `$set` of the invitation's row, filtered on the
+      code and on no other row for the key; the driver renders both array conditions under one `Members` key). Both
+      abstract. `TeamServiceRepositoryBase` builds a new row with the host's `CreateTeamMember` (level only) and sets
+      the membership fields over it. No real-database tests exist in this repo, so rendered filters and updates are
+      asserted, as for the owner guards: 5 in `TeamRepositoryDirectAddTests`, 3 in `DirectAddStoreTests`. The one
+      hand-written `ITeamRepository` fake got the two members.
+- [x] 7. **Completeness check.** Reported when a **system role maps** `teams:add-member`. Not on registration, since
+      the toolkit registers the scope itself and every host on `TeamServiceBase` would be reported at every start.
+      New `TeamServiceCompleteness.Find` overload with `addMemberReachable`. 4 tests in
+      `AddMemberCompletenessCheckTests`, 1 in `TeamServiceCompletenessTests`.
+- [~] 8. **UI.** "Add to team" on each user's row in the Users view, with a dialog to pick team, level and roles;
       text keys; bUnit tests.
 - [ ] 9. **Version.** `MAJOR_MINOR` 4.19 in `build.yml`, with the note.
 - [ ] 10. **Docs.** `docs/articles/user-management.md` and the package READMEs.

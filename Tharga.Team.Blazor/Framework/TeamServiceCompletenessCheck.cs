@@ -69,12 +69,13 @@ internal sealed class TeamServiceCompletenessCheck(
 
     /// <summary>
     /// Storage extension points the host has not implemented but can reach — the cross-team listing behind
-    /// <see cref="SystemTeamScopes.Read"/> when the scope is grantable, and the invitation lookup behind every
-    /// short invitation link. Null when there is nothing to say.
+    /// <see cref="SystemTeamScopes.Read"/> when the scope is grantable, the invitation lookup behind every
+    /// short invitation link, the address lookup when invitations are matched by email, and the direct add behind
+    /// <see cref="SystemTeamScopes.AddMember"/> when a role maps it. Null when there is nothing to say.
     /// </summary>
     private string DescribeUnreachableGaps(IServiceProvider sp)
     {
-        var gaps = TeamServiceCompleteness.Find(teamServiceType, IsTeamsReadReachable(sp), IsInvitationMatchingOn(sp));
+        var gaps = TeamServiceCompleteness.Find(teamServiceType, IsTeamsReadReachable(sp), IsInvitationMatchingOn(sp), IsMappedToASystemRole(sp, SystemTeamScopes.AddMember));
         if (gaps.Count == 0) return null;
 
         var detail = string.Join(Environment.NewLine, gaps.Select(g => $"  - {g}"));
@@ -90,13 +91,19 @@ internal sealed class TeamServiceCompletenessCheck(
     /// </summary>
     private static bool IsTeamsReadReachable(IServiceProvider sp)
     {
-        var byRole = (sp.GetService<ISystemRoleRegistry>() as SystemRoleRegistry)?.All.Values
-            .Any(scopes => scopes.Contains(SystemTeamScopes.Read, StringComparer.Ordinal)) ?? false;
         var byKey = sp.GetService<ISystemScopeRegistry>()?.All
             .Any(d => d.Name == SystemTeamScopes.Read) ?? false;
 
-        return byRole || byKey;
+        return IsMappedToASystemRole(sp, SystemTeamScopes.Read) || byKey;
     }
+
+    /// <summary>
+    /// Whether a system role maps <paramref name="scope"/>. For a scope the toolkit registers itself, such as
+    /// <see cref="SystemTeamScopes.AddMember"/>, this is the only signal: its registration is always there.
+    /// </summary>
+    private static bool IsMappedToASystemRole(IServiceProvider sp, string scope)
+        => (sp.GetService<ISystemRoleRegistry>() as SystemRoleRegistry)?.All.Values
+            .Any(scopes => scopes.Contains(scope, StringComparer.Ordinal)) ?? false;
 
     private static bool IsInvitationMatchingOn(IServiceProvider sp)
         => sp.GetService<IOptions<InvitationOptions>>()?.Value?.VerifiedEMail != null;

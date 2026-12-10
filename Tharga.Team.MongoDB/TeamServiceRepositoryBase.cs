@@ -186,6 +186,31 @@ public abstract class TeamServiceRepositoryBase<TTeamEntity, TMember> : TeamServ
         await _teamRepository.AddMemberAsync(teamKey, memberModel);
     }
 
+    /// <inheritdoc />
+    /// <remarks>
+    /// A new row is built by <see cref="CreateTeamMember"/>, the factory an invitation uses, so a host's own member fields
+    /// are filled the same way. It is called with the level alone, no name or address, and what makes the row a membership
+    /// rather than an invitation is then set over what it returns.
+    /// </remarks>
+    protected override async Task<bool> AddAcceptedTeamMemberAsync(string teamKey, string userKey, AccessLevel accessLevel, string[] tenantRoles, string inviteKey)
+    {
+        if (inviteKey != null)
+            return await _teamRepository.AcceptInvitationAsMemberAsync(teamKey, inviteKey, userKey, accessLevel, tenantRoles);
+
+        var member = await CreateTeamMember(new InviteUserModel { AccessLevel = accessLevel });
+        member = member with
+        {
+            Key = userKey,
+            Name = null,
+            State = MembershipState.Member,
+            AccessLevel = accessLevel,
+            TenantRoles = tenantRoles,
+            Invitation = null
+        };
+
+        return await _teamRepository.AddMemberUnlessPresentAsync(teamKey, member);
+    }
+
     protected override Task RemoveTeamMemberAsync(string teamKey, string userKey)
     {
         return _teamRepository.RemoveMemberAsync(teamKey, userKey);
