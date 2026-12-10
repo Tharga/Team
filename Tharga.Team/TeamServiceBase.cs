@@ -220,6 +220,35 @@ public abstract class TeamServiceBase : ITeamService
         return true;
     }
 
+    /// <summary>
+    /// Makes <paramref name="userKey"/> an accepted member at <paramref name="accessLevel"/> with
+    /// <paramref name="tenantRoles"/>, as one write that checks the rules itself. False when the write was refused.
+    /// </summary>
+    /// <param name="teamKey">The team.</param>
+    /// <param name="userKey">The user becoming a member; the row's key.</param>
+    /// <param name="accessLevel">Never <see cref="AccessLevel.Owner"/>.</param>
+    /// <param name="tenantRoles">The member's roles; never null.</param>
+    /// <param name="inviteKey">
+    /// The code of an invitation of this person's on the team, open or declined, to turn into the membership: its row
+    /// takes the user's key, the level and the roles, becomes a member, and loses its invitation and its invited name.
+    /// Null to add a new row.
+    /// </param>
+    /// <remarks>
+    /// <b>The write refuses, rather than adds, when the team is gone or deleted, or when any row other than the
+    /// invitation being turned has this user's key.</b> Checked in the same write, two operators adding the same person
+    /// at once cannot both succeed, and a team never holds one person twice (Tharga/Team#641). Return false for a
+    /// refusal; <see cref="AddUserAsMemberAsync"/> reads the team again to say why.
+    /// <para>
+    /// Virtual with a throwing body rather than abstract, so a host deriving from this class keeps compiling; the
+    /// <see cref="SetTeamMemberSuspendedAsync"/> pattern. A startup check names this member when
+    /// <see cref="SystemTeamScopes.AddMember"/> can be granted and it has not been overridden.
+    /// </para>
+    /// </remarks>
+    protected virtual Task<bool> AddAcceptedTeamMemberAsync(string teamKey, string userKey, AccessLevel accessLevel, string[] tenantRoles, string inviteKey)
+        => throw new NotSupportedException(
+            $"'{GetType().Name}' does not implement {nameof(AddAcceptedTeamMemberAsync)}. Implement it to support adding " +
+            $"an existing user to a team directly (the '{SystemTeamScopes.AddMember}' system scope).");
+
     protected abstract Task SetTeamConsentInternalAsync(string teamKey, string[] consentedRoles, AccessLevel? accessLevel);
 
     /// <summary>
@@ -1094,6 +1123,74 @@ public abstract class TeamServiceBase : ITeamService
         TeamsListChangedEvent?.Invoke(this, new TeamsListChangedEventArgs());
 
         return new SetOwnerResult(true, demoted.Select(x => x.Key).ToArray());
+    }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// Who may call it, <see cref="SystemTeamScopes.AddMember"/> with <see cref="SystemUserScopes.Manage"/>, is enforced
+    /// by <c>AuthorizationTeamServiceDecorator</c>. The rules here are the ones the add itself must satisfy, and the
+    /// store checks the membership rule again in its write (<see cref="AddAcceptedTeamMemberAsync"/>).
+    /// </remarks>
+    public async Task<AddMemberResult> AddUserAsMemberAsync(string teamKey, string userKey, AccessLevel accessLevel, string[] tenantRoles = null)
+    {
+        if (accessLevel == AccessLevel.Owner) return new AddMemberResult(AddMemberOutcome.OwnerNotAllowed);
+
+        var team = await GetTeamAsync(teamKey);
+        if (team == null || team.IsDeleted) return new AddMemberResult(AddMemberOutcome.TeamNotFound);
+
+        var user = string.IsNullOrEmpty(userKey) ? null : await _userService.GetUserByKeyAsync(userKey);
+        if (user == null) return new AddMemberResult(AddMemberOutcome.UserNotFound);
+        if (user.DisabledAt != null) return new AddMemberResult(AddMemberOutcome.UserDisabled);
+
+        var members = await GetMembersAsync(teamKey).ToArrayAsync();
+        if (members.Any(x => IsMembershipOf(x, userKey))) return new AddMemberResult(AddMemberOutcome.AlreadyMember);
+
+        var invitation = InvitationOf(members, user);
+
+        if (!await AddAcceptedTeamMemberAsync(teamKey, userKey, accessLevel, tenantRoles ?? [], invitation?.Invitation?.InviteKey))
+            return await RefusedAddAsync(teamKey, userKey);
+
+        if (!string.IsNullOrWhiteSpace(invitation?.Name))
+            await _userService.SeedUserNameAsync(userKey, invitation.Name);
+
+        await _cache.RemoveMemberAsync(teamKey, userKey);
+        TeamsListChangedEvent?.Invoke(this, new TeamsListChangedEventArgs());
+
+        return new AddMemberResult(AddMemberOutcome.Added, invitation != null);
+    }
+
+    /// <summary>A row with this user's key that is not an invitation, open or declined: a membership, suspended or not.</summary>
+    private static bool IsMembershipOf(ITeamMember member, string userKey)
+        => member.Key == userKey && member.State is not (MembershipState.Invited or MembershipState.Rejected);
+
+    /// <summary>
+    /// The invitation of this person's that the membership is made from, or null: one they declined, which carries their
+    /// key, or else one still open to their address. Only rows with an invitation code qualify, since the code is what
+    /// the store's write finds the row by.
+    /// </summary>
+    private static ITeamMember InvitationOf(IEnumerable<ITeamMember> members, IUser user)
+    {
+        var invitations = members.Where(x => !string.IsNullOrEmpty(x.Invitation?.InviteKey)).ToArray();
+        var address = user.EMail?.Trim();
+
+        return invitations.FirstOrDefault(x => x.Key == user.Key)
+               ?? (string.IsNullOrEmpty(address)
+                   ? null
+                   : invitations.FirstOrDefault(x =>
+                       x.State == MembershipState.Invited &&
+                       string.Equals(x.Invitation.EMail?.Trim(), address, StringComparison.OrdinalIgnoreCase)));
+    }
+
+    /// <summary>Why the store refused a direct add, read back from the team as it stands now.</summary>
+    private async Task<AddMemberResult> RefusedAddAsync(string teamKey, string userKey)
+    {
+        var team = await GetTeamAsync(teamKey);
+        if (team == null || team.IsDeleted) return new AddMemberResult(AddMemberOutcome.TeamNotFound);
+
+        if (await GetMembersAsync(teamKey).AnyAsync(x => IsMembershipOf(x, userKey)))
+            return new AddMemberResult(AddMemberOutcome.AlreadyMember);
+
+        throw new InvalidOperationException($"User '{userKey}' could not be added to team '{teamKey}' because the team changed meanwhile. Try again.");
     }
 
     public async Task TransferOwnershipAsync<TMember>(string teamKey, string newOwnerUserKey) where TMember : ITeamMember

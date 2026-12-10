@@ -148,6 +148,7 @@ public class TeamManagementService<TMember> : ITeamManagementService, ITeamLifec
     public Task SetInvitationResponseAsync(string teamKey, string userKey, string inviteCode, bool accept) => _inner.SetInvitationResponseAsync(teamKey, userKey, inviteCode, accept);
     public Task SetTeamConsentAsync(string teamKey, string[] consentedRoles, AccessLevel? accessLevel = null) => _inner.SetTeamConsentAsync(teamKey, consentedRoles, accessLevel);
     public Task<SetOwnerResult> SetOwnerAsync(string teamKey, string newOwnerUserKey) => _inner.SetOwnerAsync<TMember>(teamKey, newOwnerUserKey);
+    public Task<AddMemberResult> AddUserAsMemberAsync(string teamKey, string userKey, AccessLevel accessLevel, string[] tenantRoles = null) => _inner.AddUserAsMemberAsync(teamKey, userKey, accessLevel, tenantRoles);
 
     /// <inheritdoc />
     public Task<TeamAccessRequest> RequestTeamAccessAsync(string teamKey, AccessLevel accessLevel, TimeSpan? duration, string message)

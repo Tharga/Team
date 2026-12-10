@@ -228,6 +228,14 @@ public interface ITeamService
     /// </para>
     /// </remarks>
     Task<SetOwnerResult> SetOwnerAsync<TMember>(string teamKey, string newOwnerUserKey) where TMember : ITeamMember;
+
+    /// <inheritdoc cref="ITeamManagementService.AddUserAsMemberAsync"/>
+    /// <remarks>
+    /// <b>No default implementation.</b> A decorator of your own must forward it. A store of your own deriving
+    /// <see cref="TeamServiceBase"/> overrides <c>AddAcceptedTeamMemberAsync</c>, and a startup check names it when the
+    /// scope can be granted and it has not been.
+    /// </remarks>
+    Task<AddMemberResult> AddUserAsMemberAsync(string teamKey, string userKey, AccessLevel accessLevel, string[] tenantRoles = null);
     Task SetTeamConsentAsync(string teamKey, string[] consentedRoles, AccessLevel? accessLevel = null);
 
     /// <summary>
