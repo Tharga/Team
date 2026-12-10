@@ -14,11 +14,14 @@ Branch: `fix/641-member-added-twice` (from `master` at the #645 merge, 4.19).
       `Tharga.Team.MongoDB`), used by the `TeamEntityBase.Members` init accessor and by `TeamServiceBase`'s roster read.
       4 tests in `TeamEntityDuplicateMemberTests` (one a BSON round trip through the driver), 2 in
       `DuplicateMemberRosterTests`. Full suite: 20,050 passed.
-- [~] 4. **Docs.** `ITeamRepository` remarks; the MongoDB README; release notes in the PR.
-- [ ] 5. **Verify and close out.** Clean build, full suite on both targets, `plan/` removed, PR.
+- [x] 4. **Docs.** `ITeamRepository.AddMemberAsync` remarks; the implementation guide's *Writing your own store?* note;
+      the MongoDB README. Release notes go in the PR.
+- [~] 5. **Verify and close out.** Waiting for the user's word to push and open the PR.
 
 ## Notes
 
+- A patch: no new public API. `TeamMemberRows` is internal; `ITeamRepository` keeps its signatures.
+
 ## Last session
 
-2026-12-10: plan written, decisions in `feature.md`. Next: step 2.
+2026-12-10: fix and docs committed. Next: clean build, then push and PR on the user's word.

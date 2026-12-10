@@ -1173,6 +1173,15 @@ public class MyTeamService : TeamServiceRepositoryBase<TeamEntity, TeamMember>
 > did before, so nothing breaks, but the overlap remains possible. A refused call fails with the same message as
 > the existing check (changed after 4.2, Tharga/Team#342).
 >
+> **Adding a member checks itself too.** Two overlapping adds of the same person each read the team, each see the
+> person missing, and each add, leaving the team with that person twice: every reader that keys members by key then
+> fails. Tharga.Team.MongoDB's `ITeamRepository.AddMemberAsync` is therefore one `$push` that matches only while the
+> team is live, has no row with the member's key, and, for an invitation, has no open invitation to the same address.
+> A second add matches nothing and changes nothing. A replacement `ITeamRepository` should put the same conditions
+> in its write. A team already stored with someone twice is read as one row per key, the first, both by the MongoDB
+> team entity and by `TeamServiceBase`'s roster read; removing the member drops every row (changed in 4.19,
+> Tharga/Team#641).
+>
 > **A rule of your own on transfers**, such as how often a team may change hands, goes in an override of
 > `TransferTeamOwnershipAsync` that throws `InvalidOperationException` with a message meant for the person
 > transferring. The team menu shows that message as the error (Tharga/Team#629). Do not return false for it:
