@@ -299,6 +299,11 @@ o.ConfigureSystemRoles = roles =>
 not on the grid. All three must be **system** grants — a scope of the same name registered at an access
 level produces a different claim type and never satisfies these checks.
 
+**Adding a user to a team directly** is the *Add to team* action on a user's row in `UsersView` → Users (4.19). It
+needs `users:manage` and `teams:add-member`, and `teams:read` for the list of teams to choose from. The user becomes a
+member straight away, with no invitation, at the level and roles chosen; an invitation they already had to the team
+becomes the membership. See *Adding a user to a team directly* in the user management guide.
+
 Deleting a **user** requires `users:manage` alone; there is no `users:delete`. That is the wider
 privilege of the two — it removes the user from every team and can optionally delete the directory
 account organization-wide — so map `users:manage` only to a role you would trust with that.
