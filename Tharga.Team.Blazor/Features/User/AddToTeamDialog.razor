@@ -1,0 +1,150 @@
+@using Microsoft.Extensions.DependencyInjection
+@using Tharga.Team
+@using Tharga.Team.Blazor.Framework
+@inject ITeamManagementService TeamManagementService
+@inject IServiceProvider ServiceProvider
+@inject DialogService DialogService
+@inject IThargaTextProvider TextProvider
+@inject Microsoft.Extensions.Options.IOptions<ThargaBlazorOptions> BlazorOptions
+
+<RadzenStack Orientation="Orientation.Vertical" JustifyContent="JustifyContent.SpaceBetween" Style="height: 100%;">
+    <RadzenStack Orientation="Orientation.Vertical" Gap="0.75rem">
+        <RadzenText TextStyle="TextStyle.Body2" class="rz-m-0">@_text.Format(AddToTeamDialogText.Prompt, UserName)</RadzenText>
+
+        @if (_teams.Length == 0)
+        {
+            <RadzenAlert AlertStyle="AlertStyle.Warning" ShowIcon="true" Variant="Variant.Flat" AllowClose="false" data-no-teams>
+                @_text.Format(AddToTeamDialogText.NoTeams, UserName)
+            </RadzenAlert>
+        }
+        else
+        {
+            <RadzenStack Orientation="Orientation.Vertical" Gap="0.25rem">
+                <RadzenLabel Text="@_text[AddToTeamDialogText.Team]" Component="@TeamField" />
+                <RadzenDropDown TValue="string" Value="@_teamKey" ValueChanged="@ChooseTeamAsync" Data="@_teams" TextProperty="@nameof(ITeam.Name)"
+                                ValueProperty="@nameof(ITeam.Key)" Name="@TeamField" AllowFiltering="true"
+                                FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" Style="width: 100%;" />
+            </RadzenStack>
+
+            <RadzenStack Orientation="Orientation.Vertical" Gap="0.25rem">
+                <RadzenLabel Text="@_text[AddToTeamDialogText.AccessLevel]" Component="@LevelField" />
+                <RadzenDropDown TValue="AccessLevel" @bind-Value="@_level" Data="@_levels" Name="@LevelField" Style="width: 100%;" />
+            </RadzenStack>
+
+            @if (_roles.Count > 0)
+            {
+                <RadzenStack Orientation="Orientation.Vertical" Gap="0.25rem" data-roles>
+                    <RadzenText TextStyle="TextStyle.Caption" class="rz-m-0">@_text[AddToTeamDialogText.Roles]</RadzenText>
+                    <RoleEditor Roles="@_roles" Selected="@_selectedRoles" SelectedChanged="@ChooseRoles" Style="width: 100%;" />
+                </RadzenStack>
+            }
+
+            <RadzenAlert AlertStyle="AlertStyle.Info" ShowIcon="true" Variant="Variant.Flat" AllowClose="false">
+                @_text[AddToTeamDialogText.Consequence]
+            </RadzenAlert>
+        }
+
+        <span class="validation-message" data-error>@_error</span>
+    </RadzenStack>
+
+    <RadzenStack Orientation="Orientation.Horizontal" JustifyContent="JustifyContent.End">
+        <RadzenButton Text="@_text[AddToTeamDialogText.Ok]" ButtonStyle="ButtonStyle.Primary" Disabled="@(_busy || _teamKey == null)" Click="@AddAsync" data-add />
+        <CancelButton Click="@CloseAsync" />
+    </RadzenStack>
+</RadzenStack>
+
+@code {
+    /// <summary>The user being added.</summary>
+    [Parameter] public string UserKey { get; set; }
+
+    /// <summary>The user's name or address, for the prompt and the refusals.</summary>
+    [Parameter] public string UserName { get; set; }
+
+    /// <summary>The teams to choose from. Those in <see cref="MemberOf"/> are left out.</summary>
+    [Parameter] public IReadOnlyList<ITeam> Teams { get; set; } = [];
+
+    /// <summary>The keys of the teams the user is already a member of.</summary>
+    [Parameter] public IReadOnlyCollection<string> MemberOf { get; set; } = [];
+
+    /// <summary>What the dialog closes with when the user was added; it closes with null otherwise.</summary>
+    /// <param name="TeamName">The team the user was added to.</param>
+    /// <param name="FromInvitation">Whether an invitation the user had to it became the membership.</param>
+    public sealed record Added(string TeamName, bool FromInvitation);
+
+    internal const string TeamField = "addToTeam-team";
+    internal const string LevelField = "addToTeam-level";
+
+    private TextSet _text = TextSet.Empty;
+    private ITeam[] _teams = [];
+    private AccessLevel[] _levels = [];
+    private AccessLevel _level = AccessLevel.User;
+    private string _teamKey;
+    private IReadOnlyList<TenantRoleDefinition> _roles = [];
+    private IReadOnlyCollection<string> _selectedRoles = [];
+    private bool _busy;
+    private string _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _text = await TextProvider.ResolveAsync(AddToTeamDialogText.All);
+
+        var memberOf = new HashSet<string>(MemberOf ?? [], StringComparer.Ordinal);
+        _teams = [.. (Teams ?? []).Where(x => !memberOf.Contains(x.Key)).OrderBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase)];
+
+        _levels = AccessLevelVisibility.Apply(AccessLevelVisibility.Member, BlazorOptions.Value.HiddenAccessLevels);
+        if (_levels.Length > 0 && !_levels.Contains(_level)) _level = _levels[0];
+    }
+
+    private async Task ChooseTeamAsync(string teamKey)
+    {
+        _teamKey = teamKey;
+        _selectedRoles = [];
+        _roles = await TeamRoleOffer.VisibleAsync(_teams.FirstOrDefault(x => x.Key == teamKey),
+            ServiceProvider.GetService<ITenantRoleRegistry>()?.All ?? [],
+            ServiceProvider.GetService<IServiceProviderIsService>()?.IsService(typeof(ITenantRoleService)) == true,
+            ServiceProvider.GetService<ITenantRoleVisibilityProvider>());
+    }
+
+    private void ChooseRoles(string[] roles) => _selectedRoles = roles ?? [];
+
+    private async Task AddAsync()
+    {
+        _busy = true;
+        _error = null;
+        try
+        {
+            var result = await TeamManagementService.AddUserAsMemberAsync(_teamKey, UserKey, _level, [.. _selectedRoles]);
+            if (result.Added)
+            {
+                DialogService.Close(new Added(_teams.First(x => x.Key == _teamKey).Name, result.FromInvitation));
+                return;
+            }
+
+            _error = Refusal(result.Outcome);
+        }
+        catch (Exception e)
+        {
+            _error = _text.Format(AddToTeamDialogText.Failed, e.Message);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private string Refusal(AddMemberOutcome outcome) => outcome switch
+    {
+        AddMemberOutcome.TeamNotFound => _text[AddToTeamDialogText.TeamNotFound],
+        AddMemberOutcome.UserNotFound => _text[AddToTeamDialogText.UserNotFound],
+        AddMemberOutcome.UserDisabled => _text[AddToTeamDialogText.UserDisabled],
+        AddMemberOutcome.AlreadyMember => _text.Format(AddToTeamDialogText.AlreadyMember, UserName),
+        AddMemberOutcome.OwnerNotAllowed => _text[AddToTeamDialogText.OwnerNotAllowed],
+        _ => _text.Format(AddToTeamDialogText.Failed, outcome)
+    };
+
+    private Task CloseAsync()
+    {
+        DialogService.Close(null);
+        return Task.CompletedTask;
+    }
+}

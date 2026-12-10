@@ -169,6 +169,10 @@ else if (_loaded)
                                 {
                                     <RadzenSplitButtonItem Text="@_text[UsersListViewText.ActionSystemRoles]" Value="@SystemRolesAction" Icon="admin_panel_settings" />
                                 }
+                                @if (UserAdminGate.CanAddToTeam(_hasAddMember, _canAdminister, _canSeeAllTeams, context.IsDisabled))
+                                {
+                                    <RadzenSplitButtonItem Text="@_text[UsersListViewText.ActionAddToTeam]" Value="@AddToTeamAction" Icon="group_add" />
+                                }
                                 @if (UserAdminGate.CanReadAudit(ShowAuditLogButton, _canReadAudit))
                                 {
                                     <RadzenSplitButtonItem Text="@_text[UsersListViewText.ActionAuditLog]" Value="@AuditAction" Icon="manage_search" />
@@ -320,6 +324,9 @@ else
     private const string DisableAction = "disable";
     private const string EnableAction = "enable";
     private const string SystemRolesAction = "system-roles";
+    private const string AddToTeamAction = "add-to-team";
+
+    private bool _hasAddMember;
 
     private string _currentUserKey;
     private bool _directoryIdStored;
@@ -392,6 +399,7 @@ else
 
         var directoryRegistered = ServiceProvider.GetService<IUserDirectoryService>() is { IsConfigured: true };
         _canSeeAllTeams = TeamVisibility.CanSeeAllTeams(caller);
+        _hasAddMember = TeamScopeGate.HasSystemScope(caller, SystemTeamScopes.AddMember);
         _canAdminister = UserAdminGate.CanAdministerUsers(hasUsersManage);
         _showDirectory = UserAdminGate.ShowDirectoryFeatures(hasUsersManage, directoryRegistered);
         _writeNameToDirectory = BlazorOptions.Value.WriteNameToDirectory;
@@ -679,6 +687,32 @@ else
         StateHasChanged();
     }
 
+    /// <summary>
+    /// Adds the user to a team directly (Tharga/Team#645). The dialog makes the call and shows a refusal itself; this reloads the list once someone
+    /// was added, so the user's team count and memberships are current.
+    /// </summary>
+    private async Task AddToTeamAsync(UserViewModel user)
+    {
+        var name = user.Name ?? user.EMail;
+        var memberOf = (user.Teams ?? []).Where(x => x.State is null or MembershipState.Member).Select(x => x.TeamKey).ToArray();
+
+        var added = await DialogService.OpenAsync<AddToTeamDialog>(_text.Format(UsersListViewText.AddToTeamTitle, name),
+            new Dictionary<string, object>
+            {
+                { nameof(AddToTeamDialog.UserKey), user.Key },
+                { nameof(AddToTeamDialog.UserName), name },
+                { nameof(AddToTeamDialog.Teams), _teams.Cast<ITeam>().ToArray() },
+                { nameof(AddToTeamDialog.MemberOf), memberOf }
+            },
+            new DialogOptions { Width = "560px", Resizable = true });
+
+        if (added is not AddToTeamDialog.Added done) return;
+
+        NotificationService.Notify(NotificationSeverity.Success, _text[UsersListViewText.AddedToTeamTitle],
+            _text.Format(done.FromInvitation ? UsersListViewText.AddedToTeamFromInvitationDetail : UsersListViewText.AddedToTeamDetail, name, done.TeamName));
+        await LoadDataAsync();
+    }
+
     private void BuildViewModels()
     {
         var teamLookup = _teams
@@ -765,6 +799,9 @@ else
                 break;
             case SystemRolesAction:
                 await EditSystemRolesAsync(user);
+                break;
+            case AddToTeamAction:
+                await AddToTeamAsync(user);
                 break;
             default:
                 await ActionInvoked.InvokeAsync(new UserRowAction(item.Value, user));

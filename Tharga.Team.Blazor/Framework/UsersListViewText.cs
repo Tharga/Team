@@ -202,6 +202,21 @@ public static class UsersListViewText
     /// <summary>The tooltip of the badge naming a system role assigned in the application.</summary>
     public static readonly TextKey SystemRoleBadgeHint = new("team.usersList.systemRoleBadgeHint", "A system role assigned in the application");
 
+    /// <summary>The row action adding the user to a team directly (Tharga/Team#645).</summary>
+    public static readonly TextKey ActionAddToTeam = new("team.usersList.actionAddToTeam", "Add to team");
+
+    /// <summary><c>{0}</c> is the user's name or email.</summary>
+    public static readonly TextKey AddToTeamTitle = new("team.usersList.addToTeamTitle", "Add to team — {0}");
+
+    public static readonly TextKey AddedToTeamTitle = new("team.usersList.addedToTeamTitle", "Added to team");
+
+    /// <summary><c>{0}</c> is the user's name or email, <c>{1}</c> the team's name.</summary>
+    public static readonly TextKey AddedToTeamDetail = new("team.usersList.addedToTeamDetail", "{0} is now a member of {1}.");
+
+    /// <summary><c>{0}</c> is the user's name or email, <c>{1}</c> the team's name.</summary>
+    public static readonly TextKey AddedToTeamFromInvitationDetail = new("team.usersList.addedToTeamFromInvitationDetail",
+        "{0} is now a member of {1}. The invitation they had to it no longer works.");
+
     /// <summary>Every key here, for the component building its <see cref="TextSet"/>.</summary>
     public static readonly TextKey[] All =
     [
@@ -221,6 +236,7 @@ public static class UsersListViewText
         DirectoryDeleteIncomplete, UserDeleted, DeleteFailed, RemovedFromOneTeam, RemovedFromManyTeams,
         RemovedFromOneTeamAndDirectory, RemovedFromManyTeamsAndDirectory, PagingSummary, BadgeNameDiffers, NameDiffersTooltip, NameDiffersPlaceholderTooltip,
         NameTakenFromDirectory, NameWrittenToDirectory, BadgeSameEmail, SameEmailTooltip, ActionLinkIdentity, LinkIdentityTitle, IdentityLinkedTitle, IdentityLinkedDetail,
-        ActionSystemRoles, SystemRolesTitle, SystemRoleBadgeHint
+        ActionSystemRoles, SystemRolesTitle, SystemRoleBadgeHint,
+        ActionAddToTeam, AddToTeamTitle, AddedToTeamTitle, AddedToTeamDetail, AddedToTeamFromInvitationDetail
     ];
 }

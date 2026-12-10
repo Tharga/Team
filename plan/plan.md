@@ -34,9 +34,13 @@ Branch: `feature/645-operator-add-member` (from `master` at 4.18.0).
       the toolkit registers the scope itself and every host on `TeamServiceBase` would be reported at every start.
       New `TeamServiceCompleteness.Find` overload with `addMemberReachable`. 4 tests in
       `AddMemberCompletenessCheckTests`, 1 in `TeamServiceCompletenessTests`.
-- [~] 8. **UI.** "Add to team" on each user's row in the Users view, with a dialog to pick team, level and roles;
-      text keys; bUnit tests.
-- [ ] 9. **Version.** `MAJOR_MINOR` 4.19 in `build.yml`, with the note.
+- [x] 8. **UI.** `AddToTeamDialog` (team, level, roles; OK; refusals shown in place) opened from a new "Add to team"
+      row action in `UsersListView`. Shown by `UserAdminGate.CanAddToTeam`: `teams:add-member`, `users:manage`,
+      `teams:read` (the list of teams to choose from) and not for a disabled user. The roles a team offers moved from
+      `TeamViewContext` to `Framework/TeamRoleOffer`, so the team page and the dialog offer the same ones. Text keys in
+      `AddToTeamDialogText` and five new in `UsersListViewText`; the dialog is in `TextCoverageTests.Migrated`. The
+      confirming button says OK, like the invite dialog. 13 bUnit tests, 4 for `TeamRoleOffer`, 5 gate cases.
+- [~] 9. **Version.** `MAJOR_MINOR` 4.19 in `build.yml`, with the note.
 - [ ] 10. **Docs.** `docs/articles/user-management.md` and the package READMEs.
 - [ ] 11. **Verify and close out.** Clean build without warnings, full suite on both targets, `plan/` removed, PR.
 
