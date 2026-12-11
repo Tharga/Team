@@ -30,6 +30,15 @@ public record ThargaTeamOptions
     /// </summary>
     public string IconSettingsCollectionName { get; set; } = "IconSettings";
 
+    /// <summary>The default for <see cref="TeamIconSettingsCollectionName"/>.</summary>
+    public const string DefaultTeamIconSettingsCollectionName = "TeamIconSettings";
+
+    /// <summary>
+    /// Collection holding each team's own Gravatar choice (the built-in team icon settings store), one document per team
+    /// that made one. Default <c>TeamIconSettings</c>.
+    /// </summary>
+    public string TeamIconSettingsCollectionName { get; set; } = DefaultTeamIconSettingsCollectionName;
+
     /// <summary>
     /// Collection holding support cases and their transcripts. Default <c>SupportCase</c>.
     /// </summary>

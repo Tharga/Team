@@ -27,4 +27,19 @@ public class IconSettings
 
     /// <summary>Whether administrators (holders of <c>users:manage</c>) may upload an icon for a user.</summary>
     public bool AllowAdminUpload { get; set; } = true;
+
+    /// <summary>
+    /// Whether each team may choose for itself whether Gravatar is used, and in which style (<see cref="TeamIconSettings"/>).
+    /// Off by default, so every avatar follows <see cref="GravatarEnabled"/> and <see cref="GravatarStyle"/>, whatever a team saved.
+    /// </summary>
+    /// <remarks>
+    /// <b>Set in startup code only.</b> Unlike the other settings it is not stored and not offered on <c>IconSettingsView</c>:
+    /// Gravatar receives a hash of each user's e-mail address, so letting teams turn it on is a decision for the host's
+    /// privacy terms, made with a release rather than at runtime.
+    /// <para>
+    /// With it on, an avatar shown for a team follows that team's choice where it made one, and these values otherwise.
+    /// An avatar shown for no team, such as in a list across teams, always follows these values.
+    /// </para>
+    /// </remarks>
+    public bool AllowTeamOverride { get; set; }
 }
