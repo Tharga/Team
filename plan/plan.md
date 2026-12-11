@@ -28,8 +28,10 @@ Branch: `feature/648-user-menu-entries`
       `LoginDisplay` injected Radzen's `DialogService`, which a host on `AddThargaTeamBlazor` alone does not have
       (now resolved lazily, and the language entry hides with a logged warning without it); and the dialog's confirm
       button must say OK (`UserLanguageDialogText.Ok`, not Save). 20,280 passed, 0 warnings.
-- [~] 7. Docs: implementation guide section, Blazor README, root README if it lists the menu, 4.19 note.
-- [ ] 8. Push the branch for testing (after approval). Close-out on the user's word.
+- [x] 7. Docs: new "Theme and language in the profile menu" in the implementation guide (and the menu strings and
+      component table there), a short section of the same name in the root README, the `LoginDisplay` entry in the
+      Blazor README, and the 4.19 note in `build.yml` (4.19 is unreleased, so no version raise).
+- [~] 8. Push the branch for testing (after approval). Close-out on the user's word.
 
 ## Notes
 

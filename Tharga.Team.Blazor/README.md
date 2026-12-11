@@ -94,7 +94,7 @@ builder.Services.AddThargaTeamBlazor(o =>
 ```
 
 **UI components:**
-- `<LoginDisplay />` — profile menu with Gravatar when authenticated, login button when not. It renders `<SessionWatch />`, which does nothing until a session policy is registered.
+- `<LoginDisplay />` — profile menu with Gravatar when authenticated, login button when not. It renders `<SessionWatch />`, which does nothing until a session policy is registered. Since 4.19 it shows a dark-mode switch and a language choice (`UserLanguageDialog`) when the host registers `IUserThemeProvider` or `IUserLanguageProvider` with `o.Blazor.AddUserThemeProvider<T>()` / `AddUserLanguageProvider<T>()`; `ShowTheme` / `ShowLanguage` hide them, and `o.Blazor.UserMenu` sets whether "Follow the site's language" is offered and where the entries sit.
 - `<UserProfileView />` — displays the user's profile info and authentication claims.
 
 ### Roles and scope overrides from the row's menu

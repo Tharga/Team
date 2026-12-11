@@ -357,7 +357,7 @@ already does, and passes the resolved value to `CreateUserEntityAsync`.
 
 | Component | Namespace | Description |
 |-----------|-----------|-------------|
-| `<LoginDisplay />` | `Tharga.Team.Blazor.Features.Authentication` | Profile menu with Gravatar when authenticated, login button when not. Navigates to `/login`, `/logout`, and the profile/team pages — at `o.Blazor.ProfilePath` and `o.Blazor.TeamPath` if you mounted them somewhere other than `/profile` and `/team`. The Team item can be restricted to specific roles via `TeamMenuRoles`. |
+| `<LoginDisplay />` | `Tharga.Team.Blazor.Features.Authentication` | Profile menu with Gravatar when authenticated, login button when not. Navigates to `/login`, `/logout`, and the profile/team pages — at `o.Blazor.ProfilePath` and `o.Blazor.TeamPath` if you mounted them somewhere other than `/profile` and `/team`. The Team item can be restricted to specific roles via `TeamMenuRoles`. Shows a dark-mode switch and a language choice when their providers are registered ([Theme and language in the profile menu](#theme-and-language-in-the-profile-menu)); `ShowTheme` / `ShowLanguage` hide them. |
 | `<UserProfileView />` | `Tharga.Team.Blazor.Features.User` | The signed-in user's avatar, name and email, with inline editing of their own name, plus authentication claims in an expandable card. When access simulation is enabled it also renders `<AccessSimulationCard />` between the two — set `ShowAccessCard="false"` to place that yourself. |
 | `<AccessSimulationCard />` | `Tharga.Team.Blazor.Features.Simulation` | Expandable card offering **demo mode** and **view as another user**, plus the way out while either is active. Rendered by `UserProfileView` by default; draws nothing unless simulation is enabled and the caller can simulate. See [access simulation](access-simulation.md) |
 | `<AccessSimulationIndicator />` | `Tharga.Team.Blazor.Features.Simulation` | Optional compact **Access reduced** badge with a return button, for the header beside `<TeamSelector />`. Renders nothing unless a simulation is active, and nothing during demo mode. See [access simulation](access-simulation.md) |
@@ -385,7 +385,7 @@ Create a profile page:
 
 ### Localizing menu strings
 
-The profile menu (`LoginDisplay`) and `TeamSelector` strings — *User, Team, Logout, Login, Create Team, Loading…* — resolve through `IThargaTextProvider`. By default they return English; register your own provider to translate them, e.g. by bridging to your app's content/localization system. Each string is a `TextKey` that bundles a stable key with its English fallback, and the keys live in `TeamMenuText`:
+The profile menu (`LoginDisplay`) and `TeamSelector` strings — *User, Team, Logout, Login, Create Team, Loading…*, and *Dark mode* and *Language* where those entries are on — resolve through `IThargaTextProvider`. By default they return English; register your own provider to translate them, e.g. by bridging to your app's content/localization system. Each string is a `TextKey` that bundles a stable key with its English fallback, and the keys live in `TeamMenuText`:
 
 ```csharp
 public sealed class MyMenuText(IContentService content) : IThargaTextProvider
@@ -520,6 +520,67 @@ arrived by the other provenance.
 
 > **These gates control rendering, not access.** They hide a link the caller cannot use — the page behind it
 > must still gate itself. A hidden menu item is a courtesy, never a protection.
+
+### Theme and language in the profile menu
+
+`LoginDisplay` can carry a dark-mode switch and a language choice, so neither needs a separate button in the header.
+The toolkit owns neither the theme nor the localisation: you register a provider for each, and its entry shows while
+the provider is registered. With neither registered, the menu is unchanged.
+
+```csharp
+builder.AddThargaTeam(o =>
+{
+    o.Blazor.AddUserThemeProvider<MyThemeProvider>();
+    o.Blazor.AddUserLanguageProvider<MyLanguageProvider>();
+});
+```
+
+Both are registered scoped, so in Blazor Server one instance serves one circuit.
+
+**Theme.** `IUserThemeProvider.GetAsync` says whether the user sees the light or the dark theme (`UserTheme`), and
+`SetAsync` applies a change. The menu shows a switch with the current state, and a click flips it. Over Radzen's theme
+service:
+
+```csharp
+public sealed class MyThemeProvider(ThemeService themes) : IUserThemeProvider
+{
+    public Task<UserTheme> GetAsync() => Task.FromResult(
+        themes.Theme?.EndsWith("-dark", StringComparison.OrdinalIgnoreCase) == true ? UserTheme.Dark : UserTheme.Light);
+
+    public Task SetAsync(UserTheme theme)
+    {
+        themes.SetTheme(theme == UserTheme.Dark ? "material-dark" : "material");
+        return Task.CompletedTask;
+    }
+}
+```
+
+With `AddRadzenCookieThemeService` the stored theme is applied a moment after the circuit starts, which can be after
+the menu has asked; the sample's `SampleThemeProvider` reads the theme cookie itself so the switch is right from the
+first render.
+
+**Language.** `IUserLanguageProvider.GetAsync` returns `UserLanguageChoices`: the languages you offer
+(`UserLanguage(Code, Name)`), optionally the code of the site's language, and the user's own choice, null while they
+follow the site. The menu entry names the language in use, and a click opens `UserLanguageDialog`: **Follow the site's
+language** first, then your languages, with the current choice marked. `SetAsync(code)` applies a choice and
+`SetAsync(null)` means follow the site again. Where the choice is kept (a cookie, the user's profile) and how it takes
+effect, typically by reloading the page so a new culture applies, is up to you.
+
+A user's choice overrides the site's language for that user, also where the site or the team has fixed one. To hide
+the entry, return no languages. The dialog is a Radzen dialog, so the host needs `AddRadzenComponents()` and
+`<RadzenComponents />` in the layout, as for the toolkit's other dialogs; without them the entry stays hidden and a
+warning is logged. A host can also open the dialog from a button of its own,
+`DialogService.OpenAsync<UserLanguageDialog>(title)`; it closes with `true` when it applied a change.
+
+| Setting | Default | |
+|---|---|---|
+| `o.Blazor.UserMenu.OfferFollowSiteLanguage` | `true` | Offer "Follow the site's language" first. Turn it off where a user must pick a language of their own. |
+| `o.Blazor.UserMenu.Placement` | `BeforeHostItems` | Where the two entries sit relative to your `AddMenuItem` items. `AfterHostItems` puts them just above **Logout**. |
+| `<LoginDisplay ShowTheme="false" />`, `ShowLanguage="false"` | shown while the provider is registered | Hides an entry where its provider is registered for another use. |
+
+Every label goes through `IThargaTextProvider`: `TeamMenuText.DarkMode`, `TeamMenuText.Language` and
+`UserLanguageDialogText`. A provider that throws while reading hides its entry and logs a warning; the menu renders on
+every page, so it never fails because of one.
 
 ### Version notes
 
