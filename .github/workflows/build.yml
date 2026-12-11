@@ -74,6 +74,10 @@ env:
   # ITeamRepository.AddMemberUnlessPresentAsync and ITeamRepository.AcceptInvitationAsMemberAsync are new abstract members,
   # so a host's own implementation or decorator of any of them must add them. A host store deriving TeamServiceBase
   # overrides AddAcceptedTeamMemberAsync; startup names it once a system role maps the scope.
+  # Also new public API only, nothing to do: with IconSettings.AllowTeamOverride a team chooses its own Gravatar setting
+  # (Tharga/Team#643): TeamIconSettings, ITeamIconSettingsService, ITeamIconSettingsStore, IconSubject.TeamKey,
+  # UserAvatar.TeamKey, TeamIconSettingsView and GravatarStylePreview, TeamIconSettingsViewText and
+  # IconSettingsViewText.TeamsMayChoose, and the MongoDB TeamIconSettings collection.
   MAJOR_MINOR: '4.19'
 
 permissions:

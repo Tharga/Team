@@ -23,7 +23,8 @@ the first non-null image; when none match, the avatar renders **initials**. Buil
 1. **`StoredIconSource`** — an explicitly-set (uploaded) icon. Registered first, so a stored icon takes
    precedence.
 2. **consumer sources** — `o.AddIconSource<T>()`, so a host can supply images from its own system.
-3. **`GravatarIconSource`** — for users with an email (when enabled).
+3. **`GravatarIconSource`** — for users with an email (when enabled: by the site, or by the team the avatar is
+   shown for, see [A team's own Gravatar choice](#a-teams-own-gravatar-choice)).
 4. **`DefaultIconSource`** — a configured generic default image, if any.
 
 Resolution: **stored icon → custom sources → Gravatar → default image → initials.**
@@ -50,6 +51,7 @@ Registered as a singleton, so a host can change these at runtime (the sample has
 | `DefaultUserIconUrl` | null | A generic default image for users (after/instead of Gravatar). |
 | `AllowUserUpload` | true | Whether users can upload their own icon. |
 | `AllowAdminUpload` | true | Whether admins (`users:manage`) can upload an icon for a user. |
+| `AllowTeamOverride` | false | Whether each team may choose its own Gravatar setting. Startup code only: not stored, not on `<IconSettingsView />`. See [A team's own Gravatar choice](#a-teams-own-gravatar-choice). |
 
 Configure initial values via `o.IconSettings`.
 
@@ -78,10 +80,10 @@ the account photo whatever style is asked for, so every tile renders identically
 broken. `blank` renders nothing by design and is labelled, so the empty tile is not mistaken for a failed
 load. `GravatarIconSource.PreviewUrl(email, style)` builds it if you want your own picker.
 
-### Settings are site-level, and they persist
+### The site's settings persist
 
-One record for the whole application — `IconSettings` is a singleton and an icon subject carries no team, so
-there is nothing per-tenant to key on.
+One record for the whole application: `IconSettings` is a singleton. A team's own Gravatar choice is kept apart from
+it, see below.
 
 Saving writes through `IIconSettingsStore` (default `MongoIconSettingsStore`, replaceable like `IIconStore`)
 and applies the values to this instance immediately.
@@ -95,6 +97,48 @@ the point of persisting it, and the one behaviour worth knowing before you first
 re-read). The interval is long deliberately — it bounds only how long *other* instances can disagree about
 avatar presentation, which is not worth a tighter poll. A store outage leaves the last known good values in
 place rather than resetting them.
+
+### A team's own Gravatar choice
+
+Gravatar receives a hash of each user's e-mail address whenever their avatar is shown, so whether it is used is a
+privacy choice. A host serving independent teams can let each team make it for its own members:
+
+```csharp
+builder.AddThargaTeam(o =>
+{
+    o.IconSettings.GravatarEnabled = false;    // the default, for every team that has not chosen
+    o.IconSettings.AllowTeamOverride = true;   // each team may choose
+});
+```
+
+- **The host decides whether teams may choose.** `AllowTeamOverride` is off by default and set in startup code only. It
+  is not stored and not on `<IconSettingsView />`, because it follows the host's privacy terms and changes with a
+  release. While it is off, every avatar follows the site's settings whatever a team saved, and a team cannot save one.
+- **A team's choice** is `TeamIconSettings`: `GravatarEnabled` and `GravatarStyle`, each null to follow the site. It is
+  read and changed through `ITeamIconSettingsService`, which requires `team:manage` on that team, and every change is
+  audited under the `teamiconsettings` feature, against the team, with the values saved.
+- **Where it applies.** An avatar follows the team it is shown for (`IconSubject.TeamKey`, `<UserAvatar TeamKey="…" />`).
+  An uploaded picture still wins over Gravatar.
+
+  | Where | Follows |
+  |---|---|
+  | A team's member list (`TeamComponent`, a team's members in `TeamsListView`) | That team |
+  | Your own picture: the profile menu (`<LoginDisplay />`) and the profile page | The selected team |
+  | Lists across teams (`UsersListView`, the support views) | The site |
+
+- **The card.** `<TeamIconSettingsView />` shows the selected team's choice (or that of the team in `TeamKey`) with the
+  same style previews as the site's settings, and says what turning Gravatar on shares. It renders nothing while the
+  host does not let teams choose.
+
+  ```razor
+  <TeamIconSettingsView />
+  ```
+
+- **Storage.** `ITeamIconSettingsStore`; the built-in MongoDB store keeps one document per team that made a choice, in
+  the `TeamIconSettings` collection (`ThargaTeamOptions.TeamIconSettingsCollectionName`), and purging a team removes it.
+  Replace it like `IIconSettingsStore`. Without a store a choice lasts until the instance restarts.
+- **On several instances**, each keeps the choices it has read and reads one again after
+  `o.Blazor.IconSettingsRefreshInterval`; the instance that saved a choice applies it at once.
 
 ## Team icons
 

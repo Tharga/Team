@@ -20,14 +20,25 @@ Branch: `feature/643-gravatar-per-team` (from `master` at the #641 merge, 4.19 u
       `TeamKey`, `ThargaTeamOptions.TeamIconSettingsCollectionName`), internal `MongoTeamIconSettingsStore` (update,
       insert, update again on a lost race; no choice deletes the document), internal
       `TeamIconSettingsPurgeParticipant`. 10 tests in `TeamIconSettingsStoreTests`.
-- [~] 5. **Blazor.** `UserAvatar.TeamKey` and the call sites; `LoginDisplay` and the profile page follow the selected
-      team; shared Gravatar style picker; `TeamIconSettingsView` with its text catalogue; a note on `IconSettingsView`;
-      registration; sample.
-- [ ] 6. **Docs and version note.** `icons.md`, README, `IIconSettingsStore` remarks, `build.yml` 4.19 note.
-- [ ] 7. **Verify and close out.** Full suite, clean build, then push and PR on the user's word.
+- [x] 5. **Blazor.** `UserAvatar.TeamKey`, passed by `TeamMembersView` (the team), `TeamsListView`'s members grid (the
+      team chosen), `LoginDisplay` and `UserProfileView` (the `TeamKey` claim; the profile page's Gravatar note follows
+      the selected team, through `CallerFollower`). Shared `Framework/GravatarStylePreview` (texts passed in), used by
+      `IconSettingsView`, which also says when teams may choose (`IconSettingsViewText.TeamsMayChoose`).
+      `Features/Team/TeamIconSettingsView` with `TeamIconSettingsViewText`: "As the site (On)" / On / Off, a style
+      drop-down with "As the site (identicon)", the previews, the privacy note; renders nothing unless the host allows it.
+      `RegisterIcons` replaces the cache with one on `IconSettingsRefreshInterval` and builds `GravatarIconSource` over
+      `GravatarChoiceReader`. Sample: `AllowTeamOverride = true`, the card on the team page. 9 tests in
+      `TeamIconSettingsViewRenderTests`, 4 in `TeamGravatarWiringTests`; both razor files in `TextCoverageTests`.
+- [x] 6. **Docs and version note.** `icons.md` (new section "A team's own Gravatar choice", the settings table, the
+      resolution order), README, Blazor README components list, `IIconSettingsStore` remarks, `build.yml` 4.19 note.
+- [~] 7. **Verify and close out.** Full suite, clean build, then push and PR on the user's word.
 
 ## Notes
 
+- New public API, no new member on an existing interface: nothing for an implementer to add. 4.19 is unreleased, so no
+  raise.
+
 ## Last session
 
-2026-12-11: picked up #643, design decided with the user, plan written.
+2026-12-11: picked up #643, design decided with the user, plan written. Core, service and MongoDB committed (829d49f);
+Blazor, docs and sample done, final verification running.
