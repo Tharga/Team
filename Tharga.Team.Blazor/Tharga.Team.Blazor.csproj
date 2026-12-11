@@ -48,7 +48,9 @@
   <ItemGroup>
     <!-- Referenced directly: Tharga.Blazor 2.4 deprecates the registration it used to bring, and a future major removes it. -->
     <PackageReference Include="Blazored.LocalStorage" Version="4.5.0" />
-    <PackageReference Include="Microsoft.Identity.Web" Version="4.18.0" />
+    <PackageReference Include="Microsoft.Identity.Web" Version="4.19.0" />
+    <!-- Referenced directly: Microsoft.Identity.Web brings 10.0.2, which has a known high severity vulnerability (GHSA-jhxf-6qff-p2jg). 10.x on net10.0, 11.x on net11.0: see Directory.Build.props. -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="$(MsRuntimeVersion)" />
     <PackageReference Include="System.Linq.Async" Version="7.0.1" />
     <PackageReference Include="Tharga.Blazor" Version="2.5.1" />
   </ItemGroup>
