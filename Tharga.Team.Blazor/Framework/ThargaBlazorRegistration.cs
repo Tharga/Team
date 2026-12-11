@@ -12,6 +12,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Tharga.Team.Blazor.Features.Activity;
+using Tharga.Team.Blazor.Features.Authentication;
 using Tharga.Team.WorkTime;
 using Microsoft.Extensions.Options;
 using Tharga.Blazor.Framework;
@@ -58,6 +59,10 @@ public static class ThargaBlazorRegistration
             services.AddScoped(typeof(IThargaTextProvider), o._textProvider);
         }
         services.TryAddSingleton<IThargaTextProvider, DefaultThargaTextProvider>();
+
+        // The profile menu's theme and language entries show when the host registers their providers.
+        if (o._userThemeProvider != null) services.AddScoped(typeof(IUserThemeProvider), o._userThemeProvider);
+        if (o._userLanguageProvider != null) services.AddScoped(typeof(IUserLanguageProvider), o._userLanguageProvider);
 
         // The same strings for text written outside a component -- mail and server-rendered pages -- so a host
         // translating the components translates those too. Scoped, because a host's provider may be.

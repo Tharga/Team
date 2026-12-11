@@ -24,6 +24,12 @@ public static class TeamMenuText
     /// <summary>Shown while the menu loads.</summary>
     public static readonly TextKey Loading = new("team.menu.loading", "Loading...");
 
+    /// <summary>The menu entry that switches between the light and the dark theme.</summary>
+    public static readonly TextKey DarkMode = new("team.menu.darkMode", "Dark mode");
+
+    /// <summary>The menu entry that opens the language choice, also the title of that choice.</summary>
+    public static readonly TextKey Language = new("team.menu.language", "Language");
+
     /// <summary>Every key here.</summary>
-    public static readonly TextKey[] All = [User, Team, Logout, Login, CreateTeam, Loading];
+    public static readonly TextKey[] All = [User, Team, Logout, Login, CreateTeam, Loading, DarkMode, Language];
 }

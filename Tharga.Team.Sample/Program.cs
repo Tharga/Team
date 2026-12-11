@@ -46,6 +46,7 @@ builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 builder.Services.AddRadzenComponents();
 builder.Services.AddRadzenCookieThemeService();
+builder.Services.AddScoped<SampleLanguageChoice>();
 
 builder.AddThargaTeam(o =>
 {
@@ -99,6 +100,11 @@ builder.AddThargaTeam(o =>
 
     // Demo: localize the team menu strings (here to Swedish). A real app would bridge to its content system.
     o.Blazor.AddTextProvider<SampleMenuTextProvider>();
+
+    // Demo: a dark-mode switch and a language choice in the profile menu. The site shows Swedish; a user may choose
+    // English, or follow the site again.
+    o.Blazor.AddUserThemeProvider<SampleThemeProvider>();
+    o.Blazor.AddUserLanguageProvider<SampleLanguageProvider>();
 
     // Advanced mode unlocks the full API key UI (access level, roles, scope overrides, tags).
     o.ApiKey.AdvancedMode = true;

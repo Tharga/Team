@@ -1,5 +1,6 @@
 ﻿using Tharga.Blazor.Framework;
 using Tharga.Team;
+using Tharga.Team.Blazor.Features.Authentication;
 using Tharga.Team.Service.Email;
 
 namespace Tharga.Team.Blazor.Framework;
@@ -16,6 +17,8 @@ public record ThargaBlazorOptions : BlazorOptions
     internal Type _emailSenderType;
     internal readonly List<Type> _iconSourceTypes = [];
     internal readonly List<TeamMenuItem> _menuItems = [];
+    internal Type _userThemeProvider;
+    internal Type _userLanguageProvider;
 
     /// <summary>
     /// Adds an entry to the profile menu, after the built-in ones and above Logout.
@@ -43,6 +46,41 @@ public record ThargaBlazorOptions : BlazorOptions
 
         _menuItems.Add(new TeamMenuItem(icon, new TextKey(textKey, defaultText), href, requiredScope, requiredRole));
     }
+
+    /// <summary>
+    /// Shows a dark-mode switch in the profile menu, reading and changing the theme through
+    /// <typeparamref name="TProvider"/>.
+    /// </summary>
+    /// <remarks>
+    /// Registered scoped. The host owns the theme: the provider says which one the user sees and applies a change.
+    /// <c>LoginDisplay.ShowTheme="false"</c> hides the switch where the provider is registered for another use.
+    /// </remarks>
+    public void AddUserThemeProvider<TProvider>()
+        where TProvider : class, IUserThemeProvider
+    {
+        _userThemeProvider = typeof(TProvider);
+    }
+
+    /// <summary>
+    /// Shows a language choice in the profile menu, listing the languages <typeparamref name="TProvider"/> offers
+    /// and applying the user's choice through it.
+    /// </summary>
+    /// <remarks>
+    /// Registered scoped. The host owns localisation: the provider lists the languages, says which one the user
+    /// chose and applies a change. A provider returning no languages, or <c>LoginDisplay.ShowLanguage="false"</c>,
+    /// hides the entry. <see cref="UserMenu"/> decides whether "Follow the site's language" is offered.
+    /// </remarks>
+    public void AddUserLanguageProvider<TProvider>()
+        where TProvider : class, IUserLanguageProvider
+    {
+        _userLanguageProvider = typeof(TProvider);
+    }
+
+    /// <summary>
+    /// How the profile menu shows the theme and language entries turned on with
+    /// <see cref="AddUserThemeProvider{TProvider}"/> and <see cref="AddUserLanguageProvider{TProvider}"/>.
+    /// </summary>
+    public UserMenuOptions UserMenu { get; set; } = new();
 
     /// <summary>
     /// Icon upload limits — maximum bytes and permitted content types.
