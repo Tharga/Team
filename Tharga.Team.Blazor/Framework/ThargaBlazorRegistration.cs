@@ -522,9 +522,15 @@ public static class ThargaBlazorRegistration
             services.AddScoped(typeof(IIconSource), sourceType);
         }
 
+        // A team's own Gravatar choice (Tharga/Team#643), re-read on the same interval as the site's settings. Replaces the
+        // cache AddThargaIconSettings registered with the default lifetime, so the service and the avatars share this one.
+        services.RemoveAll<TeamIconSettingsCache>();
+        services.AddSingleton(sp => new TeamIconSettingsCache(o.IconSettingsRefreshInterval, null, sp.GetService<ILogger<TeamIconSettingsCache>>()));
+        services.AddScoped(sp => new GravatarChoiceReader(sp.GetRequiredService<IconSettings>(), sp.GetRequiredService<TeamIconSettingsCache>(), sp.GetService<ITeamIconSettingsStore>()));
+
         // Fallbacks for users with no uploaded/custom icon (an upload thus overrides them): Gravatar (if
         // enabled), then a configured generic default image, then the avatar's own initials.
-        services.AddScoped<IIconSource, GravatarIconSource>();
+        services.AddScoped<IIconSource>(sp => new GravatarIconSource(sp.GetRequiredService<GravatarChoiceReader>()));
         services.AddScoped<IIconSource, DefaultIconSource>();
         services.AddScoped<IIconResolver, IconResolver>();
 

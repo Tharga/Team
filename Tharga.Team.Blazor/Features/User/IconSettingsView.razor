@@ -3,6 +3,7 @@
 @using Tharga.Team.Blazor.Framework
 @implements IDisposable
 @inject IIconSettingsService IconSettingsService
+@inject IconSettings IconSettings
 @inject AuthenticationStateProvider AuthenticationStateProvider
 @inject NotificationService NotificationService
 @inject IThargaTextProvider TextProvider
@@ -42,30 +43,13 @@ else
 
             @if (_state.GravatarEnabled && !string.IsNullOrWhiteSpace(_email))
             {
-                <RadzenStack Gap="0.25rem">
-                    <RadzenStack Orientation="Orientation.Horizontal" Gap="0.75rem" Wrap="FlexWrap.Wrap">
-                        @foreach (var style in GravatarStyles.All)
-                        {
-                            var selected = style == _state.GravatarStyle;
-                            <RadzenStack Gap="0.25rem" AlignItems="AlignItems.Center" Style="width: 72px; cursor: pointer;"
-                                         class="@(selected ? "rz-border-primary rz-border-radius-2" : null)"
-                                         @onclick="@(() => _state.GravatarStyle = style)">
-                                @if (style == GravatarStyles.Blank)
-                                {
-                                    @* Renders nothing by design, so the empty tile gets a label rather than reading as a failed load. *@
-                                    <div style="width: 56px; height: 56px; border: 1px dashed var(--rz-border-color); border-radius: 4px;"></div>
-                                    <RadzenText TextStyle="TextStyle.Caption" class="rz-m-0">@_text[IconSettingsViewText.BlankPreview]</RadzenText>
-                                }
-                                else
-                                {
-                                    <RadzenImage Path="@GravatarIconSource.PreviewUrl(_email, style)" Style="width: 56px; height: 56px; border-radius: 4px;" />
-                                    <RadzenText TextStyle="TextStyle.Caption" class="rz-m-0">@style</RadzenText>
-                                }
-                            </RadzenStack>
-                        }
-                    </RadzenStack>
-                    <RadzenText TextStyle="TextStyle.Caption" class="rz-m-0">@_text[IconSettingsViewText.PreviewHelp]</RadzenText>
-                </RadzenStack>
+                <GravatarStylePreview EMail="@_email" Value="@_state.GravatarStyle" ValueChanged="@(style => _state.GravatarStyle = style)"
+                                      BlankLabel="@_text[IconSettingsViewText.BlankPreview]" Help="@_text[IconSettingsViewText.PreviewHelp]" />
+            }
+
+            @if (IconSettings.AllowTeamOverride)
+            {
+                <RadzenText TextStyle="TextStyle.Caption" class="rz-m-0" data-teams-may-choose>@_text[IconSettingsViewText.TeamsMayChoose]</RadzenText>
             }
 
             <RadzenStack Gap="0.25rem">

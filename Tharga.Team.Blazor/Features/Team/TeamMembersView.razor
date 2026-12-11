@@ -72,7 +72,7 @@ else
                         <Template>
                             @{
                                 var user = _ctx.Users.FirstOrDefault(x => x.Key == context.Key);
-                                <span style="margin-right: 6px;"><UserAvatar User="user" EMail="@(context.Invitation?.EMail ?? user?.EMail)" Name="@context.Name" Size="32px" /></span>
+                                <span style="margin-right: 6px;"><UserAvatar User="user" EMail="@(context.Invitation?.EMail ?? user?.EMail)" Name="@context.Name" TeamKey="@_team?.Key" Size="32px" /></span>
                                 @(context.Invitation?.EMail ?? user?.EMail)
                             }
                         </Template>

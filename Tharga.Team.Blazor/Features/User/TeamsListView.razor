@@ -142,7 +142,7 @@ else if (_loaded)
                 <Columns>
                     <RadzenDataGridColumn Title="" Width="66px" Sortable="false" Filterable="false">
                         <Template>
-                            <UserAvatar EMail="@context.EMail" IconReference="@context.Icon" Name="@context.Name" UserKey="@context.Key" Size="32px" />
+                            <UserAvatar EMail="@context.EMail" IconReference="@context.Icon" Name="@context.Name" UserKey="@context.Key" TeamKey="@_selectedTeam?.Key" Size="32px" />
                         </Template>
                     </RadzenDataGridColumn>
                     <RadzenDataGridColumn Title="@_text[TeamsListViewText.ColumnName]" Property="Name">

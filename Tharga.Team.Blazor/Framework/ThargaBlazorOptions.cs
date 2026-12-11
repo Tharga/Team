@@ -339,9 +339,9 @@ public record ThargaBlazorOptions : BlazorOptions
     public WorkTimeOptions WorkTime { get; set; } = new();
 
     /// <summary>
-    /// How often a stored change to the site's <see cref="IconSettings"/> is picked up by an instance that did
-    /// not make it. Default 15 minutes; <see cref="TimeSpan.Zero"/> or less loads once at startup and never
-    /// re-reads.
+    /// How often a stored change to the site's <see cref="IconSettings"/>, or to a team's own
+    /// <see cref="TeamIconSettings"/>, is picked up by an instance that did not make it. Default 15 minutes;
+    /// <see cref="TimeSpan.Zero"/> or less loads once (a team's at its first avatar) and never re-reads.
     /// </summary>
     /// <remarks>
     /// Long on purpose. The instance handling a change applies it at once, so this interval only bounds how

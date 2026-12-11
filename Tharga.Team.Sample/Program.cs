@@ -61,6 +61,10 @@ builder.AddThargaTeam(o =>
     // the caller really holds. Off by default; the sample turns it on so the path is exercised.
     o.Blazor.Simulation.Enabled = true;
 
+    // Each team may choose whether its members' pictures come from Gravatar, and in which style (Tharga/Team#643). Off by
+    // default, since Gravatar then receives a hash of each member's address; the sample turns it on to show the team card.
+    o.IconSettings.AllowTeamOverride = true;
+
     // The sample mounts UserProfileView at /account rather than the toolkit's default /profile, so this
     // option is what keeps the profile menu's User item pointing at it. Without it that item navigates to
     // a literal "profile" and 404s — the defect these options were added for. Leaving both unset keeps the

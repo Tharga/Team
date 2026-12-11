@@ -54,6 +54,8 @@ internal sealed class TeamIconSettingsCache
         }
     }
 
+    internal TimeSpan Lifetime => _lifetime;
+
     public void Set(string teamKey, TeamIconSettings settings) => _entries[teamKey] = new Entry(settings ?? TeamIconSettings.None, _clock.GetUtcNow());
 
     private bool IsFresh(Entry entry) => _lifetime <= TimeSpan.Zero || _clock.GetUtcNow() - entry.ReadAt < _lifetime;

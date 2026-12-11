@@ -45,6 +45,11 @@
     <UserNoticeTeamDefaultsView />
 </div>
 
+@* The team's own Gravatar choice: shown because the sample lets teams choose; needs team:manage on the team. *@
+<div class="rz-mt-4">
+    <TeamIconSettingsView />
+</div>
+
 @code {
     [Inject] private Tharga.Team.Sample.Framework.Team.MemberProjectDemo Projects { get; set; }
     [Inject] private NotificationService NotificationService { get; set; }
