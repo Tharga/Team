@@ -9,21 +9,31 @@ namespace Tharga.Team;
 /// any consumer sources, so an explicitly uploaded user icon (and custom sources) take precedence and
 /// Gravatar is a fallback. Returns null for team subjects, users without an email, or when disabled.
 /// </summary>
+/// <remarks>
+/// The instance the toolkit registers also follows the choice of the team an avatar is shown for
+/// (<see cref="IconSubject.TeamKey"/>, <see cref="TeamIconSettings"/>) when <see cref="IconSettings.AllowTeamOverride"/>
+/// is on. One built with the public constructor follows <see cref="IconSettings"/> only.
+/// </remarks>
 public sealed class GravatarIconSource : IIconSource
 {
-    private readonly IconSettings _settings;
+    private readonly GravatarChoiceReader _choice;
 
     public GravatarIconSource(IconSettings settings = null)
+        : this(new GravatarChoiceReader(settings))
     {
-        _settings = settings ?? new IconSettings();
     }
 
-    public Task<IconImage> ResolveAsync(IconSubject subject, CancellationToken cancellationToken = default)
+    internal GravatarIconSource(GravatarChoiceReader choice)
     {
-        if (!_settings.GravatarEnabled || subject?.Kind != IconKind.User || string.IsNullOrWhiteSpace(subject.EMail))
-            return Task.FromResult<IconImage>(null);
+        _choice = choice;
+    }
 
-        return Task.FromResult(new IconImage(AvatarUrl(subject.EMail, _settings.GravatarStyle)));
+    public async Task<IconImage> ResolveAsync(IconSubject subject, CancellationToken cancellationToken = default)
+    {
+        if (subject?.Kind != IconKind.User || string.IsNullOrWhiteSpace(subject.EMail)) return null;
+
+        var choice = await _choice.ForTeamAsync(subject.TeamKey, cancellationToken);
+        return choice.Enabled ? new IconImage(AvatarUrl(subject.EMail, choice.Style)) : null;
     }
 
     /// <summary>The Gravatar URL for <paramref name="email"/> at <paramref name="style"/>.</summary>

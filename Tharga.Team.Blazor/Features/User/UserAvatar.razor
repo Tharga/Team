@@ -30,6 +30,12 @@ else
     /// <summary>Reference of an explicitly-uploaded icon, if any.</summary>
     [Parameter] public string IconReference { get; set; }
 
+    /// <summary>
+    /// The team the avatar is shown for, or null for none. Where the host lets teams choose, the team's own Gravatar setting
+    /// then applies, and the host's otherwise.
+    /// </summary>
+    [Parameter] public string TeamKey { get; set; }
+
     /// <summary>CSS size (width and height) of the avatar. Default 40px.</summary>
     [Parameter] public string Size { get; set; } = "40px";
 
@@ -61,7 +67,8 @@ else
             Key = key,
             Name = display,
             EMail = email,
-            IconReference = iconReference
+            IconReference = iconReference,
+            TeamKey = TeamKey
         };
 
         var image = await IconResolver.ResolveAsync(subject);

@@ -116,6 +116,8 @@ public class TextCoverageTests
         "Features/Scopes/ScopeView.razor",
         "Features/User/UserProfileView.razor",
         "Features/Team/UserNoticeTeamDefaultsView.razor",
+        "Features/Team/TeamIconSettingsView.razor",
+        "Framework/GravatarStylePreview.razor",
     ];
 
     /// <summary>
@@ -302,6 +304,7 @@ public class TextCoverageTests
         Assert.All(ContactMailText.All, key => Assert.Contains(all, k => k.Key == key.Key));
         Assert.All(UserNoticePreferencesViewText.All, key => Assert.Contains(all, k => k.Key == key.Key));
         Assert.All(UserNoticeTeamDefaultsViewText.All, key => Assert.Contains(all, k => k.Key == key.Key));
+        Assert.All(TeamIconSettingsViewText.All, key => Assert.Contains(all, k => k.Key == key.Key));
         Assert.All(UserNoticeText.All, key => Assert.Contains(all, k => k.Key == key.Key));
         Assert.All(SupportMailText.All, key => Assert.Contains(all, k => k.Key == key.Key));
         Assert.All(PostmasterViewText.All, key => Assert.Contains(all, k => k.Key == key.Key));

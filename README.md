@@ -263,6 +263,11 @@ audited with the values stored. A host that never saves keeps exactly what it co
 instance handling a save applies it at once, and others re-read on `o.Blazor.IconSettingsRefreshInterval`
 (default 15 minutes).
 
+A host can also let **each team choose its own Gravatar setting**, since Gravatar receives a hash of each member's
+address: set `o.IconSettings.AllowTeamOverride = true` (off by default, startup code only) and place
+`<TeamIconSettingsView />` on the team page. A `team:manage` holder then turns Gravatar on or off for the team and picks
+its style; avatars in the team's member list, and each member's own picture while the team is selected, follow it.
+
 See [Team & user icons](docs/articles/icons.md).
 
 ## Live claim revalidation

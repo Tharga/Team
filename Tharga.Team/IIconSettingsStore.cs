@@ -6,8 +6,9 @@ namespace Tharga.Team;
 /// replace it to keep them somewhere else.
 /// </summary>
 /// <remarks>
-/// <b>Site-level, not per team.</b> <see cref="IconSettings"/> is one object for the whole application and
-/// <see cref="IconSubject"/> carries no team, so there is exactly one stored value and no key to read it by.
+/// <b>Site-level, not per team.</b> <see cref="IconSettings"/> is one object for the whole application, so there is
+/// exactly one stored value and no key to read it by. A team's own Gravatar choice is kept apart, in
+/// <see cref="ITeamIconSettingsStore"/>.
 /// <para>
 /// <b>A host that never saves anything is unaffected.</b> Nothing is stored until somebody changes a setting,
 /// and <see cref="LoadAsync"/> returns null for that, which leaves the values configured at startup in force.

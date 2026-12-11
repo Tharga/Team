@@ -30,6 +30,14 @@ public static class ThargaTeamRegistration
         services.TrackMongoCollection(typeof(IIconSettingsRepositoryCollection), typeof(IconSettingsRepositoryCollection));
         services.TryAddScoped<IIconSettingsStore, MongoIconSettingsStore>();
 
+        // Each team's own Gravatar choice, one document per team that made one; removed with the team. TryAdd so a host
+        // keeping them elsewhere wins.
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddTransient<ITeamIconSettingsCollection, TeamIconSettingsCollection>();
+        services.TrackMongoCollection(typeof(ITeamIconSettingsCollection), typeof(TeamIconSettingsCollection));
+        services.TryAddScoped<ITeamIconSettingsStore, MongoTeamIconSettingsStore>();
+        services.AddTransient<ITeamPurgeParticipant, TeamIconSettingsPurgeParticipant>();
+
         // Who holds which system role (Tharga/Team#607). Read only when the host switches assignments on
         // (o.EnableSystemRoleAssignments); the collection is created on first use. TryAdd so a host keeping them elsewhere wins.
         services.AddTransient<ISystemRoleAssignmentCollection, SystemRoleAssignmentCollection>();

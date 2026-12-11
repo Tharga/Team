@@ -52,10 +52,16 @@ public static class IconSettingsViewText
         "team.iconSettings.notAllowed",
         "You do not have permission to change the site's icon settings.");
 
+    /// <summary>Shown under the Gravatar settings when the host lets each team choose its own.</summary>
+    public static readonly TextKey TeamsMayChoose = new(
+        "team.iconSettings.teamsMayChoose",
+        "Each team may choose its own Gravatar setting. These apply to teams that have not, and wherever no team is in view.");
+
     /// <summary>Every key here, for the component building its <see cref="TextSet"/>.</summary>
     public static readonly TextKey[] All =
     [
         Title, Description, GravatarEnabled, GravatarStyle, GravatarStyleHelp, PreviewHelp, BlankPreview,
-        DefaultUserIconUrl, DefaultUserIconUrlHelp, AllowUserUpload, AllowAdminUpload, Save, Saved, Failed, NotAllowed
+        DefaultUserIconUrl, DefaultUserIconUrlHelp, AllowUserUpload, AllowAdminUpload, Save, Saved, Failed, NotAllowed,
+        TeamsMayChoose
     ];
 }

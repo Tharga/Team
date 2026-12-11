@@ -18,7 +18,7 @@
             <ActivityWatcher />
             <RadzenProfileMenu Click="@(ClickAction)" title="@_email">
                 <Template>
-                    <UserAvatar User="_user" EMail="@_email" Size="32px" />
+                    <UserAvatar User="_user" EMail="@_email" TeamKey="@_teamKey" Size="32px" />
                 </Template>
                 <ChildContent>
                     <RadzenProfileMenuItem Text="@_userText" Icon="account_circle" />
@@ -45,6 +45,7 @@
 
 @code {
     private string _email;
+    private string _teamKey;
     private IUser _user;
     private bool _showTeamDefault;
     private bool _hasTeamMenuRoleRestriction;
@@ -80,6 +81,7 @@
 #pragma warning restore BL0013
         {
             _email = authState.User.GetEmail();
+            _teamKey = authState.User.FindFirst(TeamClaimTypes.TeamKey)?.Value;
             _user = await UserService.GetCurrentUserAsync();
             AvatarChangeNotifier.Changed += OnAvatarChanged;
         }

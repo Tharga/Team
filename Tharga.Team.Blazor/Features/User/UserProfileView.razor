@@ -4,10 +4,12 @@
 @using Tharga.Team
 @using Tharga.Team.Blazor.Framework
 @using Tharga.Toolkit
+@implements IDisposable
 @inject IJSRuntime JS
 @inject IUserService UserService
 @inject IServiceProvider ServiceProvider
 @inject IconSettings IconSettings
+@inject AuthenticationStateProvider AuthenticationStateProvider
 @inject DialogService DialogService
 @inject IThargaTextProvider TextProvider
 
@@ -17,7 +19,7 @@
             <RadzenStack Orientation="Orientation.Vertical" Gap="1rem">
                 <RadzenCard>
                     <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="1rem">
-                        <UserAvatar User="_user" Size="64px" />
+                        <UserAvatar User="_user" TeamKey="@_teamKey" Size="64px" />
                         <RadzenStack Gap="0.25rem">
                             @if (_editingName)
                             {
@@ -72,7 +74,7 @@
                             {
                                 <RadzenText TextStyle="TextStyle.Caption">@_text[UserProfileViewText.UsingUploadedPicture]</RadzenText>
                             }
-                            else if (IconSettings.GravatarEnabled)
+                            else if (_gravatarEnabled)
                             {
                                 <RadzenText TextStyle="TextStyle.Caption">
                                     @_text[_canUpload ? UserProfileViewText.GravatarCanUpload : UserProfileViewText.GravatarNoUpload]
@@ -131,12 +133,34 @@
     private string _editedName;
     private TextSet _text = TextSet.Empty;
 
+    private string _teamKey;
+    private bool _gravatarEnabled;
+    private CallerFollower _follower;
+
     protected override async Task OnInitializedAsync()
     {
         _text = await TextProvider.ResolveAsync(UserProfileViewText.All);
         _user = await UserService.GetCurrentUserAsync();
         _canUpload = IconSettings.AllowUserUpload && ServiceProvider.GetService<IIconStore>() != null;
+
+        _follower = new CallerFollower(AuthenticationStateProvider, user => InvokeAsync(async () =>
+        {
+            await ApplyCallerAsync(user);
+            StateHasChanged();
+        }));
+
+        await ApplyCallerAsync(await _follower.StartAsync());
     }
+
+    /// <summary>Your own picture follows the selected team's Gravatar setting where the host lets teams choose, as the profile menu does.</summary>
+    private async Task ApplyCallerAsync(System.Security.Claims.ClaimsPrincipal caller)
+    {
+        _teamKey = caller.FindFirst(TeamClaimTypes.TeamKey)?.Value;
+        var choice = ServiceProvider.GetService<GravatarChoiceReader>() ?? new GravatarChoiceReader(IconSettings);
+        _gravatarEnabled = (await choice.ForTeamAsync(_teamKey)).Enabled;
+    }
+
+    public void Dispose() => _follower?.Dispose();
 
     private void StartNameEdit()
     {

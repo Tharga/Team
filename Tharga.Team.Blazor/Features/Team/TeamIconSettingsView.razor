@@ -1,0 +1,193 @@
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.Extensions.DependencyInjection
+@using Tharga.Team
+@using Tharga.Team.Blazor.Framework
+@using Tharga.Toolkit
+@implements IDisposable
+@inject IconSettings IconSettings
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject NotificationService NotificationService
+@inject IThargaTextProvider TextProvider
+@inject IServiceProvider Services
+
+@* A team's own Gravatar choice. Renders nothing unless the host lets teams choose (IconSettings.AllowTeamOverride). The
+   service requires team:manage on the team, so a reader without it is told rather than shown a form that fails. *@
+
+@if (IconSettings.AllowTeamOverride && _service != null)
+{
+    <RadzenCard data-team-icon-settings>
+        @if (!_ready)
+        {
+            <Loading />
+        }
+        else if (_teamKey == null)
+        {
+            <RadzenAlert AlertStyle="AlertStyle.Info" ShowIcon="true" Variant="Variant.Flat" Shade="Shade.Lighter" AllowClose="false">
+                @_text[TeamIconSettingsViewText.SelectTeam]
+            </RadzenAlert>
+        }
+        else if (!_permitted)
+        {
+            <RadzenAlert AlertStyle="AlertStyle.Warning" ShowIcon="true" Variant="Variant.Flat" Shade="Shade.Lighter" AllowClose="false" data-not-permitted>
+                @_text[TeamIconSettingsViewText.NotPermitted]
+            </RadzenAlert>
+        }
+        else
+        {
+            <RadzenStack Gap="1rem">
+                <RadzenStack Gap="0.25rem">
+                    <RadzenText TextStyle="TextStyle.H6" class="rz-m-0">@_text[TeamIconSettingsViewText.Title]</RadzenText>
+                    <RadzenText TextStyle="TextStyle.Caption" class="rz-m-0">@_text[TeamIconSettingsViewText.Description]</RadzenText>
+                </RadzenStack>
+
+                <RadzenStack Gap="0.25rem">
+                    <RadzenLabel Text="@_text[TeamIconSettingsViewText.Gravatar]" />
+                    <RadzenSelectBar TValue="string" @bind-Value="_gravatar" Size="ButtonSize.Small" data-gravatar>
+                        <Items>
+                            <RadzenSelectBarItem Text="@($"{_text[TeamIconSettingsViewText.FollowSite]} ({OnOff(IconSettings.GravatarEnabled)})")" Value="@FollowSite" />
+                            <RadzenSelectBarItem Text="@_text[TeamIconSettingsViewText.On]" Value="@On" />
+                            <RadzenSelectBarItem Text="@_text[TeamIconSettingsViewText.Off]" Value="@Off" />
+                        </Items>
+                    </RadzenSelectBar>
+                    <RadzenText TextStyle="TextStyle.Caption" class="rz-m-0">@_text[TeamIconSettingsViewText.PrivacyNote]</RadzenText>
+                </RadzenStack>
+
+                @if (Enabled)
+                {
+                    <RadzenStack Gap="0.25rem">
+                        <RadzenLabel Text="@_text[TeamIconSettingsViewText.Style]" />
+                        <RadzenDropDown TValue="string" @bind-Value="_style" Data="@StyleOptions" TextProperty="Text" ValueProperty="Value" Style="width: 260px;" data-style-choice />
+                    </RadzenStack>
+
+                    @if (!string.IsNullOrWhiteSpace(_email))
+                    {
+                        <GravatarStylePreview EMail="@_email" Value="@Style" ValueChanged="@(style => _style = style)"
+                                              BlankLabel="@_text[IconSettingsViewText.BlankPreview]" Help="@_text[IconSettingsViewText.PreviewHelp]" />
+                    }
+                }
+
+                <RadzenStack Orientation="Orientation.Horizontal" JustifyContent="JustifyContent.End">
+                    <RadzenButton Text="@_text[TeamIconSettingsViewText.Save]" Icon="save" Disabled="@_busy" Click="@SaveAsync" data-save />
+                </RadzenStack>
+            </RadzenStack>
+        }
+    </RadzenCard>
+}
+
+@code {
+    /// <summary>The team whose choice is shown and changed; the selected team when not set.</summary>
+    [Parameter] public string TeamKey { get; set; }
+
+    /// <summary>Raised after the choice was saved, for a host that wants to react.</summary>
+    [Parameter] public EventCallback Saved { get; set; }
+
+    private const string FollowSite = "site";
+    private const string On = "on";
+    private const string Off = "off";
+
+    private sealed record StyleOption(string Text, string Value);
+
+    private ITeamIconSettingsService _service;
+    private TextSet _text = TextSet.Empty;
+    private CallerFollower _follower;
+    private string _loadedFor;
+    private string _teamKey;
+    private string _email;
+    private string _gravatar = FollowSite;
+    private string _style = string.Empty;
+    private bool _ready;
+    private bool _permitted = true;
+    private bool _busy;
+
+    private bool Enabled => _gravatar switch { On => true, Off => false, _ => IconSettings.GravatarEnabled };
+
+    private string Style => string.IsNullOrEmpty(_style) ? IconSettings.GravatarStyle : _style;
+
+    private IEnumerable<StyleOption> StyleOptions
+        => [new StyleOption($"{_text[TeamIconSettingsViewText.FollowSite]} ({IconSettings.GravatarStyle})", string.Empty), .. GravatarStyles.All.Select(x => new StyleOption(x, x))];
+
+    protected override async Task OnInitializedAsync()
+    {
+        _service = Services.GetService<ITeamIconSettingsService>();
+        if (!IconSettings.AllowTeamOverride || _service == null) return;
+
+        _follower = new CallerFollower(AuthenticationStateProvider, user => InvokeAsync(() =>
+        {
+            _email = user.GetEmail();
+            StateHasChanged();
+        }));
+        _email = (await _follower.StartAsync()).GetEmail();
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!IconSettings.AllowTeamOverride || _service == null) return;
+        if (_ready && _loadedFor == TeamKey) return;
+
+        _loadedFor = TeamKey;
+        _ready = false;
+        _permitted = true;
+
+        _text = await TextProvider.ResolveAsync([.. TeamIconSettingsViewText.All, IconSettingsViewText.BlankPreview, IconSettingsViewText.PreviewHelp]);
+        _teamKey = string.IsNullOrWhiteSpace(TeamKey) ? (await SelectedTeamKeyAsync()) : TeamKey;
+
+        if (_teamKey != null)
+        {
+            try
+            {
+                Show(await _service.GetAsync(_teamKey));
+            }
+            catch (UnauthorizedAccessException)
+            {
+                _permitted = false;
+            }
+        }
+
+        _ready = true;
+    }
+
+    private async Task<string> SelectedTeamKeyAsync()
+    {
+        var teamState = Services.GetService<ITeamStateService>();
+        return teamState == null ? null : (await teamState.GetSelectedTeamAsync())?.Key;
+    }
+
+    private void Show(TeamIconSettings settings)
+    {
+        _gravatar = settings?.GravatarEnabled switch { true => On, false => Off, _ => FollowSite };
+        _style = settings?.GravatarStyle ?? string.Empty;
+    }
+
+    private string OnOff(bool enabled) => _text[enabled ? TeamIconSettingsViewText.On : TeamIconSettingsViewText.Off];
+
+    private async Task SaveAsync()
+    {
+        _busy = true;
+        try
+        {
+            var settings = new TeamIconSettings
+            {
+                GravatarEnabled = _gravatar switch { On => true, Off => false, _ => null },
+                GravatarStyle = string.IsNullOrEmpty(_style) ? null : _style
+            };
+
+            await _service.SaveAsync(_teamKey, settings);
+            NotificationService.Notify(NotificationSeverity.Success, _text[TeamIconSettingsViewText.Saved]);
+            await Saved.InvokeAsync();
+        }
+        catch (UnauthorizedAccessException)
+        {
+            NotificationService.Notify(NotificationSeverity.Warning, _text[TeamIconSettingsViewText.NotPermitted]);
+        }
+        catch (Exception e) when (e is InvalidOperationException or ArgumentException)
+        {
+            NotificationService.Notify(NotificationSeverity.Error, _text[TeamIconSettingsViewText.Failed], e.Message);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    public void Dispose() => _follower?.Dispose();
+}

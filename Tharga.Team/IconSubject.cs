@@ -21,4 +21,10 @@ public sealed record IconSubject
 
     /// <summary>The subject's external-directory id — used by the Entra-photo source (Phase B).</summary>
     public string DirectoryId { get; init; }
+
+    /// <summary>
+    /// The team the icon is shown for, or null when it is shown for no team in particular. The built-in Gravatar source
+    /// follows that team's <see cref="TeamIconSettings"/> when <see cref="IconSettings.AllowTeamOverride"/> is on.
+    /// </summary>
+    public string TeamKey { get; init; }
 }
