@@ -38,9 +38,21 @@
     (`Blazor.disconnect()` + `Blazor.reconnect()` is not a usable stand-in: it left the circuit dead without rebuilding.)
   - A link `/access?selectTeam=A&view=open` in tab 2 (on B): tab 2 moved to A, the address became `/access?view=open`.
   - Server log: no errors.
-- [~] 8. Docs: implementation guide, `Tharga.Team.Blazor/README.md`, 4.20 and its note in `build.yml`.
-- [ ] 9. Push the branch for testing (after approval); close-out when the user says done.
+- [x] 8. Docs: implementation guide, `Tharga.Team.Blazor/README.md`, 4.20 and its note in `build.yml`.
+  - Implementation guide: new "Each tab keeps its own team" and "Linking to a team"; "Checking a team other than the
+    selected one (hubs and multiple tabs)" became "(hubs)" (own hubs still follow the cookie); the state-service table,
+    the claims-enrichment table, the entry-guard and session-limit passages name the tab's team. Blazor README: the
+    selected-team bullet, with the renamed anchor. `MAJOR_MINOR` 4.20 with its note. Rebuilt (0 warnings), 20,532 passed.
+- [~] 9. Push the branch for testing (after approval); close-out when the user says done.
 
 ## Notes
 
+- The PR adds public API (`ThargaBlazorOptions.TeamLinkParameter`): minor 4.20. No new interface member, so nothing
+  under "Breaking for implementers".
+- Close-out still to do once the user says done: NuGet re-check, archive `plan/feature.md` to the Plan directory
+  `done/`, `git rm -r plan`, `feat: team-per-tab complete`, then the PR with `Closes #652`.
+
 ## Last session
+
+2026-12-12: issue #652 filed; steps 1-8 done on `feature/652-team-per-tab`, checked in a browser on the sample. Next:
+push the branch (needs approval) for the user to test, then close out.
