@@ -90,7 +90,8 @@ internal static class AccessSimulationFilter
     /// </summary>
     /// <remarks>
     /// <b>Never authorize on the result.</b> It is the caller before the simulation, the input to claims issuance, which
-    /// applies the simulation to what it issues.
+    /// applies the simulation to what it issues, and to <see cref="AccessSimulationClaims.WithoutSimulation"/>, which hands a
+    /// host the caller to bound a simulation by and says the same (Tharga/Team#651).
     /// </remarks>
     public static ClaimsPrincipal RestoreRemovedRoles(ClaimsPrincipal principal)
     {

@@ -139,7 +139,8 @@ public class SimulationConsentReissueTests
     /// <summary>
     /// The record is read in one place. It names a role the caller holds, so a reader that authorized on it would undo the
     /// simulation; everything else goes through <see cref="AccessSimulationFilter.RestoreRemovedRoles"/>, which feeds
-    /// claims issuance only.
+    /// claims issuance and <see cref="AccessSimulationClaims.WithoutSimulation"/>, both documented never to be authorized on
+    /// (Tharga/Team#651).
     /// </summary>
     [Fact]
     public void TheRemovedRoleRecord_IsReadOnlyByTheFilter()
