@@ -14,6 +14,9 @@ internal static class Constants
     public const string TeamInviteCode = "TeamInviteCode";
     public const string SelectedTeamLocalStorageKey = "SelectedTeam";
 
+    /// <summary>The team this tab works in, in the tab's own session storage (Tharga/Team#652). <c>tab-team.js</c> reads it under the same name.</summary>
+    public const string TabTeamSessionStorageKey = "tharga.team.tab";
+
     /// <summary>The team page's "hide teams I have no access to" switch, remembered per browser.</summary>
     public const string HideNoAccessTeamsLocalStorageKey = "HideNoAccessTeams";
 

@@ -6,11 +6,18 @@
   - No updates to apply: every listed update is a held package with a recorded reason (Roslyn 4.8 in the analyzers,
     Serilog.AspNetCore in the sample, Swashbuckle on net10.0) or an 11.x Microsoft/System package on net10.0, which
     stays on the 10.x line. No newer 10.x versions exist.
-- [~] 2. `RequestTeam`: the team a request carries, one place. Tests first. Use it in `TeamServerClaimsTransformation`,
+- [x] 2. `RequestTeam`: the team a request carries, one place. Tests first. Use it in `TeamServerClaimsTransformation`,
   `SessionActivityEndpoint` and `SessionCookieEvents`.
-- [ ] 3. Browser: `tab-team.js`, the `Tharga.Team.Blazor.lib.module.js` initializer, `session-activity.js` sends the tab
+  - The tab's name (`tharga-team`) is honoured only on `/_blazor` (any sub-path, so negotiate too) and the activity route.
+    Any other request follows the cookie, so a crafted address elsewhere cannot pick a request's team. Exactly one
+    non-empty value, or the cookie.
+- [x] 3. Browser: `tab-team.js`, the `Tharga.Team.Blazor.lib.module.js` initializer, `session-activity.js` sends the tab
   team. Script tests.
-- [ ] 4. `TeamStateService` remembers the tab's team in `sessionStorage` on resolution and on selection. Tests first.
+  - The initializer wraps `configureSignalR`: runs the host's own first, then re-addresses `builder.url` with the team,
+    read from session storage for every connection built. Checked in Node against a fake builder (no team, team, host
+    configured, wrapped twice, read again). Hub at a custom path: the server does not recognise it, so it follows the
+    cookie (documented).
+- [~] 4. `TeamStateService` remembers the tab's team in `sessionStorage` on resolution and on selection. Tests first.
 - [ ] 5. Team link: `TeamLinkParameter` option, resolver preference, parameter removed from the address, reloads go to the
   address without it. Tests first.
 - [ ] 6. Full build without warnings (`--no-incremental`), full test suite on both targets.

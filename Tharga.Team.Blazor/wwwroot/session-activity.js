@@ -1,4 +1,6 @@
 // The browser half of the server-side session (Tharga/Team#471); what it reports and tells other tabs is in the implementation guide, "Session limits".
+import { withTabTeam } from './tab-team.js';
+
 const watching = new Map();
 const used = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart', 'focus'];
 const activityRoute = '/_tharga/session/activity';
@@ -53,7 +55,7 @@ export function watchActivity(id, intervalMs, url, dotnet) {
         if (now - state.last < intervalMs) return;
 
         state.last = now;
-        fetch(target, { method: 'POST', credentials: 'same-origin', keepalive: true })
+        fetch(withTabTeam(target), { method: 'POST', credentials: 'same-origin', keepalive: true })
             .then(response => { if (response.ok) post('activity'); })
             .catch(() => { });
     };
