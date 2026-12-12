@@ -4,8 +4,8 @@ using Microsoft.JSInterop;
 namespace Tharga.Team.Sample.Framework;
 
 /// <summary>
-/// The language a user chose in the profile menu, kept in the browser's local storage. The sample's site language is
-/// Swedish; a user may choose English, or follow the site again.
+/// The language a visitor chose in the language selector, kept in the browser's local storage, so it works before signing
+/// in too. The sample's site language is Swedish; a visitor may choose English, or follow the site again.
 /// </summary>
 /// <remarks>
 /// Read once per circuit. Where the browser cannot be reached (a server-rendered page, a mail written in the

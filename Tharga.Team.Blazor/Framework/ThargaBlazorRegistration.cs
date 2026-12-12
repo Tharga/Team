@@ -12,7 +12,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Tharga.Team.Blazor.Features.Activity;
-using Tharga.Team.Blazor.Features.Authentication;
+using Tharga.Team.Blazor.Features.Preferences;
 using Tharga.Team.WorkTime;
 using Microsoft.Extensions.Options;
 using Tharga.Blazor.Framework;
@@ -60,8 +60,9 @@ public static class ThargaBlazorRegistration
         }
         services.TryAddSingleton<IThargaTextProvider, DefaultThargaTextProvider>();
 
-        // The profile menu's theme and language entries show when the host registers their providers.
+        // The theme and language selectors: the host's providers, and for the theme the built-in one over Radzen otherwise.
         if (o._userThemeProvider != null) services.AddScoped(typeof(IUserThemeProvider), o._userThemeProvider);
+        services.TryAddScoped<IUserThemeProvider, RadzenUserThemeProvider>();
         if (o._userLanguageProvider != null) services.AddScoped(typeof(IUserLanguageProvider), o._userLanguageProvider);
 
         // The same strings for text written outside a component -- mail and server-rendered pages -- so a host

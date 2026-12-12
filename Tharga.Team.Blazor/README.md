@@ -94,7 +94,8 @@ builder.Services.AddThargaTeamBlazor(o =>
 ```
 
 **UI components:**
-- `<LoginDisplay />` — profile menu with Gravatar when authenticated, login button when not. It renders `<SessionWatch />`, which does nothing until a session policy is registered. Since 4.19 it shows a dark-mode switch and a language choice (`UserLanguageDialog`) when the host registers `IUserThemeProvider` or `IUserLanguageProvider` with `o.Blazor.AddUserThemeProvider<T>()` / `AddUserLanguageProvider<T>()`; `ShowTheme` / `ShowLanguage` hide them, and `o.Blazor.UserMenu` sets whether "Follow the site's language" is offered and where the entries sit.
+- `<LoginDisplay />` — profile menu with Gravatar when authenticated, login button when not. It renders `<SessionWatch />`, which does nothing until a session policy is registered. Since 4.19 it shows a theme selector and, when the host registers `IUserLanguageProvider` with `o.Blazor.AddUserLanguageProvider<T>()`, a language selector (`UserLanguageDialog`): in the user menu when signed in and the title bar when not, or as `o.Blazor.Preferences.Theme` / `.Language` place them (`TitleBar`, `UserMenu`, `Hidden`). The theme switches Radzen's current theme between light and dark unless the host registers its own `IUserThemeProvider`.
+- `<UserThemeSelector />`, `<UserLanguageSelector />` — the two selectors, for a host placing them somewhere else than beside `LoginDisplay`.
 - `<UserProfileView />` — displays the user's profile info and authentication claims.
 
 ### Roles and scope overrides from the row's menu

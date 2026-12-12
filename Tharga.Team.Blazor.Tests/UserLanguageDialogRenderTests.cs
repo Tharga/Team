@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Radzen;
 using Radzen.Blazor;
-using Tharga.Team.Blazor.Features.Authentication;
+using Tharga.Team.Blazor.Features.Preferences;
 using Tharga.Team.Blazor.Framework;
 
 namespace Tharga.Team.Blazor.Tests;
@@ -81,7 +81,7 @@ public class UserLanguageDialogRenderTests : BunitContext
     [Fact]
     public void FollowTheSite_IsNotOffered_WhenTheHostTurnsItOff()
     {
-        _options.UserMenu.OfferFollowSiteLanguage = false;
+        _options.Preferences.OfferFollowSiteLanguage = false;
 
         var view = Open(new FakeLanguages());
 

@@ -24,6 +24,11 @@ public sealed class SampleMenuTextProvider(SampleLanguageChoice language) : ITha
         [UserLanguageDialogText.FollowSite.Key] = "Följ webbplatsens språk",
         [UserLanguageDialogText.FollowSiteNamed.Key] = "Följ webbplatsens språk ({0})",
         [UserLanguageDialogText.Ok.Key] = "OK",
+        [UserThemeText.Theme.Key] = "Tema",
+        [UserThemeText.Light.Key] = "Ljust",
+        [UserThemeText.Dark.Key] = "Mörkt",
+        [UserThemeText.FollowSystem.Key] = "Följ systemet",
+        [UserThemeText.Current.Key] = "Tema: {0}",
         [SampleTeamEntryGuard.StepUpBadgeKey] = "Starkare inloggning krävs",
         [SampleTeamEntryGuard.StepUpReasonKey] = "Det här laget kräver en starkare inloggning. Fortsätt för att bekräfta att det är du.",
     };

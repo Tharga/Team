@@ -51,6 +51,12 @@ public class TextCatalogueAllTests
         Assert.Equal(["team.userLanguage.followSite", "team.userLanguage.followSiteNamed", "team.userLanguage.ok"], UserLanguageDialogText.All.Select(x => x.Key));
     }
 
+    [Fact]
+    public void TheThemeSelectorsKeys_AreListed()
+    {
+        Assert.Equal(["team.userTheme.theme", "team.userTheme.light", "team.userTheme.dark", "team.userTheme.followSystem", "team.userTheme.current"], UserThemeText.All.Select(x => x.Key));
+    }
+
     private static IEnumerable<Type> CatalogueTypes()
         => typeof(ThargaTextKeys).Assembly.GetTypes()
             .Where(t => t is { IsClass: true, IsAbstract: true, IsSealed: true, IsPublic: true } && t.Name.EndsWith("Text", StringComparison.Ordinal))

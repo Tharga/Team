@@ -1,8 +1,8 @@
-﻿@using Microsoft.Extensions.DependencyInjection
-@using Microsoft.Extensions.Logging
+﻿@using Microsoft.Extensions.Logging
 @using Microsoft.Extensions.Options
 @using Tharga.Team
 @using Tharga.Team.Blazor.Features.Activity
+@using Tharga.Team.Blazor.Features.Preferences
 @using Tharga.Team.Blazor.Features.User
 @using Tharga.Toolkit
 @implements IDisposable
@@ -18,6 +18,15 @@
 <CascadingAuthenticationState>
     <AuthorizeView>
         <Authorized>
+            @* The theme and language selectors where o.Blazor.Preferences puts them in the title bar (Tharga/Team#648). *@
+            @if (InTitleBar(_preferences.Theme, signedIn: true))
+            {
+                <UserThemeSelector />
+            }
+            @if (InTitleBar(_preferences.Language, signedIn: true))
+            {
+                <UserLanguageSelector />
+            }
             @* The one browser activity signal that last seen and support presence follow (Tharga/Team#399). *@
             <ActivityWatcher />
             <RadzenProfileMenu Click="@(ClickAction)" title="@_email">
@@ -27,8 +36,7 @@
                 <ChildContent>
                     <RadzenProfileMenuItem Text="@_userText" Icon="account_circle" />
                     <RadzenProfileMenuItem Text="@_teamText" Icon="group" Visible="@GetShowTeam()" />
-                    @* The theme and language entries a host turns on by registering their providers (Tharga/Team#648). *@
-                    @if (!_userEntriesLast)
+                    @if (!_entriesAfterHostItems)
                     {
                         @ThemeEntry
                         @LanguageEntry
@@ -39,7 +47,7 @@
                     {
                         <RadzenProfileMenuItem Text="@item.Text" Icon="@item.Icon" Value="@item.Href" />
                     }
-                    @if (_userEntriesLast)
+                    @if (_entriesAfterHostItems)
                     {
                         @ThemeEntry
                         @LanguageEntry
@@ -50,6 +58,15 @@
             </RadzenProfileMenu>
         </Authorized>
         <NotAuthorized>
+            @* Signed out there is no menu, so this is where a visitor chooses before signing in. *@
+            @if (InTitleBar(_preferences.Theme, signedIn: false))
+            {
+                <UserThemeSelector />
+            }
+            @if (InTitleBar(_preferences.Language, signedIn: false))
+            {
+                <UserLanguageSelector />
+            }
             <RadzenButton Text="@_loginText" Icon="login" Click="Login" />
         </NotAuthorized>
     </AuthorizeView>
@@ -71,6 +88,7 @@
     private string _loginText = TeamMenuText.Login.Default;
     private string _profilePath = TeamMenuNavigation.DefaultProfilePath;
     private string _teamPath = TeamMenuNavigation.DefaultTeamPath;
+    private PreferenceOptions _preferences = new();
 
     [Parameter]
     public bool? ShowTeam { get; set; }
@@ -82,25 +100,10 @@
     [Parameter]
     public string[] TeamMenuRoles { get; set; }
 
-    /// <summary>
-    /// Whether the menu shows the dark-mode switch. When null (the default) it shows while an
-    /// <see cref="IUserThemeProvider"/> is registered, through <c>o.Blazor.AddUserThemeProvider&lt;T&gt;()</c>;
-    /// false hides it anyway. It never shows without a provider.
-    /// </summary>
-    [Parameter]
-    public bool? ShowTheme { get; set; }
-
-    /// <summary>
-    /// Whether the menu shows the language choice. When null (the default) it shows while an
-    /// <see cref="IUserLanguageProvider"/> is registered, through <c>o.Blazor.AddUserLanguageProvider&lt;T&gt;()</c>,
-    /// and offers at least one language; false hides it anyway. It never shows without a provider.
-    /// </summary>
-    [Parameter]
-    public bool? ShowLanguage { get; set; }
-
     protected override async Task OnInitializedAsync()
     {
         _showTeamDefault = ThargaBlazorOptions.Value._teamService != null;
+        _preferences = ThargaBlazorOptions.Value.Preferences ?? new PreferenceOptions();
 
         _profilePath = TeamMenuNavigation.Resolve(ThargaBlazorOptions.Value.ProfilePath, TeamMenuNavigation.DefaultProfilePath);
         _teamPath = TeamMenuNavigation.Resolve(ThargaBlazorOptions.Value.TeamPath, TeamMenuNavigation.DefaultTeamPath);
@@ -116,11 +119,7 @@
             _user = await UserService.GetCurrentUserAsync();
             AvatarChangeNotifier.Changed += OnAvatarChanged;
 
-            _userEntriesLast = ThargaBlazorOptions.Value.UserMenu?.Placement == UserMenuPlacement.AfterHostItems;
-            if (ShowTheme ?? true) await LoadThemeAsync();
-            if (ShowLanguage ?? true) await LoadLanguageAsync();
-            _darkModeText = await TextProvider.GetAsync(TeamMenuText.DarkMode);
-            _languageText = await TextProvider.GetAsync(TeamMenuText.Language);
+            await LoadMenuEntriesAsync();
         }
 
         var teamMenuRoles = TeamMenuRoles?.Where(x => !string.IsNullOrWhiteSpace(x)).ToArray() ?? [];
@@ -158,10 +157,10 @@
         switch (args.Value)
         {
             case ThemeEntryValue:
-                await ToggleThemeAsync();
+                if (_theme != null) await _theme.NextAsync();
                 return;
             case LanguageEntryValue:
-                await ChooseLanguageAsync();
+                if (_language != null) await _language.ChooseAsync(_languageText);
                 return;
         }
 
@@ -184,96 +183,57 @@
     internal const string ThemeEntryValue = "tharga:user-theme";
     internal const string LanguageEntryValue = "tharga:user-language";
 
-    private bool _userEntriesLast;
+    private bool _entriesAfterHostItems;
+    private ThemeChoice _theme;
+    private LanguageChoice _language;
+    private TextSet _themeText = TextSet.Empty;
     private string _darkModeText = TeamMenuText.DarkMode.Default;
     private string _languageText = TeamMenuText.Language.Default;
-    private IUserThemeProvider _themeProvider;
-    private UserTheme? _theme;
-    private IUserLanguageProvider _languageProvider;
-    private DialogService _dialogs;
-    private string _languageName;
-    private bool _showLanguage;
 
-    private RenderFragment ThemeEntry => @<RadzenProfileMenuItem Icon="dark_mode" Value="@ThemeEntryValue" Visible="@(_theme != null)" data-user-theme>
+    private static bool InTitleBar(PreferencePlacement placement, bool signedIn) => PreferencePlacementRules.InTitleBar(placement, signedIn);
+
+    private async Task LoadMenuEntriesAsync()
+    {
+        _entriesAfterHostItems = _preferences.MenuPosition == PreferenceMenuPosition.AfterHostItems;
+
+        if (PreferencePlacementRules.InUserMenu(_preferences.Theme, signedIn: true))
+        {
+            _themeText = await TextProvider.ResolveAsync([.. UserThemeText.All]);
+            _darkModeText = await TextProvider.GetAsync(TeamMenuText.DarkMode);
+            _theme = new ThemeChoice(ServiceProvider, Logger, () => InvokeAsync(StateHasChanged));
+            await _theme.LoadAsync();
+        }
+
+        if (PreferencePlacementRules.InUserMenu(_preferences.Language, signedIn: true))
+        {
+            _languageText = await TextProvider.GetAsync(TeamMenuText.Language);
+            _language = new LanguageChoice(ServiceProvider, Logger);
+            await _language.LoadAsync();
+        }
+    }
+
+    private RenderFragment ThemeEntry => _theme?.CanFollowSystem == true ? ThemeCycleEntry : ThemeSwitchEntry;
+
+    private RenderFragment ThemeSwitchEntry => @<RadzenProfileMenuItem Icon="dark_mode" Value="@ThemeEntryValue" Visible="@(_theme?.Theme != null)" data-user-theme>
         <Template>
             <span class="rz-navigation-item-text">@_darkModeText</span>
-            <RadzenSwitch Value="@(_theme == UserTheme.Dark)" ReadOnly="true" Style="margin-inline-start: auto;" />
+            <RadzenSwitch Value="@(_theme?.Theme == UserTheme.Dark)" ReadOnly="true" Style="margin-inline-start: auto;" />
         </Template>
     </RadzenProfileMenuItem>;
 
-    private RenderFragment LanguageEntry => @<RadzenProfileMenuItem Icon="translate" Value="@LanguageEntryValue" Visible="@_showLanguage" data-user-language>
+    private RenderFragment ThemeCycleEntry => @<RadzenProfileMenuItem Icon="@UserThemeText.IconOf(_theme.Theme ?? UserTheme.Light)" Value="@ThemeEntryValue" Visible="@(_theme.Theme != null)" data-user-theme>
+        <Template>
+            <span class="rz-navigation-item-text">@_themeText[UserThemeText.Theme]</span>
+            <span style="margin-inline-start: auto; padding-inline-start: 1rem; opacity: 0.7;" data-user-theme-current>@_themeText[UserThemeText.NameOf(_theme.Theme ?? UserTheme.Light)]</span>
+        </Template>
+    </RadzenProfileMenuItem>;
+
+    private RenderFragment LanguageEntry => @<RadzenProfileMenuItem Icon="translate" Value="@LanguageEntryValue" Visible="@(_language?.Visible == true)" data-user-language>
         <Template>
             <span class="rz-navigation-item-text">@_languageText</span>
-            <span style="margin-inline-start: auto; padding-inline-start: 1rem; opacity: 0.7;" data-user-language-current>@_languageName</span>
+            <span style="margin-inline-start: auto; padding-inline-start: 1rem; opacity: 0.7;" data-user-language-current>@_language?.Name</span>
         </Template>
     </RadzenProfileMenuItem>;
-
-    private async Task LoadThemeAsync()
-    {
-        _themeProvider = ServiceProvider.GetService<IUserThemeProvider>();
-        if (_themeProvider == null) return;
-
-        try
-        {
-            _theme = await _themeProvider.GetAsync();
-        }
-        catch (Exception e)
-        {
-            _theme = null;
-            Logger.LogWarning(e, "{Provider} could not read the theme, so the menu shows no dark-mode switch.", _themeProvider.GetType().Name);
-        }
-    }
-
-    private async Task ToggleThemeAsync()
-    {
-        if (_themeProvider == null || _theme == null) return;
-
-        var next = _theme == UserTheme.Dark ? UserTheme.Light : UserTheme.Dark;
-        try
-        {
-            await _themeProvider.SetAsync(next);
-            _theme = next;
-        }
-        catch (Exception e)
-        {
-            Logger.LogWarning(e, "{Provider} could not change the theme to {Theme}.", _themeProvider.GetType().Name, next);
-        }
-    }
-
-    private async Task LoadLanguageAsync()
-    {
-        _languageProvider ??= ServiceProvider.GetService<IUserLanguageProvider>();
-        if (_languageProvider == null) return;
-
-        // Resolved here rather than injected: a host on AddThargaTeamBlazor alone has no DialogService, and the menu must still render.
-        _dialogs ??= ServiceProvider.GetService<DialogService>();
-        if (_dialogs == null)
-        {
-            Logger.LogWarning("{Provider} is registered, but the language choice opens a Radzen dialog: call AddRadzenComponents() and place <RadzenComponents /> in the layout.", _languageProvider.GetType().Name);
-            return;
-        }
-
-        try
-        {
-            var choices = await _languageProvider.GetAsync() ?? new UserLanguageChoices();
-            var languages = (choices.Languages ?? []).Where(x => !string.IsNullOrWhiteSpace(x?.Code)).ToArray();
-            _showLanguage = languages.Length > 0;
-            _languageName = languages.FirstOrDefault(x => x.Code == (choices.Choice ?? choices.SiteLanguage))?.Name;
-        }
-        catch (Exception e)
-        {
-            _showLanguage = false;
-            Logger.LogWarning(e, "{Provider} could not list the languages, so the menu shows no language choice.", _languageProvider.GetType().Name);
-        }
-    }
-
-    private async Task ChooseLanguageAsync()
-    {
-        if (_dialogs == null) return;
-
-        var changed = await _dialogs.OpenAsync<UserLanguageDialog>(_languageText, options: new DialogOptions { Width = "420px", ShowClose = false });
-        if (changed is true) await LoadLanguageAsync();
-    }
 
     private void OnAvatarChanged()
     {
@@ -284,7 +244,11 @@
         });
     }
 
-    public void Dispose() => AvatarChangeNotifier.Changed -= OnAvatarChanged;
+    public void Dispose()
+    {
+        AvatarChangeNotifier.Changed -= OnAvatarChanged;
+        _theme?.Dispose();
+    }
 
     private Task Login()
     {

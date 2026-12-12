@@ -1,0 +1,27 @@
+@using Microsoft.Extensions.Logging
+@inject IServiceProvider ServiceProvider
+@inject IThargaTextProvider TextProvider
+@inject ILogger<UserLanguageSelector> Logger
+
+@* The language selector for a title bar: the language in use, and a click for the choice. LoginDisplay places it by
+   o.Blazor.Preferences.Language; a host may also place it anywhere itself. Shows nothing without the host's provider. *@
+
+@if (_choice?.Visible == true)
+{
+    <RadzenButton Variant="Variant.Text" ButtonStyle="ButtonStyle.Base" Icon="translate" Text="@_choice.Name" Click="ChooseAsync"
+                  title="@_title" aria-label="@_title" data-user-language-selector />
+}
+
+@code {
+    private string _title = TeamMenuText.Language.Default;
+    private LanguageChoice _choice;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _title = await TextProvider.GetAsync(TeamMenuText.Language);
+        _choice = new LanguageChoice(ServiceProvider, Logger);
+        await _choice.LoadAsync();
+    }
+
+    private Task ChooseAsync() => _choice.ChooseAsync(_title);
+}

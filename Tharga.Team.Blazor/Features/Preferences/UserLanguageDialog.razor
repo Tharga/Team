@@ -57,7 +57,7 @@
         }
 
         var languages = (choices.Languages ?? []).Where(x => !string.IsNullOrWhiteSpace(x?.Code)).ToArray();
-        var offerFollow = Options.Value.UserMenu?.OfferFollowSiteLanguage ?? true;
+        var offerFollow = Options.Value.Preferences?.OfferFollowSiteLanguage ?? true;
         var siteName = languages.FirstOrDefault(x => x.Code == choices.SiteLanguage)?.Name;
 
         var follow = siteName == null

@@ -1,6 +1,6 @@
 ﻿using Tharga.Blazor.Framework;
 using Tharga.Team;
-using Tharga.Team.Blazor.Features.Authentication;
+using Tharga.Team.Blazor.Features.Preferences;
 using Tharga.Team.Service.Email;
 
 namespace Tharga.Team.Blazor.Framework;
@@ -48,12 +48,13 @@ public record ThargaBlazorOptions : BlazorOptions
     }
 
     /// <summary>
-    /// Shows a dark-mode switch in the profile menu, reading and changing the theme through
-    /// <typeparamref name="TProvider"/>.
+    /// Reads and changes the theme through <typeparamref name="TProvider"/> instead of the built-in provider, which
+    /// switches Radzen's current theme between its light and dark versions.
     /// </summary>
     /// <remarks>
-    /// Registered scoped. The host owns the theme: the provider says which one the user sees and applies a change.
-    /// <c>LoginDisplay.ShowTheme="false"</c> hides the switch where the provider is registered for another use.
+    /// Registered scoped. Where the selector shows is <see cref="Preferences"/>. Register your own where the theme is not
+    /// one of Radzen's own, where the choice is kept with the user, or to offer "Follow the system"
+    /// (<see cref="IUserThemeProvider.CanFollowSystem"/>).
     /// </remarks>
     public void AddUserThemeProvider<TProvider>()
         where TProvider : class, IUserThemeProvider
@@ -62,13 +63,13 @@ public record ThargaBlazorOptions : BlazorOptions
     }
 
     /// <summary>
-    /// Shows a language choice in the profile menu, listing the languages <typeparamref name="TProvider"/> offers
-    /// and applying the user's choice through it.
+    /// Shows a language selector, listing the languages <typeparamref name="TProvider"/> offers and applying the
+    /// visitor's choice through it.
     /// </summary>
     /// <remarks>
-    /// Registered scoped. The host owns localisation: the provider lists the languages, says which one the user
-    /// chose and applies a change. A provider returning no languages, or <c>LoginDisplay.ShowLanguage="false"</c>,
-    /// hides the entry. <see cref="UserMenu"/> decides whether "Follow the site's language" is offered.
+    /// Registered scoped. The host owns localisation: the provider lists the languages, says which one the visitor
+    /// chose and applies a change. Without a provider, or with one returning no languages, there is no selector.
+    /// <see cref="Preferences"/> decides where it shows and whether "Follow the site's language" is offered.
     /// </remarks>
     public void AddUserLanguageProvider<TProvider>()
         where TProvider : class, IUserLanguageProvider
@@ -77,10 +78,10 @@ public record ThargaBlazorOptions : BlazorOptions
     }
 
     /// <summary>
-    /// How the profile menu shows the theme and language entries turned on with
-    /// <see cref="AddUserThemeProvider{TProvider}"/> and <see cref="AddUserLanguageProvider{TProvider}"/>.
+    /// Where the theme and language selectors show: in the title bar, in the user menu, in the user menu when signed in
+    /// and the title bar when not (the default), or nowhere.
     /// </summary>
-    public UserMenuOptions UserMenu { get; set; } = new();
+    public PreferenceOptions Preferences { get; set; } = new();
 
     /// <summary>
     /// Icon upload limits — maximum bytes and permitted content types.
