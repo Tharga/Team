@@ -6,8 +6,8 @@ using Tharga.Team.Blazor.Features.Simulation;
 namespace Tharga.Team.Blazor.Framework;
 
 /// <summary>
-/// Server-side claims transformation that reads the selected_team_id cookie
-/// and enriches the principal with team, role, access level, and scope claims.
+/// Server-side claims transformation that reads the team the request carries (<see cref="RequestTeam"/>: the tab's own team on its Blazor
+/// connection, otherwise the selected_team_id cookie) and enriches the principal with team, role, access level, and scope claims.
 /// Registered automatically by AddThargaTeamBlazor — works for Server, SSR, and hybrid apps.
 /// </summary>
 /// <remarks>
@@ -56,8 +56,8 @@ internal class TeamServerClaimsTransformation : IClaimsTransformation
         if (httpContext == null)
             return principal;
 
-        if (!httpContext.Request.Cookies.TryGetValue(Constants.SelectedTeamKeyCookie, out var teamKey)
-            || string.IsNullOrEmpty(teamKey))
+        var teamKey = RequestTeam.Of(httpContext.Request);
+        if (string.IsNullOrEmpty(teamKey))
             return principal;
 
         httpContext.Request.Cookies.TryGetValue(AccessSimulationCookie.Name, out var simulation);
