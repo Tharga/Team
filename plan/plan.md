@@ -28,8 +28,17 @@
     team state makes goes to the address without a link; with none in the address it is still `Refresh(true)`.
 - [x] 6. Full build without warnings (`--no-incremental`), full test suite on both targets.
   - 0 warnings. 20,532 tests passed on net10.0 and net11.0.
-- [~] 7. Verify in the sample app in a browser: two tabs, reload, reconnect, a link.
-- [ ] 8. Docs: implementation guide, `Tharga.Team.Blazor/README.md`, 4.20 and its note in `build.yml`.
+- [x] 7. Verify in the sample app in a browser: two tabs, reload, reconnect, a link.
+  - Blazor loads the initializer by itself (fingerprinted `Tharga.Team.Blazor.*.lib.module.js`), which imports `tab-team.js`.
+    `builder.url` exists in the shipped bundle.
+  - Tab 1 on team A, tab 2 chose team B (cookie and local storage now B). Tab 1 reloaded: negotiate and socket named A,
+    the access page showed A with Owner. Tab 2 showed B with No access.
+  - A real drop (the socket closed with 4000): Blazor built a new connection, its negotiate and socket named A, the page
+    was live with A's scopes. So `configureSignalR` runs for every connection, reconnects included.
+    (`Blazor.disconnect()` + `Blazor.reconnect()` is not a usable stand-in: it left the circuit dead without rebuilding.)
+  - A link `/access?selectTeam=A&view=open` in tab 2 (on B): tab 2 moved to A, the address became `/access?view=open`.
+  - Server log: no errors.
+- [~] 8. Docs: implementation guide, `Tharga.Team.Blazor/README.md`, 4.20 and its note in `build.yml`.
 - [ ] 9. Push the branch for testing (after approval); close-out when the user says done.
 
 ## Notes
