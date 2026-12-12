@@ -77,11 +77,12 @@ env:
   # Also new public API only, nothing to do: with IconSettings.AllowTeamOverride a team chooses its own Gravatar setting
   # (Tharga/Team#643): TeamIconSettings, ITeamIconSettingsService, ITeamIconSettingsStore, IconSubject.TeamKey,
   # UserAvatar.TeamKey, TeamIconSettingsView and GravatarStylePreview, TeamIconSettingsViewText and
-  # IconSettingsViewText.TeamsMayChoose, and the MongoDB TeamIconSettings collection. So is LoginDisplay's dark-mode
-  # switch and language choice (Tharga/Team#648): IUserThemeProvider, UserTheme, IUserLanguageProvider, UserLanguage,
-  # UserLanguageChoices, AddUserThemeProvider, AddUserLanguageProvider, UserMenuOptions and UserMenuPlacement,
-  # LoginDisplay.ShowTheme and ShowLanguage, UserLanguageDialog, TeamMenuText.DarkMode and Language, and
-  # UserLanguageDialogText.
+  # IconSettingsViewText.TeamsMayChoose, and the MongoDB TeamIconSettings collection. So are the theme and language
+  # selectors (Tharga/Team#648): IUserThemeProvider, UserTheme, IUserLanguageProvider, UserLanguage, UserLanguageChoices,
+  # AddUserThemeProvider, AddUserLanguageProvider, PreferenceOptions (o.Blazor.Preferences), PreferencePlacement,
+  # PreferenceMenuPosition, UserThemeSelector, UserLanguageSelector, UserLanguageDialog, TeamMenuText.DarkMode and
+  # Language, UserThemeText and UserLanguageDialogText. A host upgrading gets the theme selector without configuring
+  # anything; o.Blazor.Preferences.Theme = PreferencePlacement.Hidden turns it off.
   MAJOR_MINOR: '4.19'
 
 permissions:

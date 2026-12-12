@@ -270,23 +270,27 @@ its style; avatars in the team's member list, and each member's own picture whil
 
 See [Team & user icons](docs/articles/icons.md).
 
-## Theme and language in the profile menu
+## Theme and language selectors
 
-`LoginDisplay` can carry a dark-mode switch and a language choice, so a host needs no separate header buttons for them.
-The toolkit owns neither the theme nor the localisation: register a provider for each and its entry appears. With
-neither registered, the menu is unchanged.
+`LoginDisplay` shows a theme selector and, once you register a language provider, a language selector. By default each
+is in the user menu when signed in and in the title bar beside the **Login** button when not, so a visitor can choose
+before signing in. Place each one with `o.Blazor.Preferences`: `UserMenuOrTitleBar` (the default), `TitleBar`,
+`UserMenu` or `Hidden`.
 
 ```csharp
 builder.AddThargaTeam(o =>
 {
-    o.Blazor.AddUserThemeProvider<MyThemeProvider>();       // IUserThemeProvider: GetAsync, SetAsync(UserTheme)
-    o.Blazor.AddUserLanguageProvider<MyLanguageProvider>(); // IUserLanguageProvider: GetAsync, SetAsync(code, or null to follow the site)
+    o.Blazor.Preferences.Theme = PreferencePlacement.TitleBar;   // or UserMenuOrTitleBar, UserMenu, Hidden
+    o.Blazor.AddUserLanguageProvider<MyLanguageProvider>();      // IUserLanguageProvider: GetAsync, SetAsync(code, or null to follow the site)
 });
 ```
 
-The language choice lists **Follow the site's language** first (`o.Blazor.UserMenu.OfferFollowSiteLanguage`), then the
-host's languages, so a user can show the site in a language of their own even where the site has fixed one. See
-[Theme and language in the profile menu](docs/articles/implementation-guide.md#theme-and-language-in-the-profile-menu).
+The theme needs nothing registered: it switches Radzen's current theme between its light and dark versions. Register
+`o.Blazor.AddUserThemeProvider<T>()` for a theme of your own, or to offer **Follow the system** as well. The language
+choice lists **Follow the site's language** first, then your languages, so a visitor can show the site in a language of
+their own even where the site has fixed one. For selectors of your own, set `Hidden` and build them, or place
+`<UserThemeSelector />` and `<UserLanguageSelector />` yourself. See
+[Theme and language selectors](docs/articles/implementation-guide.md#theme-and-language-selectors).
 
 ## Live claim revalidation
 
