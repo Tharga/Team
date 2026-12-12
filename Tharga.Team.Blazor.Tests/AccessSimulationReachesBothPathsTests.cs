@@ -105,6 +105,32 @@ public class AccessSimulationReachesBothPathsTests
         Assert.Equal(["orders:read"], ScopesOf(result));
     }
 
+    /// <summary>
+    /// What the HTTP path issues under a simulation is what <see cref="AccessSimulationClaims"/> reads (Tharga/Team#651): the simulation is reported for
+    /// its team, and the app role it removed comes back without it.
+    /// </summary>
+    [Fact]
+    public async Task TheHttpTransformation_IssuesAPrincipal_AccessSimulationClaimsReads()
+    {
+        var simulation = KeepOnly("orders:read") with { DropAppRoles = true };
+        var httpContext = new DefaultHttpContext();
+        httpContext.Request.Headers.Cookie =
+            $"{Constants.SelectedTeamKeyCookie}={TeamKey}; " +
+            $"{AccessSimulationCookie.Name}={AccessSimulationCookie.Write(simulation)}";
+
+        var accessor = new Mock<IHttpContextAccessor>();
+        accessor.SetupGet(x => x.HttpContext).Returns(httpContext);
+
+        var principal = new ClaimsPrincipal(new ClaimsIdentity(
+            [new Claim(ClaimTypes.NameIdentifier, "alice"), new Claim(ClaimTypes.Role, "Developer")], "Test"));
+
+        var result = await new TeamServerClaimsTransformation(accessor.Object, Builder()).TransformAsync(principal);
+
+        Assert.Equal(TeamKey, AccessSimulationClaims.ActiveFor(result, TeamKey)?.TeamKey);
+        Assert.False(result.IsInRole("Developer"));
+        Assert.True(AccessSimulationClaims.WithoutSimulation(result).IsInRole("Developer"));
+    }
+
     /// <summary>The self-check: without a simulation the same setup issues the full set.</summary>
     [Fact]
     public async Task TheHttpTransformation_IssuesEverythingWhenNoSimulationIsActive()
