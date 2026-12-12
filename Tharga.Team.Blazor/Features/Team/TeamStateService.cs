@@ -3,8 +3,10 @@ using Blazored.LocalStorage;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.Routing;
+using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Primitives;
 using Microsoft.JSInterop;
 using Tharga.Team.Blazor.Features.Authentication;
 using Tharga.Team.Blazor.Features.Simulation;
@@ -40,6 +42,12 @@ namespace Tharga.Team.Blazor.Features.Team;
 /// pages are, and it is a moment the caller chose, so nobody is sent away from a page they are reading. Only a change of path counts, and not to the
 /// library's own pages that need no team (<see cref="TeamEntryNavigation"/>). Choosing another team in the selector does not navigate, so the caller's
 /// other teams stay reachable. It follows the selection only: a check of <see cref="ITeamEntryService"/> made for any other reason sends nobody anywhere.
+/// </para>
+/// <para>
+/// <b>Each tab keeps its own team</b> (Tharga/Team#652). The selection is written to the tab's session storage whenever it settles or is chosen, before
+/// any reload, and every connection the tab makes names it (<see cref="RequestTeam"/>); the cookie and local storage only say which team a new tab starts
+/// in. <b>A link</b> naming a team in <see cref="ThargaBlazorOptions.TeamLinkParameter"/> is read when the tab arrives, resolved as a choice would be,
+/// and taken out of the address once applied.
 /// </para>
 /// </remarks>
 internal class TeamStateService : ITeamStateService, IDisposable
@@ -209,7 +217,7 @@ internal class TeamStateService : ITeamStateService, IDisposable
             var arriving = !_arrived;
             _arrived = true;
 
-            var team = TeamSelectionResolver.Resolve(currentTeamKey, rememberedTeamKey, visibleTeams, teams);
+            var team = TeamSelectionResolver.Resolve(arriving ? LinkedTeamKey() : null, currentTeamKey, rememberedTeamKey, visibleTeams, teams);
 
             if (team == null && !teams.Any() && _options.AutoCreateFirstTeam)
             {
@@ -242,15 +250,19 @@ internal class TeamStateService : ITeamStateService, IDisposable
             _selectedTeam = team;
             WaitFor(null);
 
-            // Refresh only when the cookie doesn't already name this team — otherwise the claims for it
-            // have been applied on this request and a reload would be pointless. Nothing is notified on
-            // this path: the page is being replaced, so there is no subscriber left to tell.
+            if (team != null) await RememberForTabAsync(team.Key);
+
+            // Refresh only when the claims are not already this team's — otherwise they have been applied on
+            // this connection and a reload would be pointless. Nothing is notified on this path: the page is
+            // being replaced, so there is no subscriber left to tell.
             if (team != null && team.Key != currentTeamKey)
             {
                 await SetTeamCookieAsync(team.Key);
-                _navigationManager.Refresh(true);
+                Reload();
                 return (team, false);
             }
+
+            if (arriving) TakeLinkOut();
 
             return (team, HasChanged(previous, team));
         }
@@ -494,6 +506,7 @@ internal class TeamStateService : ITeamStateService, IDisposable
                 {
                     await _localStorageService.SetItemAsStringAsync(Constants.SelectedTeamLocalStorageKey, selectedTeam.Key);
                     await SetTeamCookieAsync(selectedTeam.Key);
+                    await RememberForTabAsync(selectedTeam.Key);
                     _teamEntry.StepUp(_teamEntry.Refusal);
                 }
 
@@ -514,7 +527,68 @@ internal class TeamStateService : ITeamStateService, IDisposable
         await _localStorageService.SetItemAsStringAsync(Constants.SelectedTeamLocalStorageKey, selectedTeam.Key);
 
         await SetTeamCookieAsync(selectedTeam.Key);
+        await RememberForTabAsync(selectedTeam.Key);
 
-        if (reload) _navigationManager.Refresh(true);
+        if (reload) Reload();
+    }
+
+    /// <summary>
+    /// Keeps <paramref name="teamKey"/> as this tab's team, in the tab's own session storage, which every connection the tab makes from now on names
+    /// (Tharga/Team#652). The cookie and local storage are shared by every tab, so they only say which team a new tab starts in.
+    /// </summary>
+    private async Task RememberForTabAsync(string teamKey)
+    {
+        // Unguarded as the cookie is: it can only fail when the circuit is already gone, and then no page is left to apply it to.
+#pragma warning disable BL0016
+        await _jSRuntime.InvokeVoidAsync("sessionStorage.setItem", Constants.TabTeamSessionStorageKey, teamKey);
+#pragma warning restore BL0016
+    }
+
+    /// <summary>Reloads the page so the selected team's claims apply, at its address without a team link, which would otherwise be applied again.</summary>
+    private void Reload()
+    {
+        var address = AddressWithoutLink();
+        if (address == null) _navigationManager.Refresh(true);
+        else _navigationManager.NavigateTo(address, forceLoad: true, replace: true);
+    }
+
+    /// <summary>Takes an applied team link out of the address without reloading, so the address left behind is the page, not a link.</summary>
+    private void TakeLinkOut()
+    {
+        var address = AddressWithoutLink();
+        if (address != null) _navigationManager.NavigateTo(address, replace: true);
+    }
+
+    /// <summary>The team the address names in <see cref="ThargaBlazorOptions.TeamLinkParameter"/>, or null when it names one team or none.</summary>
+    private string LinkedTeamKey()
+    {
+        var query = LinkQuery();
+        return query != null && query.TryGetValue(_options.TeamLinkParameter, out var values) && values.Count == 1 && !string.IsNullOrEmpty(values[0])
+            ? values[0]
+            : null;
+    }
+
+    /// <summary>The current address without the team link, or null when it carries none.</summary>
+    private string AddressWithoutLink()
+    {
+        var query = LinkQuery();
+        if (query == null || !query.ContainsKey(_options.TeamLinkParameter)) return null;
+
+        return _navigationManager.GetUriWithQueryParameter(_options.TeamLinkParameter, (string)null);
+    }
+
+    /// <summary>The query of the current address, or null when links are off or there is no address yet, as on a plain request (Tharga/Team#611).</summary>
+    private Dictionary<string, StringValues> LinkQuery()
+    {
+        if (string.IsNullOrEmpty(_options.TeamLinkParameter)) return null;
+
+        try
+        {
+            return QueryHelpers.ParseQuery(new Uri(_navigationManager.Uri).Query);
+        }
+        catch (InvalidOperationException)
+        {
+            return null;
+        }
     }
 }

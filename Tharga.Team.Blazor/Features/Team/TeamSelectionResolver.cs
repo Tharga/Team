@@ -16,7 +16,16 @@ internal static class TeamSelectionResolver
 {
     public static ITeam Resolve(string currentTeamKey, string rememberedTeamKey, IReadOnlyList<ITeam> visibleTeams, IReadOnlyList<ITeam> ownTeams)
     {
-        return Visible(currentTeamKey, visibleTeams)
+        return Resolve(null, currentTeamKey, rememberedTeamKey, visibleTeams, ownTeams);
+    }
+
+    /// <summary>
+    /// As the other overload, with the team a link the tab arrived by names (Tharga/Team#652) chosen first when the caller may see it.
+    /// </summary>
+    public static ITeam Resolve(string linkedTeamKey, string currentTeamKey, string rememberedTeamKey, IReadOnlyList<ITeam> visibleTeams, IReadOnlyList<ITeam> ownTeams)
+    {
+        return Visible(linkedTeamKey, visibleTeams)
+               ?? Visible(currentTeamKey, visibleTeams)
                ?? Visible(rememberedTeamKey, visibleTeams)
                ?? ownTeams?.FirstOrDefault();
     }

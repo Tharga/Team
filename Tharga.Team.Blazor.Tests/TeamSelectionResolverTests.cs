@@ -31,6 +31,33 @@ public class TeamSelectionResolverTests
         Assert.Equal("customer-a", result.Key);
     }
 
+    /// <summary>A link is the caller's choice for this tab (Tharga/Team#652), so it wins over what the tab and the browser held.</summary>
+    [Fact]
+    public void Resolve_ALinkedVisibleTeam_WinsOverTheCurrentAndTheRememberedOne()
+    {
+        var result = TeamSelectionResolver.Resolve("linked", "current", "remembered", Teams("current", "remembered", "linked"), Teams("current"));
+
+        Assert.Equal("linked", result.Key);
+    }
+
+    /// <summary>A link chooses, it grants nothing: a team the caller may not see is passed over, as an unseen current selection is.</summary>
+    [Fact]
+    public void Resolve_ALinkedTeamTheCallerCannotSee_IsPassedOver()
+    {
+        var result = TeamSelectionResolver.Resolve("hidden", "current", null, Teams("current"), Teams("current"));
+
+        Assert.Equal("current", result.Key);
+    }
+
+    /// <summary>A linked team reached only through the widened visible set is honoured, as a choice made in the selector is.</summary>
+    [Fact]
+    public void Resolve_ALinkedNonMemberTeamTheCallerMaySee_IsHonoured()
+    {
+        var result = TeamSelectionResolver.Resolve("customer-a", null, null, Teams("customer-a", "mine"), Teams("mine"));
+
+        Assert.Equal("customer-a", result.Key);
+    }
+
     [Fact]
     public void Resolve_CurrentSelectionWinsOverTheRememberedOne()
     {

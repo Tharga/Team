@@ -135,6 +135,23 @@ public class TeamServerClaimsTransformationTests
         Assert.Contains(result.Claims, c => c.Type == TeamClaimTypes.Scope && c.Value == "team:manage");
     }
 
+    /// <summary>The Blazor connection of a tab names the tab's own team, and is given claims for it rather than for the team another tab chose last (Tharga/Team#652).</summary>
+    [Fact]
+    public async Task TheBlazorConnection_IsGivenTheTeamItsTabNames_NotTheCookies()
+    {
+        var context = new DefaultHttpContext();
+        context.Request.Path = "/_blazor";
+        context.Request.QueryString = new QueryString($"?{RequestTeam.Parameter}=tab-team");
+        context.Request.Headers.Cookie = "selected_team_id=cookie-team";
+        _httpContextAccessor.Setup(a => a.HttpContext).Returns(context);
+        _userService.Setup(u => u.GetCurrentUserAsync(It.IsAny<ClaimsPrincipal>())).ReturnsAsync(Mock.Of<IUser>(u => u.Key == "user-1"));
+
+        var result = await CreateSut().TransformAsync(CreateAuthenticatedPrincipal());
+
+        Assert.Equal("tab-team", result.FindFirst(TeamClaimTypes.SelectedTeamKey)?.Value);
+        _teamService.Verify(t => t.GetTeamMemberAsync("cookie-team", It.IsAny<string>()), Times.Never);
+    }
+
     [Fact]
     public async Task WithCookieAndMember_AddsMemberKeyClaim()
     {

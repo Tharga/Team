@@ -1321,10 +1321,10 @@ Inject `ITeamStateService` to read the current team, or to be told when it chang
 
 | Member | What it does | Cost |
 |---|---|---|
-| `GetSelectedTeamAsync()` | **Resolves** the selection: checks the held team is still visible, reads the remembered team from browser local storage, falls back to one of your memberships, may create your first team (`AutoCreateFirstTeam`), may force a page refresh so the team's claims apply, and raises `SelectedTeamChangedEvent` if the selection changed | A JS interop round trip, sometimes a navigation. **Not free to call in a loop** |
+| `GetSelectedTeamAsync()` | **Resolves** the selection: checks the held team is still visible, applies a [team link](#linking-to-a-team) when the tab arrives, reads the remembered team from browser local storage, falls back to one of your memberships, may create your first team (`AutoCreateFirstTeam`), may force a page refresh so the team's claims apply, and raises `SelectedTeamChangedEvent` if the selection changed | A JS interop round trip, sometimes a navigation. **Not free to call in a loop** |
 | `TryGetSelectedTeam(out var team)` | Reads the selection **already resolved** on this circuit. No interop, no event, no resolution | Free |
 | `SelectedTeamChangedEvent` | Raised when the selection changes — a different team, or the same team renamed. **The args carry the team** | — |
-| `SetSelectedTeamAsync(team)` | Changes the selection, remembers it across visits, and refreshes so the new claims apply | A navigation |
+| `SetSelectedTeamAsync(team)` | Changes the selection, remembers it for this tab and across visits, and refreshes so the new claims apply. See [Each tab keeps its own team](#each-tab-keeps-its-own-team) | A navigation |
 
 **Do not call `GetSelectedTeamAsync` from a `SelectedTeamChangedEvent` handler.** The name reads like a
 getter, but it resolves — which is the very work the handler is reacting to — and `e.SelectedTeam` already
@@ -1335,13 +1335,70 @@ from the args is still both cheaper and clearer about what the handler is for.
 `GetSelectedTeamAsync`", **not** as "no team is selected" — the two are different states and only the resolve
 can tell them apart.
 
-### Checking a team other than the selected one (hubs and multiple tabs)
+### Each tab keeps its own team
 
-A request is given team claims for **one** team: the one the `selected_team_id` cookie names. Every tab of a browser
-shares that cookie, so with two tabs on two teams it names whichever tab switched last, and
-`TeamScopeGate.HasTeamScope(user, scope, teamKey)` answers `false` for the other tab's team, because no claims were
-issued for it. A SignalR hub authorising a join is where this shows: the tab still on the other team is refused on
-every page load and reconnect, although its user may use that team.
+As of 4.20, two tabs of one browser can work in two different teams. A tab keeps its team through a reload and a
+reconnect, whatever another tab chose in the meantime.
+
+- **The tab remembers its team** in its own session storage, written whenever its selection settles or is chosen.
+  Session storage belongs to the tab: it survives a reload of that tab, and no other tab sees it.
+- **Its Blazor connection names that team.** A JavaScript initializer in `Tharga.Team.Blazor`, which Blazor loads by
+  itself, adds it to the connection's address (`/_blazor?tharga-team=…`), for the first connection and for every
+  reconnect, and the server issues that connection's claims for it. Your markup does not change. A `configureSignalR`
+  you pass to `Blazor.start` yourself runs first and is kept.
+- **The `selected_team_id` cookie and local storage stay**, shared by every tab as before. They now only say which team
+  a new tab starts in: the one chosen last in any tab.
+- **Choosing a team still reloads the page**, so every page is built again for the new team, as before.
+- **The tab's team chooses, it grants nothing.** The claims are issued from membership, consent and your
+  `ITeamEntryGuard`, exactly as for the cookie, which any browser can set by hand as well.
+
+What still follows the cookie, because no tab names its team there:
+
+- **Plain HTTP requests**: your controllers, file downloads, statically rendered pages, and the first render of a
+  prerendered page, which is built from the cookie's claims before the circuit takes over with the tab's.
+- **Your own SignalR hubs**, whose connections your own script makes. Authorise a join with `ITeamGrantService`, as in
+  [Checking a team other than the selected one](#checking-a-team-other-than-the-selected-one-hubs).
+- **A Blazor hub mapped at another path than `/_blazor`.** The server reads the tab's team on `/_blazor` only.
+
+### Linking to a team
+
+As of 4.20, a link can open a given team. Add the team's key to any address of your application:
+
+```text
+https://app.example/orders?selectTeam=K7Q2M9X4
+```
+
+- **It applies to the tab that follows it**, and is read when that tab arrives. The team is chosen under the rules
+  that apply when it is chosen in the selector: the caller must be able to see it, and your `ITeamEntryGuard` is asked.
+  A link to a team the caller cannot see changes nothing.
+- **It is taken out of the address once it is applied**, and the rest of the query stays (`/orders?view=open`). The
+  page reloads when the tab was in another team, so that the team's claims apply; otherwise the address is only
+  replaced. What is left in the address bar is the page, not a link, so a later reload or team switch does not apply
+  it again.
+- **A link the entry guard refuses stays in the address**, so the page a step-up returns to opens the team.
+- **Inside your application**, navigate to such an address with `forceLoad: true`: a link is read when a tab arrives,
+  not on every navigation.
+
+The parameter's name is `ThargaBlazorOptions.TeamLinkParameter`. Choose another if `selectTeam` clashes with your own
+pages, or set it to `null` or empty to turn links off:
+
+```csharp
+builder.AddThargaTeam(o =>
+{
+    o.Blazor.TeamLinkParameter = "org";
+});
+```
+
+Do not choose `team`: the `UsersView` example in the `Tharga.Team.Blazor` README uses it to focus a row, and an
+administrator following such a link would switch team as well.
+
+### Checking a team other than the selected one (hubs)
+
+A request is given team claims for **one** team: the one its tab names on the Blazor connection, otherwise the one the
+`selected_team_id` cookie names. `TeamScopeGate.HasTeamScope(user, scope, teamKey)` answers `false` for any other team,
+because no claims were issued for it. A SignalR hub of your own authorising a join is where this shows: its connection
+is not the Blazor one, so its claims follow the cookie, and a tab working in another team is refused on every page
+load and reconnect, although its user may use that team.
 
 Ask `ITeamGrantService` instead (as of 4.13). It takes the arguments `TeamScopeGate.HasTeamScope` takes, so the hub's
 check changes in one place:
@@ -1434,7 +1491,7 @@ Team, role, access level, and scope claims are automatically enriched on the `Cl
 
 | Path | How it works | Hosting models |
 |------|-------------|----------------|
-| **Server-side** (default) | `IClaimsTransformation` reads the `selected_team_id` cookie during the HTTP pipeline | Blazor Server, SSR, Hybrid |
+| **Server-side** (default) | `IClaimsTransformation` reads the team the request carries during the HTTP pipeline: the tab's own on its Blazor connection ([Each tab keeps its own team](#each-tab-keeps-its-own-team)), otherwise the `selected_team_id` cookie | Blazor Server, SSR, Hybrid |
 | **Client-side** | `AuthenticationStateProvider` decorator reads from LocalStorage via JS interop | Standalone WASM only |
 
 The server-side path is **always registered** — no configuration needed. It adds:
@@ -1549,7 +1606,7 @@ choose defaults for a short editing session, or per call, say so beside the read
 #### Refusing entry to a team, or sending the caller to step up first
 
 A host sometimes has to refuse entry to a team until the caller has done something first, such as an organisation that requires BankID: a member whose
-session has not been through it may not work in that team yet. The selected team travels in a cookie that any browser can set by hand, so a check in the
+session has not been through it may not work in that team yet. The selected team travels in a cookie and on the tab's connection, which any browser can set by hand, so a check in the
 selector alone refuses nothing. Register an `ITeamEntryGuard` and the library asks it **where the team's claims are built** (the HTTP request, the circuit's
 revalidation and a team switch all share it), so the answer is enforced on the server:
 
@@ -1665,8 +1722,8 @@ builder.Services.AddScoped<ISessionPolicy, StrictTeams>();
   the data-protected cookie. A claim of that type sent by the identity provider is discarded, never believed, and a claim naming someone else's session is
   refused.
 - **Checked on every request** in the cookie scheme's `OnValidatePrincipal`, before your own handler, and **live in every open circuit** (below), with
-  the [revalidation interval](#team-claim-revalidation) as a backstop beside the disabled-user check. The team is the one the selected-team cookie names;
-  limits only restrict, and a team switch reloads the page, so the next request is checked against the new team.
+  the [revalidation interval](#team-claim-revalidation) as a backstop beside the disabled-user check. The team is the one the request carries: the tab's
+  own on its Blazor connection and its activity report, otherwise the one the selected-team cookie names; limits only restrict, and a team switch reloads the page, so the next request is checked against the new team.
 - **An ended session is signed out once and audited once**, by the request that ended it, however many requests follow. When that request needs a sign-in,
   the browser is sent to `Sessions.EndedPath` (or the start page) with the reason as a code, `?reason=idle`, `maxage`, `newersignin`, `ended` or `signedout`,
   rather than straight to the provider. Make that page `[AllowAnonymous]` so the person can read it before signing in again. A sign-in the person asks

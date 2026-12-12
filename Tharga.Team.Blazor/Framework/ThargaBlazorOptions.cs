@@ -160,6 +160,18 @@ public record ThargaBlazorOptions : BlazorOptions
     public bool AutoCreateFirstTeam { get; set; } = false;
 
     /// <summary>
+    /// The query parameter a link names a team in, so that following it opens that team: <c>https://app.example/orders?selectTeam=&lt;team key&gt;</c>.
+    /// Null or empty turns links off. Default <c>selectTeam</c>.
+    /// </summary>
+    /// <remarks>
+    /// Read when a tab arrives, and applied in that tab only, through the rules choosing the team in the selector goes through: the caller must be able
+    /// to see the team, and the team entry guard is asked. It chooses, it grants nothing. Once applied the parameter is taken out of the address, so a
+    /// later reload does not apply it again; a link the entry guard refuses stays, so the address a step-up returns to still opens the team. Do not use a
+    /// name your own pages read: <c>team</c> is what the docs suggest for focusing a row in <c>UsersView</c> (Tharga/Team#652).
+    /// </remarks>
+    public string TeamLinkParameter { get; set; } = "selectTeam";
+
+    /// <summary>
     /// Allow users to create and delete teams via the UI.
     /// When false, the "Create team" and "Delete team" buttons are hidden.
     /// Independent of AutoCreateFirstTeam (system behavior).

@@ -83,7 +83,12 @@ env:
   # PreferenceMenuPosition, UserThemeSelector, UserLanguageSelector, UserLanguageDialog, TeamMenuText.DarkMode and
   # Language, UserThemeText and UserLanguageDialogText. A host upgrading gets the theme selector without configuring
   # anything; o.Blazor.Preferences.Theme = PreferencePlacement.Hidden turns it off.
-  MAJOR_MINOR: '4.19'
+  #
+  # 4.20: each browser tab keeps its own team, and a link opens a team (Tharga/Team#652). New public API only:
+  # ThargaBlazorOptions.TeamLinkParameter, default 'selectTeam', empty turns links off. Nothing to do, but two behaviours
+  # change: a reload or reconnect now keeps the tab's team instead of taking the one chosen last in any tab, and an
+  # address carrying ?selectTeam= selects that team. A host whose own pages read a 'selectTeam' parameter renames the option.
+  MAJOR_MINOR: '4.20'
 
 permissions:
   contents: write

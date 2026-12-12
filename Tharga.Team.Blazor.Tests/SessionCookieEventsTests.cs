@@ -81,11 +81,16 @@ public class SessionCookieEventsTests
         return services.BuildServiceProvider();
     }
 
-    private static async Task<(CookieValidatePrincipalContext Context, HttpContext Http)> ValidateAsync(ServiceProvider provider, ClaimsPrincipal principal, string scheme = "Cookies", string team = null, DateTimeOffset? issued = null)
+    private static async Task<(CookieValidatePrincipalContext Context, HttpContext Http)> ValidateAsync(ServiceProvider provider, ClaimsPrincipal principal, string scheme = "Cookies", string team = null, DateTimeOffset? issued = null, string tabTeam = null)
     {
         var scope = provider.CreateScope();
         var http = new DefaultHttpContext { RequestServices = scope.ServiceProvider };
         if (team != null) http.Request.Headers.Cookie = $"selected_team_id={team}";
+        if (tabTeam != null)
+        {
+            http.Request.Path = "/_blazor";
+            http.Request.QueryString = new QueryString($"?{RequestTeam.Parameter}={tabTeam}");
+        }
 
         var options = provider.GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>().Get(scheme);
         var ticket = new AuthenticationTicket(principal, new AuthenticationProperties { IssuedUtc = issued }, scheme);
@@ -236,6 +241,18 @@ public class SessionCookieEventsTests
         using var provider = Host();
 
         await ValidateAsync(provider, WithSession("s1"), team: "strict");
+
+        Assert.Equal([("s1", "strict")], _policy.Asked);
+    }
+
+    /// <summary>The Blazor connection of a tab is checked against the limits of the tab's team, not the team another tab chose last (Tharga/Team#652).</summary>
+    [Fact]
+    public async Task OnTheBlazorConnection_TheTeam_IsTheOneTheTabNames()
+    {
+        _store.Put(Session("s1", _time.Now.AddMinutes(-5)));
+        using var provider = Host();
+
+        await ValidateAsync(provider, WithSession("s1"), team: "relaxed", tabTeam: "strict");
 
         Assert.Equal([("s1", "strict")], _policy.Asked);
     }

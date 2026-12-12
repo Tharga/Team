@@ -27,7 +27,7 @@ public class SessionActivityEndpointTests
         return ((IEndpointRouteBuilder)app).DataSources.SelectMany(x => x.Endpoints).OfType<RouteEndpoint>().Single(x => x.RoutePattern.RawText == SessionActivityEndpoint.Route);
     }
 
-    private async Task<DefaultHttpContext> PostAsync(ClaimsPrincipal user, bool withPolicy = true, string team = null)
+    private async Task<DefaultHttpContext> PostAsync(ClaimsPrincipal user, bool withPolicy = true, string team = null, string tabTeam = null)
     {
         var sessions = Options();
         var services = new ServiceCollection();
@@ -40,6 +40,8 @@ public class SessionActivityEndpointTests
         var context = new DefaultHttpContext { RequestServices = services.BuildServiceProvider(), User = user };
         context.Request.Method = HttpMethods.Post;
         if (team != null) context.Request.Headers.Cookie = $"selected_team_id={team}";
+        context.Request.Path = SessionActivityEndpoint.Route;
+        if (tabTeam != null) context.Request.QueryString = new QueryString($"?{RequestTeam.Parameter}={tabTeam}");
 
         await Endpoint().RequestDelegate(context);
         return context;
@@ -59,6 +61,15 @@ public class SessionActivityEndpointTests
         var context = await PostAsync(WithSession("s1"), team: "strict");
 
         Assert.Equal(StatusCodes.Status204NoContent, context.Response.StatusCode);
+        Assert.Equal([("s1", _time.Now, "strict", TimeSpan.FromMinutes(1))], _store.Activity);
+    }
+
+    /// <summary>The report names the team of the tab it comes from, which may not be the one the shared cookie names (Tharga/Team#652).</summary>
+    [Fact]
+    public async Task AReportFromATab_IsRecordedInTheTabsTeam_NotTheCookies()
+    {
+        await PostAsync(WithSession("s1"), team: "relaxed", tabTeam: "strict");
+
         Assert.Equal([("s1", _time.Now, "strict", TimeSpan.FromMinutes(1))], _store.Activity);
     }
 

@@ -79,8 +79,8 @@ internal static class SessionCookieEvents
         var evaluator = context.HttpContext.RequestServices?.GetService<SessionEvaluator>();
         if (evaluator?.Active != true || context.Principal == null) return true;
 
-        // The claims of the selected team are built later in the pipeline, so the team is the cookie's.
-        var team = context.Request.Cookies[Constants.SelectedTeamKeyCookie];
+        // The claims of the selected team are built later in the pipeline, so the team is the one the request carries.
+        var team = RequestTeam.Of(context.Request);
         var check = await evaluator.EvaluateAsync(context.Principal, context.Properties?.IssuedUtc, team, context.HttpContext.RequestAborted);
 
         switch (check.Outcome)

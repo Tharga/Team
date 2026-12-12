@@ -10,7 +10,8 @@ namespace Tharga.Team.Blazor.Framework;
 /// request, so without it an idle timeout would end the session of a person who is busy.
 /// </summary>
 /// <remarks>
-/// <b>It does nothing but say the caller's session was used now</b>, in the team the selected-team cookie names; the store throttles to one write per
+/// <b>It does nothing but say the caller's session was used now</b>, in the team the report's tab names, otherwise the one the selected-team cookie names
+/// (<see cref="RequestTeam"/>); the store throttles to one write per
 /// <see cref="SessionOptions.ActivityInterval"/> per session, so several tabs and instances cost no more than one. It takes nothing from the body and names
 /// no session: the session is the one in the caller's cookie. A cookie with no session is not an error (the next ordinary request adopts it), with
 /// sessions off it does nothing, and a store that fails is logged, never a server error: the next report catches up.
@@ -32,7 +33,7 @@ internal static class SessionActivityEndpoint
 
         try
         {
-            await evaluator.RecordActivityAsync(context.User, context.Request.Cookies[Constants.SelectedTeamKeyCookie], cancellationToken);
+            await evaluator.RecordActivityAsync(context.User, RequestTeam.Of(context.Request), cancellationToken);
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
