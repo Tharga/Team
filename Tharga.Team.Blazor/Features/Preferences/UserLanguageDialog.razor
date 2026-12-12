@@ -1,0 +1,104 @@
+@using Microsoft.Extensions.DependencyInjection
+@using Microsoft.Extensions.Logging
+@using Microsoft.Extensions.Options
+@inject DialogService DialogService
+@inject IThargaTextProvider TextProvider
+@inject IServiceProvider ServiceProvider
+@inject IOptions<ThargaBlazorOptions> Options
+@inject ILogger<UserLanguageDialog> Logger
+
+@* The signed-in user's language: Follow the site's language first, unless the host turned it off, then the host's languages,
+   with the current choice marked. Saving applies the choice through the host's IUserLanguageProvider, and the dialog closes
+   with true when it did, so whoever opened it can show the new choice. *@
+
+<RadzenStack Orientation="Orientation.Vertical" JustifyContent="JustifyContent.SpaceBetween" Gap="1rem" Style="height: 100%;" data-user-language-dialog>
+    <RadzenStack Orientation="Orientation.Vertical" Gap="0.75rem">
+        <RadzenRadioButtonList TValue="string" @bind-Value="_selected" Orientation="Orientation.Vertical">
+            <Items>
+                @foreach (var option in _options)
+                {
+                    <RadzenRadioButtonListItem TValue="string" Text="@option.Text" Value="@option.Value" />
+                }
+            </Items>
+        </RadzenRadioButtonList>
+    </RadzenStack>
+    <RadzenStack Orientation="Orientation.Horizontal" JustifyContent="JustifyContent.End" Gap="0.5rem">
+        <RadzenButton Text="@_text[UserLanguageDialogText.Ok]" ButtonStyle="ButtonStyle.Primary" Click="SaveAsync" Disabled="@(_selected == null)" data-save-language />
+        <CancelButton Click="Cancel" />
+    </RadzenStack>
+</RadzenStack>
+
+@code {
+    private const string FollowSite = "";
+
+    private sealed record LanguageOption(string Value, string Text);
+
+    private TextSet _text = TextSet.Empty;
+    private IUserLanguageProvider _provider;
+    private LanguageOption[] _options = [];
+    private string _current;
+    private string _selected;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _text = await TextProvider.ResolveAsync([.. UserLanguageDialogText.All]);
+        _provider = ServiceProvider.GetService<IUserLanguageProvider>();
+        if (_provider == null) return;
+
+        UserLanguageChoices choices;
+        try
+        {
+            choices = await _provider.GetAsync() ?? new UserLanguageChoices();
+        }
+        catch (Exception e)
+        {
+            Logger.LogWarning(e, "{Provider} could not list the languages, so the language choice offers none.", _provider.GetType().Name);
+            return;
+        }
+
+        var languages = (choices.Languages ?? []).Where(x => !string.IsNullOrWhiteSpace(x?.Code)).ToArray();
+        var offerFollow = Options.Value.Preferences?.OfferFollowSiteLanguage ?? true;
+        var siteName = languages.FirstOrDefault(x => x.Code == choices.SiteLanguage)?.Name;
+
+        var follow = siteName == null
+            ? _text[UserLanguageDialogText.FollowSite]
+            : _text.Format(UserLanguageDialogText.FollowSiteNamed, siteName);
+        _options = offerFollow
+            ? [new LanguageOption(FollowSite, follow), .. languages.Select(x => new LanguageOption(x.Code, x.Name ?? x.Code))]
+            : [.. languages.Select(x => new LanguageOption(x.Code, x.Name ?? x.Code))];
+
+        _current = choices.Choice ?? FollowSite;
+        _selected = _options.Any(x => x.Value == _current) ? _current
+            : _options.Any(x => x.Value == choices.SiteLanguage) ? choices.SiteLanguage
+            : null;
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_selected == null || _provider == null) return;
+        if (_selected == _current)
+        {
+            DialogService.Close(false);
+            return;
+        }
+
+        try
+        {
+            await _provider.SetAsync(_selected == FollowSite ? null : _selected);
+        }
+        catch (Exception e)
+        {
+            Logger.LogWarning(e, "{Provider} could not apply the language '{Language}'.", _provider.GetType().Name, _selected);
+            DialogService.Close(false);
+            return;
+        }
+
+        DialogService.Close(true);
+    }
+
+    private Task Cancel()
+    {
+        DialogService.Close(false);
+        return Task.CompletedTask;
+    }
+}

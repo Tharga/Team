@@ -270,6 +270,28 @@ its style; avatars in the team's member list, and each member's own picture whil
 
 See [Team & user icons](docs/articles/icons.md).
 
+## Theme and language selectors
+
+`LoginDisplay` shows a theme selector and, once you register a language provider, a language selector. By default each
+is in the user menu when signed in and in the title bar beside the **Login** button when not, so a visitor can choose
+before signing in. Place each one with `o.Blazor.Preferences`: `UserMenuOrTitleBar` (the default), `TitleBar`,
+`UserMenu` or `Hidden`.
+
+```csharp
+builder.AddThargaTeam(o =>
+{
+    o.Blazor.Preferences.Theme = PreferencePlacement.TitleBar;   // or UserMenuOrTitleBar, UserMenu, Hidden
+    o.Blazor.AddUserLanguageProvider<MyLanguageProvider>();      // IUserLanguageProvider: GetAsync, SetAsync(code, or null to follow the site)
+});
+```
+
+The theme needs nothing registered: it switches Radzen's current theme between its light and dark versions. Register
+`o.Blazor.AddUserThemeProvider<T>()` for a theme of your own, or to offer **Follow the system** as well. The language
+choice lists **Follow the site's language** first, then your languages, so a visitor can show the site in a language of
+their own even where the site has fixed one. For selectors of your own, set `Hidden` and build them, or place
+`<UserThemeSelector />` and `<UserLanguageSelector />` yourself. See
+[Theme and language selectors](docs/articles/implementation-guide.md#theme-and-language-selectors).
+
 ## Live claim revalidation
 
 Team claims (membership, access level, tenant-role scopes, consent access) are enriched at HTTP authentication, so in a long-lived Blazor Server circuit they would otherwise stay frozen until a reload — a removed member, a downgraded access level, or a revoked consent would keep their old access, in the service-layer checks as well as the UI. Tharga.Team revalidates them on an interval and refreshes the principal **in place**, so team access is stale for at most one interval. A change in team access never signs anybody out — the session is still valid, only the access moved. The exceptions are a **disabled user**, and, with session limits on, a **server-side session that has ended**, both signed out on the same interval. On by default (30 min); tune or disable it:

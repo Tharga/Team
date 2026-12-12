@@ -1,5 +1,6 @@
 ﻿using Tharga.Blazor.Framework;
 using Tharga.Team;
+using Tharga.Team.Blazor.Features.Preferences;
 using Tharga.Team.Service.Email;
 
 namespace Tharga.Team.Blazor.Framework;
@@ -16,6 +17,8 @@ public record ThargaBlazorOptions : BlazorOptions
     internal Type _emailSenderType;
     internal readonly List<Type> _iconSourceTypes = [];
     internal readonly List<TeamMenuItem> _menuItems = [];
+    internal Type _userThemeProvider;
+    internal Type _userLanguageProvider;
 
     /// <summary>
     /// Adds an entry to the profile menu, after the built-in ones and above Logout.
@@ -43,6 +46,42 @@ public record ThargaBlazorOptions : BlazorOptions
 
         _menuItems.Add(new TeamMenuItem(icon, new TextKey(textKey, defaultText), href, requiredScope, requiredRole));
     }
+
+    /// <summary>
+    /// Reads and changes the theme through <typeparamref name="TProvider"/> instead of the built-in provider, which
+    /// switches Radzen's current theme between its light and dark versions.
+    /// </summary>
+    /// <remarks>
+    /// Registered scoped. Where the selector shows is <see cref="Preferences"/>. Register your own where the theme is not
+    /// one of Radzen's own, where the choice is kept with the user, or to offer "Follow the system"
+    /// (<see cref="IUserThemeProvider.CanFollowSystem"/>).
+    /// </remarks>
+    public void AddUserThemeProvider<TProvider>()
+        where TProvider : class, IUserThemeProvider
+    {
+        _userThemeProvider = typeof(TProvider);
+    }
+
+    /// <summary>
+    /// Shows a language selector, listing the languages <typeparamref name="TProvider"/> offers and applying the
+    /// visitor's choice through it.
+    /// </summary>
+    /// <remarks>
+    /// Registered scoped. The host owns localisation: the provider lists the languages, says which one the visitor
+    /// chose and applies a change. Without a provider, or with one returning no languages, there is no selector.
+    /// <see cref="Preferences"/> decides where it shows and whether "Follow the site's language" is offered.
+    /// </remarks>
+    public void AddUserLanguageProvider<TProvider>()
+        where TProvider : class, IUserLanguageProvider
+    {
+        _userLanguageProvider = typeof(TProvider);
+    }
+
+    /// <summary>
+    /// Where the theme and language selectors show: in the title bar, in the user menu, in the user menu when signed in
+    /// and the title bar when not (the default), or nowhere.
+    /// </summary>
+    public PreferenceOptions Preferences { get; set; } = new();
 
     /// <summary>
     /// Icon upload limits — maximum bytes and permitted content types.

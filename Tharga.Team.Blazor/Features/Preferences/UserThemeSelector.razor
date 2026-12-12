@@ -1,0 +1,31 @@
+@using Microsoft.Extensions.Logging
+@implements IDisposable
+@inject IServiceProvider ServiceProvider
+@inject IThargaTextProvider TextProvider
+@inject ILogger<UserThemeSelector> Logger
+
+@* The theme selector for a title bar: the theme in use as an icon, and a click for the next one. LoginDisplay places it by
+   o.Blazor.Preferences.Theme; a host may also place it anywhere itself. Shows nothing where there is nothing to switch. *@
+
+@if (_choice?.Theme is { } theme)
+{
+    var title = _text.Format(UserThemeText.Current, _text[UserThemeText.NameOf(theme)]);
+    <RadzenButton Variant="Variant.Text" ButtonStyle="ButtonStyle.Base" Icon="@UserThemeText.IconOf(theme)" Click="NextAsync"
+                  title="@title" aria-label="@title" data-user-theme-selector="@theme.ToString()" />
+}
+
+@code {
+    private TextSet _text = TextSet.Empty;
+    private ThemeChoice _choice;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _text = await TextProvider.ResolveAsync([.. UserThemeText.All]);
+        _choice = new ThemeChoice(ServiceProvider, Logger, () => InvokeAsync(StateHasChanged));
+        await _choice.LoadAsync();
+    }
+
+    private Task NextAsync() => _choice.NextAsync();
+
+    public void Dispose() => _choice?.Dispose();
+}

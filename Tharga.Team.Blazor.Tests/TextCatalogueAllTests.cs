@@ -42,7 +42,19 @@ public class TextCatalogueAllTests
     [Fact]
     public void TheProfileMenusKeys_AreListed()
     {
-        Assert.Equal(["team.menu.user", "team.menu.team", "team.menu.logout", "team.menu.login", "team.menu.createTeam", "team.menu.loading"], TeamMenuText.All.Select(x => x.Key));
+        Assert.Equal(["team.menu.user", "team.menu.team", "team.menu.logout", "team.menu.login", "team.menu.createTeam", "team.menu.loading", "team.menu.darkMode", "team.menu.language"], TeamMenuText.All.Select(x => x.Key));
+    }
+
+    [Fact]
+    public void TheLanguageDialogsKeys_AreListed()
+    {
+        Assert.Equal(["team.userLanguage.followSite", "team.userLanguage.followSiteNamed", "team.userLanguage.ok"], UserLanguageDialogText.All.Select(x => x.Key));
+    }
+
+    [Fact]
+    public void TheThemeSelectorsKeys_AreListed()
+    {
+        Assert.Equal(["team.userTheme.theme", "team.userTheme.light", "team.userTheme.dark", "team.userTheme.followSystem", "team.userTheme.current"], UserThemeText.All.Select(x => x.Key));
     }
 
     private static IEnumerable<Type> CatalogueTypes()

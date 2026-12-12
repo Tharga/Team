@@ -42,6 +42,9 @@ public class TextCoverageTests
         "Features/Support/SupportTranscript.razor",
         "Features/Team/TeamSelector.razor",
         "Features/Authentication/LoginDisplay.razor",
+        "Features/Preferences/UserLanguageDialog.razor",
+        "Features/Preferences/UserThemeSelector.razor",
+        "Features/Preferences/UserLanguageSelector.razor",
         "Features/Authentication/SessionWatch.razor",
         "Features/User/UsersView.razor",
         "Features/Audit/AuditLogView.razor",
@@ -305,6 +308,9 @@ public class TextCoverageTests
         Assert.All(UserNoticePreferencesViewText.All, key => Assert.Contains(all, k => k.Key == key.Key));
         Assert.All(UserNoticeTeamDefaultsViewText.All, key => Assert.Contains(all, k => k.Key == key.Key));
         Assert.All(TeamIconSettingsViewText.All, key => Assert.Contains(all, k => k.Key == key.Key));
+        Assert.All(UserLanguageDialogText.All, key => Assert.Contains(all, k => k.Key == key.Key));
+        Assert.All(UserThemeText.All, key => Assert.Contains(all, k => k.Key == key.Key));
+        Assert.All(TeamMenuText.All, key => Assert.Contains(all, k => k.Key == key.Key));
         Assert.All(UserNoticeText.All, key => Assert.Contains(all, k => k.Key == key.Key));
         Assert.All(SupportMailText.All, key => Assert.Contains(all, k => k.Key == key.Key));
         Assert.All(PostmasterViewText.All, key => Assert.Contains(all, k => k.Key == key.Key));

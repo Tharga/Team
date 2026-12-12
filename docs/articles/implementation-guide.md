@@ -357,7 +357,8 @@ already does, and passes the resolved value to `CreateUserEntityAsync`.
 
 | Component | Namespace | Description |
 |-----------|-----------|-------------|
-| `<LoginDisplay />` | `Tharga.Team.Blazor.Features.Authentication` | Profile menu with Gravatar when authenticated, login button when not. Navigates to `/login`, `/logout`, and the profile/team pages — at `o.Blazor.ProfilePath` and `o.Blazor.TeamPath` if you mounted them somewhere other than `/profile` and `/team`. The Team item can be restricted to specific roles via `TeamMenuRoles`. |
+| `<LoginDisplay />` | `Tharga.Team.Blazor.Features.Authentication` | Profile menu with Gravatar when authenticated, login button when not. Navigates to `/login`, `/logout`, and the profile/team pages — at `o.Blazor.ProfilePath` and `o.Blazor.TeamPath` if you mounted them somewhere other than `/profile` and `/team`. The Team item can be restricted to specific roles via `TeamMenuRoles`. Shows a theme selector, and a language selector once a language provider is registered, in the title bar or the menu as `o.Blazor.Preferences` places them ([Theme and language selectors](#theme-and-language-selectors)). |
+| `<UserThemeSelector />`, `<UserLanguageSelector />` | `Tharga.Team.Blazor.Features.Preferences` | The theme and language selectors `LoginDisplay` places in the title bar, for a host placing them somewhere else itself. See [Theme and language selectors](#theme-and-language-selectors). |
 | `<UserProfileView />` | `Tharga.Team.Blazor.Features.User` | The signed-in user's avatar, name and email, with inline editing of their own name, plus authentication claims in an expandable card. When access simulation is enabled it also renders `<AccessSimulationCard />` between the two — set `ShowAccessCard="false"` to place that yourself. |
 | `<AccessSimulationCard />` | `Tharga.Team.Blazor.Features.Simulation` | Expandable card offering **demo mode** and **view as another user**, plus the way out while either is active. Rendered by `UserProfileView` by default; draws nothing unless simulation is enabled and the caller can simulate. See [access simulation](access-simulation.md) |
 | `<AccessSimulationIndicator />` | `Tharga.Team.Blazor.Features.Simulation` | Optional compact **Access reduced** badge with a return button, for the header beside `<TeamSelector />`. Renders nothing unless a simulation is active, and nothing during demo mode. See [access simulation](access-simulation.md) |
@@ -385,7 +386,7 @@ Create a profile page:
 
 ### Localizing menu strings
 
-The profile menu (`LoginDisplay`) and `TeamSelector` strings — *User, Team, Logout, Login, Create Team, Loading…* — resolve through `IThargaTextProvider`. By default they return English; register your own provider to translate them, e.g. by bridging to your app's content/localization system. Each string is a `TextKey` that bundles a stable key with its English fallback, and the keys live in `TeamMenuText`:
+The profile menu (`LoginDisplay`) and `TeamSelector` strings — *User, Team, Logout, Login, Create Team, Loading…*, and *Dark mode* and *Language* where those selectors show — resolve through `IThargaTextProvider`. By default they return English; register your own provider to translate them, e.g. by bridging to your app's content/localization system. Each string is a `TextKey` that bundles a stable key with its English fallback, and the keys live in `TeamMenuText`:
 
 ```csharp
 public sealed class MyMenuText(IContentService content) : IThargaTextProvider
@@ -520,6 +521,90 @@ arrived by the other provenance.
 
 > **These gates control rendering, not access.** They hide a link the caller cannot use — the page behind it
 > must still gate itself. A hidden menu item is a courtesy, never a protection.
+
+### Theme and language selectors
+
+`LoginDisplay` shows a theme selector and a language selector, so a host needs no header buttons of its own for them.
+Each one shows where `o.Blazor.Preferences` puts it, separately for the theme and the language:
+
+| `PreferencePlacement` | Signed out | Signed in |
+|---|---|---|
+| `UserMenuOrTitleBar` (default) | Title bar | User menu |
+| `TitleBar` | Title bar | Title bar |
+| `UserMenu` | Not shown | User menu |
+| `Hidden` | Not shown | Not shown |
+
+The title bar is where `LoginDisplay` sits: a selector there shows just before the avatar, or before the **Login** button
+when nobody is signed in. That is how a visitor chooses a theme or a language before signing in, which the user menu
+alone cannot offer, since there is no menu until then.
+
+```csharp
+builder.AddThargaTeam(o =>
+{
+    o.Blazor.Preferences.Theme = PreferencePlacement.TitleBar;
+    o.Blazor.Preferences.Language = PreferencePlacement.UserMenuOrTitleBar;
+    o.Blazor.AddUserLanguageProvider<MyLanguageProvider>();
+});
+```
+
+**Theme.** It needs nothing registered: the built-in provider switches Radzen's current theme between its light and
+dark versions (`material` and `material-dark`, `default` and `dark`, and so on), and with `AddRadzenCookieThemeService`
+the choice is kept between visits. It shows nothing where Radzen's `ThemeService` is not registered or the current theme
+has no light and dark pair, such as a theme of your own. Register your own `IUserThemeProvider` with
+`o.Blazor.AddUserThemeProvider<T>()` where light and dark mean something else, such as two themes of your own, or to
+keep the choice with the user:
+
+```csharp
+public sealed class MyThemeProvider(ThemeService themes) : IUserThemeProvider
+{
+    public bool CanFollowSystem => false;
+
+    public Task<UserTheme?> GetAsync() => Task.FromResult<UserTheme?>(   // null hides the selector
+        themes.Theme == "my-dark" ? UserTheme.Dark : UserTheme.Light);
+
+    public Task SetAsync(UserTheme theme)
+    {
+        themes.SetTheme(theme == UserTheme.Dark ? "my-dark" : "my-light");
+        return Task.CompletedTask;
+    }
+}
+```
+
+The selector is a switch between light and dark. A provider whose `CanFollowSystem` is true gets **Light**, **Dark** and
+**Follow the system** instead, and a click moves to the next; following the operating system is then the provider's to
+do. A provider that changes Radzen's theme needs nothing more for the selector to stay right: it follows Radzen's change
+notice, also for a theme changed elsewhere or restored by the cookie theme service after the page loaded.
+
+**Language.** It needs your provider: without one there is no language selector, whatever its placement.
+`IUserLanguageProvider.GetAsync` returns `UserLanguageChoices`: the languages you offer (`UserLanguage(Code, Name)`),
+optionally the code of the site's language, and the visitor's own choice, null while they follow the site. The selector
+names the language in use, and a click opens `UserLanguageDialog`: **Follow the site's language** first, then your
+languages, with the current choice marked. `SetAsync(code)` applies a choice and `SetAsync(null)` means follow the site
+again.
+
+The provider serves every visitor, signed in or not. Where the choice is kept (a cookie or local storage, the user's
+profile once signed in) and how it takes effect, typically by reloading the page so a new culture applies, is up to you;
+the toolkit's own labels follow on the next page load. A visitor's choice overrides the site's language for them, also
+where the site or the team has fixed one. To hide the selector, return no languages. The dialog is a Radzen dialog, so
+the host needs `AddRadzenComponents()` and `<RadzenComponents />` in the layout, as for the toolkit's other dialogs;
+without them the selector stays hidden and a warning is logged.
+
+**Selectors of your own.** Set a placement to `Hidden` and build your own control, over your own state or over the same
+providers. To put ours somewhere else than beside `LoginDisplay`, set `Hidden` and place `<UserThemeSelector />` or
+`<UserLanguageSelector />` (`Tharga.Team.Blazor.Features.Preferences`) where you want them: they show wherever they are
+placed, whatever the placement setting. A button of your own can also open the language choice,
+`DialogService.OpenAsync<UserLanguageDialog>(title)`, which closes with `true` when it applied a change.
+
+| Setting | Default | |
+|---|---|---|
+| `o.Blazor.Preferences.Theme` | `UserMenuOrTitleBar` | Where the theme selector shows. |
+| `o.Blazor.Preferences.Language` | `UserMenuOrTitleBar` | Where the language selector shows, once a language provider is registered. |
+| `o.Blazor.Preferences.OfferFollowSiteLanguage` | `true` | Offer "Follow the site's language" first. Turn it off where a visitor must pick a language of their own. |
+| `o.Blazor.Preferences.MenuPosition` | `BeforeHostItems` | Where the selectors sit in the user menu relative to your `AddMenuItem` items. `AfterHostItems` puts them just above **Logout**. |
+
+Every label goes through `IThargaTextProvider`: `TeamMenuText.DarkMode` and `TeamMenuText.Language`, `UserThemeText` (the
+theme names and the title-bar tooltip) and `UserLanguageDialogText`. A provider that throws while reading hides its
+selector and logs a warning; `LoginDisplay` renders on every page, so it never fails because of one.
 
 ### Version notes
 
