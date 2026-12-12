@@ -88,6 +88,8 @@ env:
   # ThargaBlazorOptions.TeamLinkParameter, default 'selectTeam', empty turns links off. Nothing to do, but two behaviours
   # change: a reload or reconnect now keeps the tab's team instead of taking the one chosen last in any tab, and an
   # address carrying ?selectTeam= selects that team. A host whose own pages read a 'selectTeam' parameter renames the option.
+  # Also new public API only, nothing to do: AccessSimulationClaims.ActiveFor and WithoutSimulation read the access
+  # simulation, and the caller without it, from a ClaimsPrincipal, for a host's own services (Tharga/Team#651).
   MAJOR_MINOR: '4.20'
 
 permissions:

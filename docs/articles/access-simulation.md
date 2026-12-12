@@ -255,16 +255,36 @@ cross-team visibility — including the wider team list — until you return.
 
 ## What it cannot reach
 
-**Simulation filters claims.** A component that queries the store directly sees your real record however
-thoroughly your claims were narrowed — a member record still says `Owner`, because nothing about your
-stored access changes.
+**Simulation filters claims.** Anything read from the store is your real record however thoroughly your claims were
+narrowed: a member record still says `Owner`, and its tenant roles are still yours, because nothing about your stored
+access changes.
 
-Everything in the toolkit routes authorization through claims, so this is invisible in normal use. If you
-write a component that defaults UI state from a stored record, ask:
+Everything in the toolkit routes authorization through claims, so this is invisible in normal use. It shows where your
+own code computes access from stored data, such as which records a member's tenant roles reach: under a simulation that
+code shows your own reach, not the target's. As of 4.20, ask the principal, wherever that code runs:
 
 ```csharp
-if (AccessSimulationCookie.IsActive(principal)) { /* prefer the claim, not the record */ }
+using Tharga.Team.Blazor.Features.Simulation;
+
+var simulation = AccessSimulationClaims.ActiveFor(user, teamKey);
+if (simulation != null)
+{
+    // Compute the reach of simulation.AccessLevel and simulation.Roles rather than the member record's,
+    // and never beyond what the caller really reaches.
+}
 ```
+
+- **`ActiveFor(principal, teamKey)`** returns the simulation applied in that team, or `null`. A simulation applies in
+  the team it was started in only, so any other team returns `null`, and there the caller has their real access. It is
+  returned as the cookie records it: the target is its `AccessLevel`, its `Roles` and the `Scopes` named beyond what
+  those grant. The scopes the caller actually keeps are their scope claims.
+- **`WithoutSimulation(principal)`** returns the caller without the simulation: the application roles it removed are
+  back, and it no longer reports a simulation. The team scopes, the access level and the team roles stay as they were
+  issued under the simulation, because issuing them again takes the store. Use it to bound what a simulation may show.
+  **Do not authorize on it**: it is the caller's own access, which the simulation exists to set aside.
+- **It reads the principal and nothing else**, so it works in a controller, an MCP provider, a hub, a job handed the
+  caller's principal, and behind Azure SignalR. In a component, `AccessSimulationState.GetActiveAsync()` answers for the
+  circuit's user.
 
 ## Auditing
 
@@ -336,3 +356,6 @@ claim set that differs by surface, which is exactly the confusion the toolkit's 
 exists to avoid.
 
 It does not apply to API keys. A key's scopes are directly editable, so simulating one would earn nothing.
+
+Access your own services compute from stored data is not narrowed by the claims; read the simulation with
+`AccessSimulationClaims`, as in [What it cannot reach](#what-it-cannot-reach).
