@@ -119,7 +119,7 @@ as counting and searching are not — sending is.
 ## Preview
 
 `PreviewMailAsync` renders the draft as a recipient would receive it, **without sending or storing anything**:
-`From` and `ReplyTo` as mail to users sends them, the subject, the HTML **inside the host's
+`From` and `ReplyTo` as mail in that category is sent, the subject, the HTML **inside the host's
 [mail template](user-mail.md#the-mail-template)** with the footer, and the text alternative. For an optional
 category the footer carries the unsubscribe line; its link in a preview unsubscribes nobody. The selection is not
 read and files are not rendered. It is composed by the very code that composes each mail sent, so the preview and

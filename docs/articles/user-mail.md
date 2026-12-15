@@ -89,11 +89,54 @@ A host adds its own with `o.AddCategory(new UserMailCategory { ... })`:
 | `NameKey` / `DescriptionKey` | `userMail.category.{Key}.name` / `.description` | The text keys a translation is registered under |
 | `Required` | `false` | Everyone receives it whatever they chose |
 | `OnByDefault` | `true` | Whether a user who never chose receives it |
+| `FromAddress` / `FromName` / `ReplyTo` | null | A sender of its own, see [A category with its own sender](#a-category-with-its-own-sender) |
 
 **The key is stored** on every choice and every queued mail, so it never changes once mail has gone out in it.
 The name and description can change freely. A bad or duplicate key, a reserved key or a missing name is refused
 when `AddThargaUserMail` runs, and so is an optional category without an absolute `BaseUrl`, because its mail
 must carry a working unsubscribe link.
+
+### A category with its own sender
+
+Different kinds of mail often come from different addresses of one mailbox, such as invoices from
+`invoices@example.com` and the rest from `support@example.com`. Give the category the sender its mail should have:
+
+```csharp
+o.Mail.FromAddress = "support@example.com";
+o.Mail.FromName = "Example";
+o.AddCategory(new UserMailCategory
+{
+    Key = "invoices",
+    Name = "Invoices",
+    Required = true,
+    FromAddress = "invoices@example.com",
+    FromName = "Example Invoices",
+    ReplyTo = "invoices@example.com"
+});
+```
+
+Each value falls back on its own, and what one mail names comes first:
+
+| | The first one set is used |
+|---|---|
+| From address | the category's `FromAddress`, `o.Mail.FromAddress` |
+| From name | the mail's `FromName`, the category's `FromName`, `o.Mail.FromName` |
+| Reply-To | the mail's `ReplyTo`, the category's `ReplyTo`, `o.ReplyTo` |
+
+- **Set `ReplyTo` too when replies should reach the category's address.** With `o.ReplyTo` set and the category's
+  left out, its mail is sent from its own address and answered to `o.ReplyTo`.
+- **The mail account is the same for every category**, so it must be allowed to send as the address, as it usually is
+  for an alias of its own mailbox. A server that refuses it fails the mail, after the usual retries, with the server's
+  reason in the [mail log](#the-mail-log); the mail is never sent from another address instead. Some servers accept the
+  mail and write the account's own address over the sender, so send yourself one mail in the category first.
+- **Another domain needs its own SPF and DKIM.** Without them mail from it is easily taken for spam.
+- **A bounce returns to the category's address**, see [Bounces](#bounces).
+- **The sender is read when the mail is sent**, so changing it applies to mail already queued.
+- **`o.Mail.FromAddress` is still required**, and the built-in categories, invitations included, are sent from it.
+- A `FromAddress` that is not one address alone, a `ReplyTo` that is not an address, or a `FromName` with a line break
+  or angle brackets or over 100 characters is refused when `AddThargaUserMail` runs.
+
+New in 4.21.
 
 ## What each user receives
 
@@ -297,11 +340,11 @@ which is gated.
   once the mail is sent or given up.
 - **`DeduplicationKey`** makes queuing idempotent: a second mail with the same key is not queued, and the result
   names the first with `Duplicate = true`.
-- **`ReplyTo`** on one mail overrides the configured reply address.
+- **`ReplyTo`** on one mail overrides its category's and the configured reply address.
 - **`FromName`** is the name this one mail is sent under, for a person answering someone: `FromName = "Anna Lind"` shows
-  as `Anna Lind <the configured address>`. **Only the name changes**; the address stays the configured one, so SPF and
-  DKIM are unaffected and no send-as permission is needed. Null sends the mail under the configured sender's name, as
-  before. It is kept with the mail, so `GetAsync` and the mail log show it (`UserMailDelivery.FromName`). Line breaks and
+  as `Anna Lind <the configured address>`. **Only the name changes**; the address stays the
+  [category's own](#a-category-with-its-own-sender) or the configured one, so SPF and DKIM are unaffected. Null sends
+  the mail under the category's name, or the configured sender's when it has none. It is kept with the mail, so `GetAsync` and the mail log show it (`UserMailDelivery.FromName`). Line breaks and
   other control characters and angle brackets are taken out of it, and a name over 100 characters is refused.
 - **`InReplyTo` and `References`** make the mail thread with the one it answers in the recipient's mail client. Give the
   `Message-ID` of that mail as `InReplyTo`, and the conversation so far, oldest first, as `References`; each is written as
@@ -483,8 +526,8 @@ part given narrows the list and none lists everything:
 
 Every row says **what the mail was sent from and the reply address it carried**, and **who sent it** when a person did:
 
-- **From and Reply-To** are recorded when the mail is sent: the address the mail client stamped, and the reply address of the mail,
-  or the configured one. A mail sent before this version, or by a client that does not know its own sender (`IMailClient.DefaultFrom`),
+- **From and Reply-To** are recorded when the mail is sent: the address it went from, its category's own included, and the reply address
+  of the mail, its category or the configuration. A mail sent before this version, or by a client that does not know its own sender (`IMailClient.DefaultFrom`),
   shows no From.
 - **Sent by** is the user who wrote it. A staff message, a contact message and a support answer fill it from the signed-in user; mail the
   application sends on its own has none. Set `UserMail.SentByUserKey` or `UserMailBatch.SentByUserKey` on mail you queue yourself.
@@ -561,7 +604,9 @@ created at start-up like the others.
 **A bounce returns to the address the mail was sent from**, so the toolkit only sees one when that address is a
 mailbox it reads. For mail to users that means: **send from the address of a support mailbox** — the primary one
 or one added with [`AddMailbox`](support-cases.md#several-mailboxes) — whose `Recipients` filter accepts it.
-Sent from any other address, a bounce reaches that mailbox and nothing here, and the mail stays `Sent`.
+Sent from any other address, a bounce reaches that mailbox and nothing here, and the mail stays `Sent`. A
+[category with its own address](#a-category-with-its-own-sender) needs the same: an alias delivered to such a mailbox,
+and accepted by its filter.
 
 When the support poller reads a delivery status notification it applies it to the support answer it names; a
 bounce that names no support answer is handed to every registered `IMailBounceHandler` in turn, until one
@@ -634,8 +679,8 @@ mail adds `team.contactMail.*` (`ContactMailText.All`); see [Text](contact-messa
 
 | Option | Default | |
 |---|---|---|
-| `Mail` | empty | The SMTP server, `FromAddress` and `FromName` mail goes out with; nothing is sent until the address and host are set |
-| `ReplyTo` | null | Where replies go; null sends them to the sending address |
+| `Mail` | empty | The SMTP server, `FromAddress` and `FromName` mail goes out with, unless its category has its own sender; nothing is sent until the address and host are set |
+| `ReplyTo` | null | Where replies go, unless the category has its own; null sends them to the sending address |
 | `BaseUrl` | null | The site's absolute address; required once an optional category is registered |
 | `UnsubscribePath` | `/mail/unsubscribe` | Where `MapThargaMailUnsubscribe` answers; must start with `/` |
 | `UnsubscribeTokenVersion` | 1 | Raise it to invalidate every unsubscribe link already sent |
