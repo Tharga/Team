@@ -123,8 +123,8 @@ internal sealed class UserMessageService(
 
         return new MailPreview
         {
-            From = UserMailComposer.Sender(o),
-            ReplyTo = string.IsNullOrWhiteSpace(o.ReplyTo) ? null : o.ReplyTo.Trim(),
+            From = UserMailCategorySender.Display(o, category),
+            ReplyTo = UserMailCategorySender.ReplyTo(o, category),
             Subject = subject,
             Html = composed.BodyHtml,
             Text = composed.Body

@@ -9,7 +9,8 @@ namespace Tharga.Team.Email.Users;
 /// <remarks>
 /// <b>Everything about the recipient is decided at send time</b>: whether they still receive the category, and the
 /// address on their user record. A mail they opted out of after it was queued is skipped, not failed. A mail queued to
-/// an address alone, which only a required category takes, goes to that address.
+/// an address alone, which only a required category takes, goes to that address. The sender is decided then too, so a
+/// category given its own sender sends what was already queued as it.
 /// <para>
 /// <b>Contact mail goes its own way through the same queue</b>: to the address it was queued with, unless that address has
 /// opted out of its category or of all contact mail by the time it is sent, from the contact sender and with the contact
@@ -133,7 +134,10 @@ internal sealed class UserMailDispatcher(
 
         var composed = _composer.Compose(mail.Subject, mail.Body, mail.BodyHtml, await FooterAsync(mail, category));
 
-        return await DeliverAsync(item, claimant, mailClient, Outbound(mail, composed, recipient, decision, mail.ReplyTo ?? options.Value.ReplyTo, mailClient), recipient.EMail, retry, cancellationToken);
+        var from = UserMailCategorySender.Override(options.Value, category, mail.FromName);
+        var replyTo = UserMailCategorySender.ReplyTo(options.Value, category, mail.ReplyTo);
+
+        return await DeliverAsync(item, claimant, mailClient, Outbound(mail, composed, recipient, decision, replyTo, from), recipient.EMail, retry, cancellationToken);
     }
 
     /// <summary>The category's footer, or for a notice mail in a category that offers none, the notices' own.</summary>
@@ -171,7 +175,7 @@ internal sealed class UserMailDispatcher(
         var composed = _composer.Compose(mail.Subject, mail.Body, mail.BodyHtml, await contacts.Footer.ForAsync(address, category));
         var recipient = new UserMailRecipient { Key = null, EMail = address, Name = mail.RecipientName };
 
-        return await DeliverAsync(item, claimant, contacts.Mail, Outbound(mail, composed, recipient, decision, contacts.ReplyTo, contacts.Mail), address, retry, cancellationToken);
+        return await DeliverAsync(item, claimant, contacts.Mail, Outbound(mail, composed, recipient, decision, contacts.ReplyTo, FromOf(mail, contacts.Mail)), address, retry, cancellationToken);
     }
 
     /// <summary>What the outbound mail policy does with this mail, logged when it is withheld or redirected.</summary>
@@ -216,7 +220,7 @@ internal sealed class UserMailDispatcher(
         };
     }
 
-    private static OutboundMail Outbound(UserMail mail, UserMailComposed composed, UserMailRecipient recipient, OutboundMailDecision decision, string replyTo, IMailClient client)
+    private static OutboundMail Outbound(UserMail mail, UserMailComposed composed, UserMailRecipient recipient, OutboundMailDecision decision, string replyTo, string from)
     {
         var to = decision.Action == OutboundMailAction.Deliver && !string.IsNullOrWhiteSpace(recipient.Name)
             ? new MailboxAddress(recipient.Name, decision.Recipient).ToString()
@@ -232,11 +236,11 @@ internal sealed class UserMailDispatcher(
             Attachments: [.. (mail.Attachments ?? []).Where(x => x.Content != null).Select(x => new MailAttachment(x.FileName, x.ContentType, x.Content, x.ContentId))],
             BodyHtml: composed.BodyHtml,
             UnsubscribeUrl: composed.UnsubscribeUrl,
-            From: FromOf(mail, client));
+            From: from);
     }
 
     /// <summary>
-    /// The name this mail asked to be sent under, on the client's own sending address; null when it asked for none, which sends it as the configured sender. Only the name is the
+    /// The name this contact mail asked to be sent under, on the client's own sending address; null when it asked for none, which sends it as the configured sender. Only the name is the
     /// mail's: the address stays the configured one, so no send-as permission is involved and SPF and DKIM are unaffected.
     /// </summary>
     private static string FromOf(UserMail mail, IMailClient client)

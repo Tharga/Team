@@ -61,6 +61,77 @@ public class UserMailCategoryTests
         Assert.Throws<InvalidOperationException>(() => UserMailCategoryRegistry.Create([new UserMailCategory { Key = "news", Name = " " }]));
     }
 
+    [Theory]
+    [InlineData("invoices")]
+    [InlineData("invoices@")]
+    [InlineData("@example.com")]
+    [InlineData("invoices@example.com, sales@example.com")]
+    [InlineData("invoices@example.com\r\nBcc: someone@example.org")]
+    [InlineData("Invoices <invoices@example.com>")]
+    public void ASendingAddressThatIsNotOneAddressAlone_IsRefused_NamingTheCategory(string address)
+    {
+        var e = Assert.Throws<InvalidOperationException>(() => UserMailCategoryRegistry.Create([Category("news") with { FromAddress = address }]));
+
+        Assert.Contains("'news'", e.Message);
+        Assert.Contains(nameof(UserMailCategory.FromAddress), e.Message);
+    }
+
+    [Theory]
+    [InlineData("support")]
+    [InlineData("support@")]
+    [InlineData("support@example.com, sales@example.com")]
+    [InlineData("support@example.com\r\nBcc: someone@example.org")]
+    public void AReplyAddressNoReplyReaches_IsRefused_NamingTheCategory(string address)
+    {
+        var e = Assert.Throws<InvalidOperationException>(() => UserMailCategoryRegistry.Create([Category("news") with { ReplyTo = address }]));
+
+        Assert.Contains("'news'", e.Message);
+        Assert.Contains(nameof(UserMailCategory.ReplyTo), e.Message);
+    }
+
+    [Theory]
+    [InlineData("Example\r\nBcc: someone@example.org")]
+    [InlineData("Example\tInvoices")]
+    [InlineData("Example <invoices@example.com>")]
+    public void ASenderNameThatCouldReadAsAHeaderOrAnAddress_IsRefused_NamingTheCategory(string name)
+    {
+        var e = Assert.Throws<InvalidOperationException>(() => UserMailCategoryRegistry.Create([Category("news") with { FromName = name }]));
+
+        Assert.Contains("'news'", e.Message);
+        Assert.Contains(nameof(UserMailCategory.FromName), e.Message);
+    }
+
+    [Fact]
+    public void ASenderNameOverTheLimitOfAMailsOwn_IsRefused()
+    {
+        var longest = new string('a', UserMailQueue.MaxFromNameLength);
+
+        Assert.Equal(longest, UserMailCategoryRegistry.Create([Category("news") with { FromName = longest }]).Find("news").FromName);
+        Assert.Throws<InvalidOperationException>(() => UserMailCategoryRegistry.Create([Category("news") with { FromName = longest + "a" }]));
+    }
+
+    [Fact]
+    public void ASender_IsKeptTrimmed_AndABlankOneIsNone()
+    {
+        var registry = UserMailCategoryRegistry.Create([
+            Category("invoices") with { FromAddress = " invoices@example.com ", FromName = " Example Invoices ", ReplyTo = " Example <billing@example.com> " },
+            Category("news") with { FromAddress = " ", FromName = "", ReplyTo = "  " }]);
+
+        var invoices = registry.Find("invoices");
+        Assert.Equal(("invoices@example.com", "Example Invoices", "Example <billing@example.com>"), (invoices.FromAddress, invoices.FromName, invoices.ReplyTo));
+
+        var news = registry.Find("news");
+        Assert.Null(news.FromAddress);
+        Assert.Null(news.FromName);
+        Assert.Null(news.ReplyTo);
+    }
+
+    [Fact]
+    public void ASenderMistake_StopsRegistration()
+    {
+        Assert.Throws<InvalidOperationException>(() => new ServiceCollection().AddThargaUserMail(o => o.AddCategory(Category("billing", required: true) with { FromAddress = "invoices" })));
+    }
+
     [Fact]
     public void AnUnknownKey_IsNotFound_AndAskingForItNamesIt()
     {

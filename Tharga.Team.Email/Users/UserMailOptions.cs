@@ -16,10 +16,10 @@ public class UserMailOptions
 
     private readonly List<UserMailCategory> _categories = [];
 
-    /// <summary>The SMTP server, <see cref="MailOptions.FromAddress"/> and <see cref="MailOptions.FromName"/> mail goes out with; the IMAP side is not used.</summary>
+    /// <summary>The SMTP server, <see cref="MailOptions.FromAddress"/> and <see cref="MailOptions.FromName"/> mail goes out with unless its category has its own; the IMAP side is not used.</summary>
     public MailOptions Mail { get; set; } = new();
 
-    /// <summary>Where replies go when not to the sending address; null sends them to the sending address.</summary>
+    /// <summary>Where replies go when not to the sending address; null sends them to the sending address. A category may have its own (<see cref="UserMailCategory.ReplyTo"/>).</summary>
     public string ReplyTo { get; set; }
 
     /// <summary>The absolute address of the site, such as <c>https://app.example.com</c>, that unsubscribe links are built on; required once an optional category is registered.</summary>
