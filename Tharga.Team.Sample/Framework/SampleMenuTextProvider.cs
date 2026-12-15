@@ -19,7 +19,6 @@ public sealed class SampleMenuTextProvider(SampleLanguageChoice language) : ITha
         [TeamMenuText.Login.Key] = "Logga in",
         [TeamMenuText.CreateTeam.Key] = "Skapa lag",
         [TeamMenuText.Loading.Key] = "Laddar…",
-        [TeamMenuText.DarkMode.Key] = "Mörkt läge",
         [TeamMenuText.Language.Key] = "Språk",
         [UserLanguageDialogText.FollowSite.Key] = "Följ webbplatsens språk",
         [UserLanguageDialogText.FollowSiteNamed.Key] = "Följ webbplatsens språk ({0})",

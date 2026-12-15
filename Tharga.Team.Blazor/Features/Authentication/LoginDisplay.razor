@@ -187,7 +187,6 @@
     private ThemeChoice _theme;
     private LanguageChoice _language;
     private TextSet _themeText = TextSet.Empty;
-    private string _darkModeText = TeamMenuText.DarkMode.Default;
     private string _languageText = TeamMenuText.Language.Default;
 
     private static bool InTitleBar(PreferencePlacement placement, bool signedIn) => PreferencePlacementRules.InTitleBar(placement, signedIn);
@@ -199,7 +198,6 @@
         if (PreferencePlacementRules.InUserMenu(_preferences.Theme, signedIn: true))
         {
             _themeText = await TextProvider.ResolveAsync([.. UserThemeText.All]);
-            _darkModeText = await TextProvider.GetAsync(TeamMenuText.DarkMode);
             _theme = new ThemeChoice(ServiceProvider, Logger, () => InvokeAsync(StateHasChanged));
             await _theme.LoadAsync();
         }
@@ -212,19 +210,12 @@
         }
     }
 
-    private RenderFragment ThemeEntry => _theme?.CanFollowSystem == true ? ThemeCycleEntry : ThemeSwitchEntry;
+    private UserTheme ShownTheme => _theme?.Theme ?? UserTheme.Light;
 
-    private RenderFragment ThemeSwitchEntry => @<RadzenProfileMenuItem Icon="dark_mode" Value="@ThemeEntryValue" Visible="@(_theme?.Theme != null)" data-user-theme>
-        <Template>
-            <span class="rz-navigation-item-text">@_darkModeText</span>
-            <RadzenSwitch Value="@(_theme?.Theme == UserTheme.Dark)" ReadOnly="true" Style="margin-inline-start: auto;" />
-        </Template>
-    </RadzenProfileMenuItem>;
-
-    private RenderFragment ThemeCycleEntry => @<RadzenProfileMenuItem Icon="@UserThemeText.IconOf(_theme.Theme ?? UserTheme.Light)" Value="@ThemeEntryValue" Visible="@(_theme.Theme != null)" data-user-theme>
+    private RenderFragment ThemeEntry => @<RadzenProfileMenuItem Icon="@UserThemeText.IconOf(ShownTheme)" Value="@ThemeEntryValue" Visible="@(_theme?.Theme != null)" data-user-theme>
         <Template>
             <span class="rz-navigation-item-text">@_themeText[UserThemeText.Theme]</span>
-            <span style="margin-inline-start: auto; padding-inline-start: 1rem; opacity: 0.7;" data-user-theme-current>@_themeText[UserThemeText.NameOf(_theme.Theme ?? UserTheme.Light)]</span>
+            <span style="margin-inline-start: auto; padding-inline-start: 1rem; opacity: 0.7;" data-user-theme-current>@_themeText[UserThemeText.NameOf(ShownTheme)]</span>
         </Template>
     </RadzenProfileMenuItem>;
 

@@ -85,7 +85,10 @@ public class LoginDisplayPreferenceTests : BunitContext
         return Render<LoginDisplay>();
     }
 
-    private static bool SwitchIsOn(IRenderedComponent<LoginDisplay> view) => view.FindComponent<RadzenSwitch>().Instance.Value;
+    private static string ShownTheme(IRenderedComponent<LoginDisplay> view) => view.Find("[data-user-theme-current]").TextContent;
+
+    private static string ThemeIcon(IRenderedComponent<LoginDisplay> view)
+        => view.FindComponents<RadzenProfileMenuItem>().Single(x => x.Instance.Value == LoginDisplay.ThemeEntryValue).Instance.Icon;
 
     private static string[] EntryOrder(IRenderedComponent<LoginDisplay> view)
         => view.FindComponents<RadzenProfileMenuItem>().Where(x => x.Instance.Visible).Select(x => x.Instance.Value ?? x.Instance.Icon).ToArray();
@@ -157,27 +160,29 @@ public class LoginDisplayPreferenceTests : BunitContext
     }
 
     [Theory]
-    [InlineData(UserTheme.Dark, true)]
-    [InlineData(UserTheme.Light, false)]
-    public void TheMenusSwitch_ShowsTheCurrentTheme(UserTheme current, bool on)
+    [InlineData(UserTheme.Dark, "Dark", "dark_mode")]
+    [InlineData(UserTheme.Light, "Light", "light_mode")]
+    public void TheMenuEntry_ShowsTheCurrentTheme_ByIconAndName_AndNoSwitch(UserTheme current, string name, string icon)
     {
         var view = RenderMenu(theme: new FakeTheme { Current = current });
 
-        Assert.Contains(TeamMenuText.DarkMode.Default, view.Find("li[data-user-theme]").TextContent);
-        Assert.Equal(on, SwitchIsOn(view));
+        Assert.Contains(UserThemeText.Theme.Default, view.Find("li[data-user-theme]").TextContent);
+        Assert.Equal(name, ShownTheme(view));
+        Assert.Equal(icon, ThemeIcon(view));
+        Assert.Empty(view.FindComponents<RadzenSwitch>());
     }
 
     [Fact]
-    public void AClickOnTheMenusSwitch_ChangesTheThemeThroughTheProvider()
+    public void WhereTheProviderHasTwoThemes_AClickOnTheMenuEntry_ChangesToTheOther()
     {
         var theme = new FakeTheme();
         var view = RenderMenu(theme: theme);
 
         view.Find("li[data-user-theme]").Click();
-        Assert.True(SwitchIsOn(view));
+        Assert.Equal((UserThemeText.Dark.Default, "dark_mode"), (ShownTheme(view), ThemeIcon(view)));
 
         view.Find("li[data-user-theme]").Click();
-        Assert.False(SwitchIsOn(view));
+        Assert.Equal((UserThemeText.Light.Default, "light_mode"), (ShownTheme(view), ThemeIcon(view)));
 
         Assert.Equal([UserTheme.Dark, UserTheme.Light], theme.Applied);
     }
@@ -210,7 +215,7 @@ public class LoginDisplayPreferenceTests : BunitContext
 
         view.Find("li[data-user-theme]").Click();
 
-        Assert.False(SwitchIsOn(view));
+        Assert.Equal(UserThemeText.Light.Default, ShownTheme(view));
     }
 
     [Fact]
@@ -226,7 +231,7 @@ public class LoginDisplayPreferenceTests : BunitContext
     }
 
     [Fact]
-    public void ARadzenThemeSetLater_ReachesTheMenusSwitch()
+    public void ARadzenThemeSetLater_ReachesTheMenuEntry()
     {
         Services.AddScoped<IUserThemeProvider, RadzenUserThemeProvider>();
         var view = RenderMenu();
@@ -235,7 +240,7 @@ public class LoginDisplayPreferenceTests : BunitContext
         var themes = Services.GetRequiredService<ThemeService>();
         view.InvokeAsync(() => themes.SetTheme("material-dark"));
 
-        view.WaitForAssertion(() => Assert.True(SwitchIsOn(view)));
+        view.WaitForAssertion(() => Assert.Equal(UserThemeText.Dark.Default, ShownTheme(view)));
     }
 
     [Fact]
