@@ -570,9 +570,11 @@ public sealed class MyThemeProvider(ThemeService themes) : IUserThemeProvider
 }
 ```
 
-The selector is a switch between light and dark. A provider whose `CanFollowSystem` is true gets **Light**, **Dark** and
-**Follow the system** instead, and a click moves to the next; following the operating system is then the provider's to
-do. A provider that changes Radzen's theme needs nothing more for the selector to stay right: it follows Radzen's change
+The selector shows the theme in use, and a click changes to the next one. In the user menu it is the theme's icon,
+**Theme** and the theme's name; in the title bar the icon alone, with the name in its tooltip. It goes between **Light**
+and **Dark**, and with a provider whose `CanFollowSystem` is true to **Follow the system** as well; following the
+operating system is then the provider's to do. Before 4.21 the user menu showed a "Dark mode" switch for a provider with
+only light and dark. A provider that changes Radzen's theme needs nothing more for the selector to stay right: it follows Radzen's change
 notice, also for a theme changed elsewhere or restored by the cookie theme service after the page loaded.
 
 **Language.** It needs your provider: without one there is no language selector, whatever its placement.
@@ -602,8 +604,8 @@ placed, whatever the placement setting. A button of your own can also open the l
 | `o.Blazor.Preferences.OfferFollowSiteLanguage` | `true` | Offer "Follow the site's language" first. Turn it off where a visitor must pick a language of their own. |
 | `o.Blazor.Preferences.MenuPosition` | `BeforeHostItems` | Where the selectors sit in the user menu relative to your `AddMenuItem` items. `AfterHostItems` puts them just above **Logout**. |
 
-Every label goes through `IThargaTextProvider`: `TeamMenuText.DarkMode` and `TeamMenuText.Language`, `UserThemeText` (the
-theme names and the title-bar tooltip) and `UserLanguageDialogText`. A provider that throws while reading hides its
+Every label goes through `IThargaTextProvider`: `TeamMenuText.Language`, `UserThemeText` (the menu entry, the theme names
+and the title-bar tooltip) and `UserLanguageDialogText`. A provider that throws while reading hides its
 selector and logs a warning; `LoginDisplay` renders on every page, so it never fails because of one.
 
 ### Version notes
