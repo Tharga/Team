@@ -4,11 +4,11 @@ namespace Tharga.Team.Blazor.Framework;
 
 /// <summary>
 /// Localizable strings for the theme selector, <c>UserThemeSelector</c> in the title bar and the theme entry in
-/// <c>LoginDisplay</c>'s menu. The menu's two-way switch is labelled <see cref="TeamMenuText.DarkMode"/>.
+/// <c>LoginDisplay</c>'s menu.
 /// </summary>
 public static class UserThemeText
 {
-    /// <summary>The menu entry for a provider that can follow the system, where a click cycles through three themes.</summary>
+    /// <summary>The menu entry, shown beside the name of the theme in use, where a click changes to the next theme.</summary>
     public static readonly TextKey Theme = new("team.userTheme.theme", "Theme");
 
     /// <summary>The name of <see cref="UserTheme.Light"/>.</summary>

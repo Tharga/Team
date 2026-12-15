@@ -93,6 +93,9 @@ env:
   #
   # 4.21: a mail category can have its own sender (Tharga/Team#657). New public API only, nothing to do:
   # UserMailCategory.FromAddress, FromName and ReplyTo, each falling back to the configured sender when unset.
+  # Also, the theme entry in LoginDisplay's user menu shows the theme in use, its icon with 'Theme' and 'Light' or 'Dark',
+  # instead of a 'Dark mode' switch (Tharga/Team#656). TeamMenuText.DarkMode (team.menu.darkMode) is removed: a host that
+  # names it removes the line. UserThemeText.Theme, Light and Dark are what it shows now, so a host translates those.
   MAJOR_MINOR: '4.21'
 
 permissions:

@@ -42,7 +42,7 @@ public class TextCatalogueAllTests
     [Fact]
     public void TheProfileMenusKeys_AreListed()
     {
-        Assert.Equal(["team.menu.user", "team.menu.team", "team.menu.logout", "team.menu.login", "team.menu.createTeam", "team.menu.loading", "team.menu.darkMode", "team.menu.language"], TeamMenuText.All.Select(x => x.Key));
+        Assert.Equal(["team.menu.user", "team.menu.team", "team.menu.logout", "team.menu.login", "team.menu.createTeam", "team.menu.loading", "team.menu.language"], TeamMenuText.All.Select(x => x.Key));
     }
 
     [Fact]
