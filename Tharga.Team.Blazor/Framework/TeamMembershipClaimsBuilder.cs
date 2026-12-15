@@ -73,16 +73,7 @@ internal sealed class TeamMembershipClaimsBuilder
         if (_entry is { Active: true } && !(await _entry.EvaluateAsync(principal, user?.Key, teamKey, cancellationToken)).Allowed)
             return claims;
 
-        claims.Add(new Claim(TeamClaimTypes.TeamKey, teamKey));
-        claims.Add(new Claim(ClaimTypes.Role, Roles.TeamMember));
-        claims.Add(new Claim(ClaimTypes.Role, $"Team{grant.AccessLevel}"));
-        claims.Add(new Claim(TeamClaimTypes.AccessLevel, grant.AccessLevel.ToString()));
-
-        if (!string.IsNullOrEmpty(grant.MemberKey))
-            claims.Add(new Claim(TeamClaimTypes.MemberKey, grant.MemberKey));
-
-        foreach (var scope in grant.Scopes)
-            claims.Add(new Claim(TeamClaimTypes.Scope, scope));
+        claims.AddRange(TeamGrantClaims.Of(teamKey, grant));
 
         return claims;
     }
