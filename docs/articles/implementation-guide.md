@@ -573,7 +573,7 @@ public sealed class MyThemeProvider(ThemeService themes) : IUserThemeProvider
 The selector shows the theme in use, and a click changes to the next one. In the user menu it is the theme's icon,
 **Theme** and the theme's name; in the title bar the icon alone, with the name in its tooltip. It goes between **Light**
 and **Dark**, and with a provider whose `CanFollowSystem` is true to **Follow the system** as well; following the
-operating system is then the provider's to do. Before 4.21 the user menu showed a "Dark mode" switch for a provider with
+operating system is then the provider's to do. Before 4.22 the user menu showed a "Dark mode" switch for a provider with
 only light and dark. A provider that changes Radzen's theme needs nothing more for the selector to stay right: it follows Radzen's change
 notice, also for a theme changed elsewhere or restored by the cookie theme service after the page loaded.
 

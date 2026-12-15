@@ -21,8 +21,7 @@ offers only light and dark no longer gets a "Dark mode" switch instead.
   would still be given to hosts to translate. It was new in 4.19. A host that names `TeamMenuText.DarkMode` removes the line.
 - **User menu only.** The title-bar selector already shows the current theme's icon and names it in its tooltip.
 - **No new texts or icons.** `team.userTheme.theme`, `.light` and `.dark` exist.
-- **Version:** part of 4.21 while that is unreleased. If 4.21.0 is published first, this raises it to 4.22, because a
-  public member is removed.
+- **Version:** 4.22, because a public member is removed. 4.21.0 was published 2026-12-15, before this was merged.
 
 ## Watch out for
 
