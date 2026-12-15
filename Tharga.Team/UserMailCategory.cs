@@ -41,6 +41,20 @@ public sealed record UserMailCategory
     /// <summary>Whether a user who never chose receives it; ignored for a required category.</summary>
     public bool OnByDefault { get; init; } = true;
 
+    /// <summary>The address mail in this category is sent from, such as <c>invoices@example.com</c>; null uses the configured sending address.</summary>
+    /// <remarks>
+    /// <b>The mail account stays the configured one</b>, so it must be allowed to send as this address, as it usually is for an
+    /// alias of its own mailbox. A server that refuses the address fails the mail with its reason; the mail is never sent from
+    /// another address instead. The address alone: the name beside it is <see cref="FromName"/>.
+    /// </remarks>
+    public string FromAddress { get; init; }
+
+    /// <summary>The name mail in this category is sent under; null uses the configured sender's name. A mail's own <see cref="UserMail.FromName"/> comes before both.</summary>
+    public string FromName { get; init; }
+
+    /// <summary>Where replies to mail in this category go; null uses the configured reply address, also when <see cref="FromAddress"/> is set. A mail's own <see cref="UserMail.ReplyTo"/> comes before both.</summary>
+    public string ReplyTo { get; init; }
+
     /// <summary>Whether a user receives this category, given what they chose or null when they never chose.</summary>
     public bool Receives(bool? choice) => Required || (choice ?? OnByDefault);
 }

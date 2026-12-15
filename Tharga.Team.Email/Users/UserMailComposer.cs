@@ -1,4 +1,3 @@
-using MimeKit;
 using Tharga.Team.Service.Html;
 
 namespace Tharga.Team.Email.Users;
@@ -32,15 +31,6 @@ internal sealed class UserMailComposer(UserMailFooter footer, MailTemplate templ
         text ??= html == null ? string.Empty : HtmlText.ToPlainText(html);
 
         return (UserMailQueue.OneLine(subject), text, html);
-    }
-
-    /// <summary>The sender as a recipient sees it: the From name and address of mail to users.</summary>
-    public static string Sender(UserMailOptions options)
-    {
-        var address = options?.Mail?.FromAddress?.Trim();
-        if (string.IsNullOrEmpty(address)) return null;
-
-        return string.IsNullOrWhiteSpace(options.Mail.FromName) ? address : new MailboxAddress(options.Mail.FromName, address).ToString();
     }
 }
 

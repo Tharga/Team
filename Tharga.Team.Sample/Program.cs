@@ -395,7 +395,8 @@ builder.Services.AddThargaUserMail(o =>
     o.PreferencesPath = "/account";
     o.SignInPath = "/login";
 
-    o.AddCategory(new UserMailCategory { Key = "news", Name = "Product news", Description = "What is new in the product, a few times a year." });
+    // Product news goes out under a name of its own; FromAddress would give it an address of its own too, one the mail account may send as.
+    o.AddCategory(new UserMailCategory { Key = "news", Name = "Product news", Description = "What is new in the product, a few times a year.", FromName = "Tharga Team Sample News" });
     o.AddCategory(new UserMailCategory { Key = "tips", Name = "Tips", Description = "Ways to get more out of the product.", OnByDefault = false });
     o.AddCategory(new UserMailCategory { Key = "work", Name = "Notices about my work", Description = "Automatic notices about what happens in your teams." });
 });

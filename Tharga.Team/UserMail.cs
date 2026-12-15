@@ -33,7 +33,7 @@ public sealed record UserMail
     /// <summary>Files sent with the mail, held in the queue until it is sent and within the configured limits.</summary>
     public UserMailAttachment[] Attachments { get; init; } = [];
 
-    /// <summary>Where replies go instead of the configured reply address; null uses the configured one.</summary>
+    /// <summary>Where replies go instead of the category's own or the configured reply address; null uses those, the category's first.</summary>
     public string ReplyTo { get; init; }
 
     /// <summary>A key that makes queuing idempotent: a second mail with the same key is not queued again.</summary>
@@ -56,7 +56,7 @@ public sealed record UserMail
 
     /// <summary>
     /// The name this one mail is sent under, such as the person answering, shown as <c>Anna Lind &lt;configured address&gt;</c>. Only the name changes: the address stays
-    /// the configured one, so SPF and DKIM are unaffected. Null sends it under the configured sender's name, as before. Kept with the mail, so the log records it.
+    /// the category's own or the configured one, so SPF and DKIM are unaffected. Null sends it under the category's name, or the configured sender's when it has none. Kept with the mail, so the log records it.
     /// </summary>
     /// <remarks>Cleaned when queued: line breaks, other control characters and angle brackets are taken out; a name longer than 100 characters is refused.</remarks>
     public string FromName { get; init; }
