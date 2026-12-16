@@ -66,13 +66,14 @@ public abstract class UserServiceBase : IUserService, IUserCacheInvalidator
     protected virtual TimeSpan? LastSeenStampInterval => TimeSpan.FromMinutes(15);
 
     /// <summary>
-    /// The caller, either as supplied or resolved from the circuit. Null when there is no circuit to ask —
-    /// an MCP request handler, a hosted service, a message handler — because nothing there can name a
-    /// caller, and crashing is not a better answer than saying so.
+    /// The caller, either as supplied or resolved from the circuit, or the member background work runs as
+    /// (<see cref="IBackgroundMemberScope"/>). Null when there is none of them — an MCP request handler, a hosted
+    /// service, a message handler — because nothing there can name a caller, and crashing is not a better answer
+    /// than saying so.
     /// </summary>
     protected virtual async Task<ClaimsPrincipal> GetClaims(ClaimsPrincipal claimsPrincipal)
     {
-        return claimsPrincipal ?? await CircuitPrincipal.GetUserOrNullAsync(_authenticationStateProvider);
+        return claimsPrincipal ?? await CircuitPrincipal.GetUserOrNullAsync(_authenticationStateProvider) ?? await BackgroundMember.GetPrincipalAsync();
     }
 
     /// <summary>
@@ -148,6 +149,9 @@ public abstract class UserServiceBase : IUserService, IUserCacheInvalidator
     {
         claimsPrincipal = await GetClaims(claimsPrincipal);
         if (claimsPrincipal == null) return null;
+
+        // Already read, and not the person signing in: resolving them from the claims would count as activity and could write their record.
+        if (BackgroundMemberIdentity.Of(claimsPrincipal) is { } member) return member.User;
 
         var identity = ResolveUserIdentity(claimsPrincipal);
         if (identity == null) return null;

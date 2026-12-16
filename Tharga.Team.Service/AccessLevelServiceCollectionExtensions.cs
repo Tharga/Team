@@ -22,6 +22,7 @@ public static class AccessLevelServiceCollectionExtensions
     {
         services.AddHttpContextAccessor();
         services.TryAddScoped<ITeamPrincipalAccessor, HttpContextTeamPrincipalAccessor>();
+        services.AddBackgroundMemberScope();
         services.AddScoped<TImplementation>();
         services.AddScoped<TService>(sp =>
         {

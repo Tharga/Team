@@ -24,6 +24,9 @@ internal sealed class TeamGrantService(TeamMembershipClaimsBuilder builder, ISys
         // A key is bound to the team it was issued for, and the builder resolves people, not keys.
         if (caller.HasClaim(c => c.Type == TeamClaimTypes.ApiKeyId)) return false;
 
+        // So is background work: it runs as a member of one team, whichever others they belong to.
+        if (BackgroundMemberIdentity.Of(caller) != null) return false;
+
         var claims = await builder.BuildAsync(WithoutSelectedTeam(caller), teamKey, recordActivity: false, cancellationToken);
         return claims.Any(c => c.Type == TeamClaimTypes.Scope && c.Value == scope);
     }

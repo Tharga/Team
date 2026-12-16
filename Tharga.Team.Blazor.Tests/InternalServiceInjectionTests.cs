@@ -93,6 +93,7 @@ public class InternalServiceInjectionTests
         Assert.True(components.Count > 20, $"Only {components.Count} components discovered; the scan is not reaching the component set.");
         Assert.NotEmpty(internalServices);
         Assert.Contains(typeof(ITeamService), internalServices);
+        Assert.Contains(typeof(IBackgroundMemberScope), internalServices);
     }
 
     /// <summary>

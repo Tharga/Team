@@ -1,7 +1,8 @@
 namespace Tharga.Team.Service.Tests;
 
 /// <summary>
-/// The undecorated user service is reachable only by the code that has to authenticate before any caller exists.
+/// The undecorated user service is reachable only by the code that has to decide who the caller is before there is one: authenticating an API key, and
+/// reading the membership that background work runs as.
 /// Anything else resolving it reads users past the <c>users:manage</c> gate.
 /// </summary>
 public class UserServiceKeysArchitectureTests
@@ -10,6 +11,7 @@ public class UserServiceKeysArchitectureTests
     [
         "Tharga.Team.Service/UserServiceKeys.cs",
         "Tharga.Team.Service/ApiKeyAuthenticationHandler.cs",
+        "Tharga.Team.Service/BackgroundMemberScope.cs",
         "Tharga.Team.Blazor/Framework/ThargaBlazorRegistration.cs",
     ];
 
@@ -34,7 +36,7 @@ public class UserServiceKeysArchitectureTests
     }
 
     [Fact]
-    public void OnlyTheAuthenticationHandlerAndTheRegistration_ReferenceTheUndecoratedKey()
+    public void OnlyTheCodeThatDecidesWhoTheCallerIs_ReferencesTheUndecoratedKey()
     {
         var found = SourcesReferencingTheKey();
 

@@ -58,12 +58,6 @@ public class ApiKeyAuthenticationHandler : AuthenticationHandler<AuthenticationS
     private IUserService OwnerReader => _serviceProvider?.GetKeyedService<IUserService>(UserServiceKeys.Inner) ?? _userService;
 
     /// <summary>
-    /// The claim an owner's subject is written as: the one the host's <see cref="UserIdentityResolver"/> reads first, or <see cref="ClaimTypes.NameIdentifier"/>
-    /// when it is unconfigured. Writing the first is enough, since the resolver takes the first of its list that is present.
-    /// </summary>
-    private string SubjectClaimType => _identityResolver.IsConfigured ? _identityResolver.ClaimTypes[0] : ClaimTypes.NameIdentifier;
-
-    /// <summary>
     /// Why a personal system key must be refused, or null when its owner still stands behind it.
     /// </summary>
     /// <remarks>
@@ -259,7 +253,7 @@ public class ApiKeyAuthenticationHandler : AuthenticationHandler<AuthenticationS
         // owner and keeps no subject. The key's own name stays the Name claim, so what a key did is still said to be the key's, and the audit entry names both.
         if (!string.IsNullOrWhiteSpace(owner?.Identity))
         {
-            claims.Add(new Claim(SubjectClaimType, owner.Identity));
+            claims.Add(new Claim(_identityResolver.SubjectClaimType, owner.Identity));
         }
 
         if (key.TeamKey == null)
