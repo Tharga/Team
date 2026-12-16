@@ -76,7 +76,8 @@ the authentication type says where they came from. No new package.
 ## Acceptance criteria
 
 - A checked team service called inside the scope is allowed or refused as for that member in a request, per access level,
-  tenant role and scope override, and refused for any other team. `[RequireAccessLevel]` services too.
+  tenant role and scope override, and refused for any other team. `[RequireAccessLevel]` services too. A service that goes by
+  membership itself, such as one listing the caller's own teams, answers for all of theirs, as in a request.
 - A system service is refused, also for a member whose app roles would allow it when signed in.
 - A member removed, suspended, downgraded or disabled during the work is refused within 10 seconds.
 - Outside the scope, in a request and in a circuit, nothing changes: every existing test passes unchanged.

@@ -97,7 +97,10 @@ env:
   # 4.22: the theme entry in LoginDisplay's user menu shows the theme in use, its icon with 'Theme' and 'Light' or 'Dark',
   # instead of a 'Dark mode' switch (Tharga/Team#656). TeamMenuText.DarkMode (team.menu.darkMode) is removed: a host that
   # names it removes the line. UserThemeText.Theme, Light and Dark are what it shows now, so a host translates those.
-  MAJOR_MINOR: '4.22'
+  #
+  # 4.23: background work can run as a member of a team, through the checked services (Tharga/Team#655). New public API only,
+  # nothing to do: IBackgroundMemberScope.RunAsAsync. A host that replaced ITeamPrincipalAccessor to get this can remove it.
+  MAJOR_MINOR: '4.23'
 
 permissions:
   contents: write

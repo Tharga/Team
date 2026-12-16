@@ -104,8 +104,10 @@ public sealed class UngatedInjectionAnalyzer : DiagnosticAnalyzer
             && state == 1); // EditorBrowsableState.Never
     }
 
-    private static string Advice(ITypeSymbol dependency)
-        => dependency.Name == "ITeamService"
-            ? "Inject a gated service instead: ITeamManagementService, ITeamDirectoryService, ITeamLifecycleService, ITeamOversightService or ITeamAccessRequestService, each member of which carries [RequireScope]."
-            : "Inject the gated service that wraps it instead, or move the read behind one that does.";
+    private static string Advice(ITypeSymbol dependency) => dependency.Name switch
+    {
+        "ITeamService" => "Inject a gated service instead: ITeamManagementService, ITeamDirectoryService, ITeamLifecycleService, ITeamOversightService or ITeamAccessRequestService, each member of which carries [RequireScope].",
+        "IBackgroundMemberScope" => "Hand the work to a hosted service and run it as the member there: a page, controller or provider already has a caller.",
+        _ => "Inject the gated service that wraps it instead, or move the read behind one that does."
+    };
 }

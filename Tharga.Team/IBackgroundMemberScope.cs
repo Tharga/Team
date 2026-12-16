@@ -9,7 +9,8 @@ namespace Tharga.Team;
 /// member in a request.
 /// <para>
 /// <b>What the member holds</b> is what their membership gives them in that one team: access level, tenant roles and scope overrides. System scopes
-/// and application roles come with a sign-in and are not stored, so they are not included, and neither is access through a team's consent.
+/// and application roles come with a sign-in and are not stored, so they are not included, and neither is access through a team's consent. A service
+/// that goes by membership itself, such as one listing the caller's own teams, covers all of theirs, as it does in a request.
 /// </para>
 /// <para>
 /// <b>It ends with the access.</b> The membership is read again while the work runs, at most ten seconds after it was last read, so a member who is

@@ -222,6 +222,12 @@ builder.Services.AddThargaAuditEnricher<SampleAuditEnricher>();
 // rather than to a phantom user — visible on /audit as System / Background.
 builder.Services.AddHostedService<SampleBackgroundJob>();
 
+// Demo: background work that runs as the member who asked for it. The button on /team-audit queues it, and the report
+// service checks the member's own access when the job gets to it (Tharga/Team#655).
+builder.Services.AddSingleton<SampleJobQueue>();
+builder.Services.AddTeamService<ISampleReportService, SampleReportService>();
+builder.Services.AddHostedService<SampleMemberJob>();
+
 // Entra as the user directory (verify users, list directory-only users, opt-in directory delete).
 // App-only Graph auth needs a client secret, so the directory (and its UI) only lights up when one is
 // configured — e.g. `dotnet user-secrets set "AzureAd:ClientSecret" "<secret>"`. Graph permissions:

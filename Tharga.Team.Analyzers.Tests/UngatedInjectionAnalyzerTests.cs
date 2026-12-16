@@ -130,6 +130,21 @@ public class UngatedInjectionAnalyzerTests
         Assert.Equal([UngatedInjectionAnalyzer.DiagnosticId], Ids(diagnostics));
     }
 
+    /// <summary>Running work as a member is for background work; a controller that could do it would let whoever calls it become anybody (Tharga/Team#655).</summary>
+    [Fact]
+    public async Task AController_InjectingTheBackgroundMemberScope_IsReported_AndToldWhereItBelongs()
+    {
+        var diagnostics = await RunAsync(Usings + """
+
+            public class BatchController(IBackgroundMemberScope members) : ControllerBase;
+            public class BatchWorker(IBackgroundMemberScope members);
+            """);
+
+        var d = Assert.Single(diagnostics);
+        Assert.Contains("BatchController", d.GetMessage());
+        Assert.Contains("hosted service", d.GetMessage());
+    }
+
     [Fact]
     public async Task AComponent_InjectingAGatedService_IsNotReported()
     {
