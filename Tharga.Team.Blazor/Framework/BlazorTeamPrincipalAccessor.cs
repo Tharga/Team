@@ -9,7 +9,8 @@ namespace Tharga.Team.Blazor.Framework;
 /// <see cref="ITeamPrincipalAccessor"/> for Blazor apps that also expose an HTTP/API surface. Uses the
 /// current <c>HttpContext</c> when one exists (controllers, SSR), falls back to
 /// <see cref="AuthenticationStateProvider"/> in an interactive circuit (where <c>HttpContext</c> is null),
-/// and yields no principal when it is in neither — so a single <c>[RequireScope]</c>/
+/// then to the member background work runs as (<see cref="IBackgroundMemberScope"/>), and yields no principal
+/// when there is none of them — so a single <c>[RequireScope]</c>/
 /// <c>[RequireAccessLevel]</c> enforces every surface.
 /// </summary>
 /// <remarks>
@@ -31,8 +32,8 @@ public class BlazorTeamPrincipalAccessor(
         if (httpContext != null)
             return httpContext.User;
 
-        // Null when there is neither a request nor a circuit: nothing can name this caller.
-        var principal = await CircuitPrincipal.GetUserOrNullAsync(authenticationStateProvider);
+        // Only where there is no circuit at all: an anonymous visitor's circuit is a caller too, and must never become the member of work that happened to call into it.
+        var principal = await CircuitPrincipal.GetUserOrNullAsync(authenticationStateProvider) ?? await BackgroundMember.GetPrincipalAsync();
 
         // Loud rather than a refusal that reads as "no access": the claims were left out for transport and never issued again (Tharga/Team#595).
         if (TeamClaims.IsTransported(principal)) throw new InvalidOperationException(TransportedClaims.NotRebuiltMessage);

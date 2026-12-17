@@ -139,6 +139,10 @@ for them, registered with `builder.AddMongoDB(o => o.AddCollectionInterceptor<..
 (or `System`) before the first read, greppable and reviewable. Every worker in this repo that reads the database does, and a test fails the build if a new
 background worker neither declares its access nor is listed as one that reads no team data, with the reason. A host's own workers should do the same.
 
+**Work done for a member is the exception: it has somebody to authorize, so it goes through the checked services.** `IBackgroundMemberScope.RunAsAsync` runs it as
+that member, with what their membership gives them while it runs, so there is still one place that decides. See
+[Running background work as a member](implementation-guide.md#running-background-work-as-a-member).
+
 ## Hosting
 
 Server-hosted Blazor calls the domain in-process, through the same gate a remote transport would. **Which

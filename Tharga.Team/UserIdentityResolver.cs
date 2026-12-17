@@ -66,6 +66,12 @@ public sealed class UserIdentityResolver
     public bool IsConfigured => ClaimTypes.Count > 0;
 
     /// <summary>
+    /// The claim a user's identity is written as when the toolkit builds a principal for somebody who did not sign in: the one read first, or
+    /// <see cref="System.Security.Claims.ClaimTypes.NameIdentifier"/> when unconfigured. Writing the first is enough, since the first present is taken.
+    /// </summary>
+    internal string SubjectClaimType => IsConfigured ? ClaimTypes[0] : System.Security.Claims.ClaimTypes.NameIdentifier;
+
+    /// <summary>
     /// The identity the user record is stored under (<see cref="IUser.Identity"/>), or null when the
     /// principal carries none.
     /// </summary>

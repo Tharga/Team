@@ -81,12 +81,7 @@ public class AccessLevelProxy<T> : DispatchProxy where T : class
     {
         if (_auditLogger == null) return;
 
-        var callerSource = user?.Identity?.AuthenticationType switch
-        {
-            ApiKeyConstants.SchemeName => AuditCallerSource.Api,
-            "Cookies" or "AuthenticationTypes.Federation" => AuditCallerSource.Web,
-            _ => AuditCallerSource.Unknown
-        };
+        var callerSource = AuditHelper.SourceOf(user);
 
         var entry = new AuditEntry
         {
@@ -104,7 +99,7 @@ public class AccessLevelProxy<T> : DispatchProxy where T : class
                 ?? user?.FindFirst("preferred_username")?.Value
                 ?? user?.FindFirst(ClaimTypes.NameIdentifier)?.Value
                 ?? user?.FindFirst("name")?.Value,
-            TeamKey = user?.FindFirst(TeamClaimTypes.TeamKey)?.Value,
+            TeamKey = AuditHelper.TeamKeyOf(user),
             AccessLevel = TeamScopePolicy.AccessLevelClaimFor(user, user?.FindFirst(TeamClaimTypes.TeamKey)?.Value),
             CallerSource = callerSource,
             ScopeChecked = $"AccessLevel>={minimumLevel}",

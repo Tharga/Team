@@ -3,7 +3,11 @@
 @attribute [Authorize]
 @using Microsoft.AspNetCore.Authorization
 @using Tharga.Team
+@using Tharga.Team.Sample.Framework
 @inject ITeamStateService TeamStateService
+@inject IUserService UserService
+@inject SampleJobQueue Jobs
+@inject NotificationService Notifications
 
 @*
     Per-team audit: the same view pinned to the selected team, so a team administrator holding audit:read
@@ -32,6 +36,11 @@ else
         </RadzenText>
     </RadzenAlert>
 
+    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" class="rz-mb-3">
+        <RadzenButton Text="Make a report in the background, as me" Icon="schedule_send" ButtonStyle="ButtonStyle.Light" Click="QueueReportAsync" />
+        <RadzenText TextStyle="TextStyle.Caption" class="rz-m-0">Needs the scope reports:export, so a Viewer's report is refused. Either way it is recorded below.</RadzenText>
+    </RadzenStack>
+
     <AuditLogView PinnedFilter="@(new AuditPinnedFilter { TeamKey = _selectedTeam.Key })" />
 }
 
@@ -48,5 +57,14 @@ else
 
         _selectedTeam = await TeamStateService.GetSelectedTeamAsync();
         await base.OnInitializedAsync();
+    }
+
+    private async Task QueueReportAsync()
+    {
+        var user = await UserService.GetCurrentUserAsync();
+        if (user == null || _selectedTeam == null) return;
+
+        Jobs.Add(new SampleJob(_selectedTeam.Key, user.Key));
+        Notifications.Notify(NotificationSeverity.Info, "Handed over", "Refresh the log in a few seconds to see it.");
     }
 }

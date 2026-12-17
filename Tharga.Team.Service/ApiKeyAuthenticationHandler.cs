@@ -58,12 +58,6 @@ public class ApiKeyAuthenticationHandler : AuthenticationHandler<AuthenticationS
     private IUserService OwnerReader => _serviceProvider?.GetKeyedService<IUserService>(UserServiceKeys.Inner) ?? _userService;
 
     /// <summary>
-    /// The claim an owner's subject is written as: the one the host's <see cref="UserIdentityResolver"/> reads first, or <see cref="ClaimTypes.NameIdentifier"/>
-    /// when it is unconfigured. Writing the first is enough, since the resolver takes the first of its list that is present.
-    /// </summary>
-    private string SubjectClaimType => _identityResolver.IsConfigured ? _identityResolver.ClaimTypes[0] : ClaimTypes.NameIdentifier;
-
-    /// <summary>
     /// Why a personal system key must be refused, or null when its owner still stands behind it.
     /// </summary>
     /// <remarks>
@@ -102,8 +96,9 @@ public class ApiKeyAuthenticationHandler : AuthenticationHandler<AuthenticationS
     /// It used to be checked on its own: the key kept working after its owner was removed, suspended,
     /// disabled or deleted, and kept the level it was minted at after the owner was demoted.
     /// <para>
-    /// <b>The grant comes from <see cref="TeamGrantResolver.ResolveFromMemberAsync"/></b>, the single copy of
-    /// what a member may do, so a key and its owner's own session cannot disagree about the owner.
+    /// <b>The rule is <see cref="MemberStanding"/></b>, which background work running as a member reads too, and the
+    /// grant comes from the single copy of what a member may do, so a key and its owner's own session cannot
+    /// disagree about the owner.
     /// </para>
     /// <para>
     /// <b>Fails closed, unlike <see cref="IsTeamLiveAsync"/>.</b> A store fault refuses the key. A private
@@ -119,24 +114,17 @@ public class ApiKeyAuthenticationHandler : AuthenticationHandler<AuthenticationS
 
         try
         {
-            var member = await _teamService.GetTeamMemberAsync(key.TeamKey, key.OwnerMemberKey);
-            if (member == null || member.State != MembershipState.Member)
-                return (null, null, "The owner of this private API key is no longer a member of the team.");
-            if (member.SuspendedAt != null)
-                return (null, null, "The owner of this private API key is suspended from the team.");
+            var standing = await new MemberStanding(_teamService, OwnerReader, _scopeRegistry, _tenantRoleService).ResolveAsync(key.TeamKey, key.OwnerMemberKey);
 
-            // The member key is the user key, so the user record is one read away.
-            var user = await OwnerReader.GetUserByKeyAsync(key.OwnerMemberKey);
-            if (user == null)
-                return (null, null, "The owner of this private API key no longer exists.");
-            if (user.DisabledAt != null)
-                return (null, null, "The owner of this private API key is disabled.");
-
-            var grant = await new TeamGrantResolver(_teamService, _scopeRegistry, _tenantRoleService)
-                .ResolveFromMemberAsync(key.TeamKey, member);
-            return grant == null
-                ? (null, null, "The owner of this private API key holds no access to the team.")
-                : (grant, user, null);
+            return standing.Refusal switch
+            {
+                MemberRefusal.None => (standing.Grant, standing.User, null),
+                MemberRefusal.NotAMember => (null, null, "The owner of this private API key is no longer a member of the team."),
+                MemberRefusal.Suspended => (null, null, "The owner of this private API key is suspended from the team."),
+                MemberRefusal.UserMissing => (null, null, "The owner of this private API key no longer exists."),
+                MemberRefusal.UserDisabled => (null, null, "The owner of this private API key is disabled."),
+                _ => (null, null, "The owner of this private API key holds no access to the team.")
+            };
         }
         catch (Exception ex)
         {
@@ -265,7 +253,7 @@ public class ApiKeyAuthenticationHandler : AuthenticationHandler<AuthenticationS
         // owner and keeps no subject. The key's own name stays the Name claim, so what a key did is still said to be the key's, and the audit entry names both.
         if (!string.IsNullOrWhiteSpace(owner?.Identity))
         {
-            claims.Add(new Claim(SubjectClaimType, owner.Identity));
+            claims.Add(new Claim(_identityResolver.SubjectClaimType, owner.Identity));
         }
 
         if (key.TeamKey == null)

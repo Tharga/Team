@@ -4063,8 +4063,8 @@ Three fields describe the actor, and they answer different questions:
 Use `CallerUserIdentity` to correlate rows to one person; `CallerIdentity` is for reading.
 
 **The caller is found in this order:** an authenticated request; otherwise, inside an interactive Blazor Server
-circuit, the person behind the circuit activity that wrote the entry; otherwise a declared background actor
-(below); otherwise nobody. A circuit has no `HttpContext` after its first request, so `AddThargaTeamBlazor`
+circuit, the person behind the circuit activity that wrote the entry; otherwise the member background work
+[runs as](#running-background-work-as-a-member); otherwise a declared background actor (below); otherwise nobody. A circuit has no `HttpContext` after its first request, so `AddThargaTeamBlazor`
 publishes the circuit's principal for each inbound activity (a click, a navigation, a JS callback, the first
 render), and every audit writer reads it: the team, API key and icon settings decorators, and everything
 written through `IAuditEntryFactory`, support and mail included. It reaches the awaits of a handler that run
@@ -4102,6 +4102,7 @@ The fields above say **who acted**. Two more say **what it was done to**, so "wh
 | Interactive Blazor Server page, signed in | `User` | `Web` |
 | Authenticated, unrecognised scheme | `User` | `Unknown` |
 | Anonymous request | `Unknown` | `Unknown` |
+| Background work [running as a member](#running-background-work-as-a-member) | `User` | `Background` |
 | Declared background actor | `System` | `Background` |
 | No principal, no declared actor | `Unknown` | `Unknown` |
 
@@ -4151,6 +4152,62 @@ Entries written inside the scope carry that identity, `AuditCallerType.System` a
   reconstructed afterwards.
 
 `IAuditContextAccessor` is registered by `AddThargaAuditLogging()`, regardless of storage mode.
+
+### Running background work as a member
+
+A service registered with `AddTeamService` is checked against its caller, and background work has none, so its calls are
+refused. To do work **for a member**, such as finishing a batch they started after their request has ended, run it as them
+with `IBackgroundMemberScope`:
+
+```csharp
+public class BatchWorker(IServiceScopeFactory scopeFactory, IBatchQueue queue) : BackgroundService
+{
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        await foreach (var batch in queue.ReadAllAsync(stoppingToken))
+        {
+            await using var scope = scopeFactory.CreateAsyncScope();
+            var members = scope.ServiceProvider.GetRequiredService<IBackgroundMemberScope>();
+            var cases = scope.ServiceProvider.GetRequiredService<ICaseService>();
+
+            await members.RunAsAsync(batch.TeamKey, batch.StartedByUserKey, () => cases.ContinueAsync(batch.TeamKey, batch.Id));
+        }
+    }
+}
+```
+
+Inside it, `[RequireScope]` and `[RequireAccessLevel]` services, `TeamAuthorizer` and `IUserService.GetCurrentUserAsync()`
+answer as they would for that member in a request. Nothing to register: it comes with `AddThargaTeam`, `AddTeamService`,
+`AddSystemService` and `AddScopedWithAccessLevel`, and reads the registered `ITeamService` and `IUserService`.
+
+- **What they hold** is what their membership gives them in that one team: access level, tenant roles and scope overrides.
+  A scope check for any other team is refused, also one they belong to. A service that goes by membership itself, such as one
+  listing the caller's own teams, covers all of theirs, as it does in a request. **System scopes, app roles, what an `ITeamClaimsEnricher` adds and
+  access through a team's consent are not included**, since they come with a sign-in and are not stored.
+- **Refused at the start** with `UnauthorizedAccessException`, before any work is done, for somebody who is not a member, is
+  suspended, has no access level, or whose user is disabled or gone: the same rule as for a personal API key.
+- **It stops with their access.** The membership is read again while the work runs, when what is known is ten seconds old, so
+  somebody removed, suspended, downgraded or disabled is refused from the next checked call after that. Such a call throws
+  `UnauthorizedAccessException`, and a warning is logged once. With several instances it is as current as your
+  [`ITeamCache`](#step-7a-claims-path-caching-required-reading-for-multi-instance). A store that cannot be read throws its own exception, and allows nothing.
+- **`ITeamEntryGuard` is not asked.** It judges what a sign-in proved, and there is none here. If your guard closes a team to
+  everybody, ask that rule yourself before starting.
+- **Audited as the member, in the background:** `CallerType` is `User`, `CallerSource` is `Background`, and the identity,
+  subject, team and access level are theirs. Wrap it in an `AuditActor` with a `CorrelationId` and the entries of the job
+  still group together; the caller stays the member.
+- **It leaves no trace on the member.** Their last seen is not stamped, and their name and directory id are not written.
+- **Only where there is no caller.** In a request, or in a Blazor circuit, it throws `InvalidOperationException`. So hand the work
+  to a hosted service through a queue; a `Task.Run` started in a request still carries that request until it ends.
+- **One member at a time.** The same member and team may be nested, another one throws. Work side by side does not see each
+  other, and work that outlives the scope has no caller.
+
+> **You decide who it runs as, and nothing checks that.** Pass a user key your application stored itself, never one from a
+> message somebody else can write. It is marked `[EditorBrowsable(Never)]`, so the analyzer reports (`TTEAM001`) a component,
+> controller or MCP provider that injects it.
+
+A host with its own `ITeamPrincipalAccessor` has replaced what finds the member, so its checked services refuse as before. One
+with its own `IUserService` that does not derive from `UserServiceBase` gets no current user inside the scope. The sample shows
+it in `SampleMemberJob`, started from the team audit page. New in 4.23.
 
 ### Correlation inside a request
 

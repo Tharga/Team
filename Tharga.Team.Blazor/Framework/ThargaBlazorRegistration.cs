@@ -331,6 +331,9 @@ public static class ThargaBlazorRegistration
             // so [RequireScope]/[RequireAccessLevel] enforce in interactive Blazor Server as well as on the API.
             services.Replace(ServiceDescriptor.Scoped<ITeamPrincipalAccessor, BlazorTeamPrincipalAccessor>());
 
+            // Background work that runs as a member, for a host that registers no checked service of its own (Tharga/Team#655).
+            services.AddBackgroundMemberScope();
+
             // Audit entries written in a circuit name the person behind each activity, as the proxies above already resolve them (Tharga/Team#572).
             services.TryAddEnumerable(ServiceDescriptor.Scoped<CircuitHandler, AuditCallerCircuitHandler>());
 

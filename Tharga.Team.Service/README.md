@@ -329,6 +329,21 @@ relabel a real user's action; an *anonymous* request does not win.
 > independently. If you need that distinction, say so and it can be added; the current behaviour errs
 > toward recording.
 
+### Running background work as a member
+
+Work done **for a member**, such as finishing what they started after their request has ended, can go through the same checked
+services a request uses:
+
+```csharp
+await members.RunAsAsync(batch.TeamKey, batch.StartedByUserKey, () => cases.ContinueAsync(batch.TeamKey, batch.Id));
+```
+
+`IBackgroundMemberScope` is registered with every checked service. The member holds what their membership gives them in that one
+team, read again while the work runs, so it stops when they lose their access. Entries name them with `CallerSource.Background`.
+System scopes and consent are not included, the team entry guard is not asked, and it throws in a request or a circuit. **Who it runs as is
+yours to decide and is not checked**, so pass a key your application stored itself. See
+[Running background work as a member](https://team.tharga.net/articles/implementation-guide.html#running-background-work-as-a-member).
+
 ### Operation metadata
 
 Audited operations record **what changed** on `AuditEntry.Metadata` — create captures the team name,

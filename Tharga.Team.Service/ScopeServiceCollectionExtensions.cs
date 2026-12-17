@@ -102,6 +102,7 @@ public static class ScopeServiceCollectionExtensions
 
         services.AddHttpContextAccessor();
         services.TryAddScoped<ITeamPrincipalAccessor, HttpContextTeamPrincipalAccessor>();
+        services.AddBackgroundMemberScope();
         services.AddScoped<TImplementation>();
         services.AddScoped<TService>(sp =>
         {
