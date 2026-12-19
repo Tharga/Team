@@ -20,9 +20,9 @@ Branch: `fix/661-retired-scope-overrides`
 - [x] 5. Docs: `docs/articles/implementation-guide.md`. Grant table row now says "adding", with a paragraph on
       a retired override (since 4.23); the system-key table row says the same. READMEs do not describe the
       registration check, so they need no change.
-- [~] 6. Records: #661 closes through the PR. Reword its public text (it names internal products) and
-      comment the picker correction, after the user approves the exact text.
-- [ ] 7. Close-out: NuGet re-check, archive `feature.md` to the Plan directory `done/`, remove `plan/`,
+- [x] 6. Records: #661 body replaced 2026-12-19 with the user's approval (internal names removed, picker
+      claim corrected, system keys added). It closes through the PR (`Closes #661`). No `Requests.md` row.
+- [ ] 7. Close-out (after the user confirms it is done): NuGet re-check, archive `feature.md` to the Plan directory `done/`, remove `plan/`,
       final commit `fix: retired-scope-overrides complete`, push, open the PR.
 
 ## Notes
@@ -31,3 +31,6 @@ Branch: `fix/661-retired-scope-overrides`
   existing overrides. Key saves fail because `ApiKeyView` re-sends roles first. Recorded in `feature.md`.
 
 ## Last session
+
+2026-12-19: steps 1-6 done (b3968b5 deps, 633d2ab fix and tests, 2ded86a docs). Waiting for the user to test
+and confirm; then step 7. README needs no change.
