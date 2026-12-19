@@ -19,21 +19,28 @@ namespace Tharga.Team.Service;
 internal sealed class SystemGrantCeiling(ISystemScopeRegistry registry)
 {
     /// <summary>Refuses names that are not registered system scopes, for every caller.</summary>
-    public void EnsureRegistered(IEnumerable<string> scopes)
+    /// <remarks>
+    /// <b>Only the names an edit adds are checked</b> (Tharga/Team#661): a key still carrying a retired scope can be changed, and can lose it.
+    /// </remarks>
+    /// <param name="scopes">The scopes the key would hold.</param>
+    /// <param name="existingScopes">The scopes the key holds now; none for a new key.</param>
+    public void EnsureRegistered(IEnumerable<string> scopes, IEnumerable<string> existingScopes = null)
     {
         if (registry == null || scopes == null) return;
 
         var known = registry.All.Select(s => s.Name).ToHashSet(StringComparer.Ordinal);
-        var unknown = scopes.Where(s => !known.Contains(s)).Distinct().Order().ToArray();
+        var existing = (existingScopes ?? []).ToHashSet(StringComparer.Ordinal);
+        var unknown = scopes.Where(s => !known.Contains(s) && !existing.Contains(s)).Distinct().Order().ToArray();
         if (unknown.Length == 0) return;
 
         throw new InvalidOperationException($"These are not registered scopes and cannot be granted: {string.Join(", ", unknown)}.");
     }
 
     /// <summary>Refuses a grant of <paramref name="scopes"/> that holds anything the caller does not.</summary>
-    public void EnsureCanGrant(ClaimsPrincipal caller, IEnumerable<string> scopes)
+    /// <remarks><c>existingScopes</c> are the scopes the key holds now, which <see cref="EnsureRegistered"/> does not check again; none for a new key.</remarks>
+    public void EnsureCanGrant(ClaimsPrincipal caller, IEnumerable<string> scopes, IEnumerable<string> existingScopes = null)
     {
-        EnsureRegistered(scopes);
+        EnsureRegistered(scopes, existingScopes);
 
         var missing = MissingFor(caller, scopes);
         if (missing.Length == 0) return;

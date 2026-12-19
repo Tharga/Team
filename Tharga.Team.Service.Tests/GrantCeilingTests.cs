@@ -20,6 +20,10 @@ public class GrantCeilingTests
     private const string Approve = "orders:approve";
     private const string Special = "orders:special";
 
+    /// <summary>A scope that was registered once and no longer is: still stored as an override, no longer grantable (Tharga/Team#661).</summary>
+    private const string Retired = "orders:retired";
+    private const string Unregistered = "nonsense:scope";
+
     private static ScopeRegistry Registry()
     {
         var r = new ScopeRegistry();
@@ -351,5 +355,113 @@ public class GrantCeilingTests
 
         // Refused already by the team-scope check; the point is that nothing here let it through.
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => sut.SetMemberScopeOverridesAsync(Team, "other", [Write]));
+    }
+
+    // --- a retired override already held (Tharga/Team#661) ---
+
+    [Fact]
+    public async Task Key_HoldingARetiredOverride_CanHaveItsRolesChanged()
+    {
+        var (sut, inner) = KeyService(Admin(), Key("k1", AccessLevel.Viewer, overrides: [Retired]));
+
+        await sut.SetRolesAsync(Team, "k1", []);
+
+        await inner.Received(1).SetRolesAsync(Team, "k1", Arg.Any<string[]>());
+    }
+
+    [Fact]
+    public async Task Key_HoldingARetiredOverride_CanGainARegisteredOne_AndKeepTheRetiredOne()
+    {
+        var (sut, inner) = KeyService(Admin(), Key("k1", AccessLevel.Viewer, overrides: [Retired]));
+
+        await sut.SetScopeOverridesAsync(Team, "k1", [Retired, Write]);
+
+        await inner.Received(1).SetScopeOverridesAsync(Team, "k1", Arg.Is<string[]>(s => s.Length == 2 && s.Contains(Retired) && s.Contains(Write)));
+    }
+
+    [Fact]
+    public async Task Key_HoldingARetiredOverride_CanLoseIt()
+    {
+        var (sut, inner) = KeyService(Admin(), Key("k1", AccessLevel.Viewer, overrides: [Retired, Write]));
+
+        await sut.SetScopeOverridesAsync(Team, "k1", [Write]);
+
+        await inner.Received(1).SetScopeOverridesAsync(Team, "k1", Arg.Is<string[]>(s => s.Length == 1 && s[0] == Write));
+    }
+
+    [Fact]
+    public async Task Key_HoldingARetiredOverride_StillCannotGainAnUnregisteredOne_AndOnlyThatIsNamed()
+    {
+        var (sut, inner) = KeyService(Admin(), Key("k1", AccessLevel.Viewer, overrides: [Retired]));
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => sut.SetScopeOverridesAsync(Team, "k1", [Retired, Unregistered]));
+
+        Assert.Contains(Unregistered, ex.Message);
+        Assert.DoesNotContain(Retired, ex.Message);
+        await inner.DidNotReceiveWithAnyArgs().SetScopeOverridesAsync(default, default, default);
+    }
+
+    /// <summary>The ceiling cannot know a name nobody registered grants nothing, so a caller below Administrator still does not hold it.</summary>
+    [Fact]
+    public async Task Key_HoldingARetiredOverride_IsStillNotForACallerBelowAdministratorToChange()
+    {
+        var (sut, inner) = KeyService(User(), Key("k1", AccessLevel.Viewer, overrides: [Retired]));
+
+        var ex = await Assert.ThrowsAsync<UnauthorizedAccessException>(() => sut.SetRolesAsync(Team, "k1", []));
+
+        Assert.Contains(Retired, ex.Message);
+        await inner.DidNotReceiveWithAnyArgs().SetRolesAsync(default, default, default);
+    }
+
+    [Fact]
+    public async Task Member_HoldingARetiredOverride_CanHaveTheirLevelChanged()
+    {
+        var (sut, inner) = MemberService(Admin(), Member("other", AccessLevel.Viewer, overrides: [Retired]));
+
+        await sut.SetMemberRoleAsync(Team, "other", AccessLevel.User);
+
+        await inner.Received(1).SetMemberRoleAsync(Team, "other", AccessLevel.User);
+    }
+
+    [Fact]
+    public async Task Member_HoldingARetiredOverride_CanHaveTheirTenantRolesChanged()
+    {
+        var (sut, inner) = MemberService(Admin(), Member("other", AccessLevel.Viewer, overrides: [Retired]));
+
+        await sut.SetMemberTenantRolesAsync(Team, "other", []);
+
+        await inner.Received(1).SetMemberTenantRolesAsync(Team, "other", Arg.Any<string[]>());
+    }
+
+    [Fact]
+    public async Task Member_HoldingARetiredOverride_CanGainARegisteredOne_AndKeepTheRetiredOne()
+    {
+        var (sut, inner) = MemberService(Admin(), Member("other", AccessLevel.Viewer, overrides: [Retired]));
+
+        await sut.SetMemberScopeOverridesAsync(Team, "other", [Retired, Write]);
+
+        await inner.Received(1).SetMemberScopeOverridesAsync(Team, "other", Arg.Is<string[]>(s => s.Length == 2 && s.Contains(Retired) && s.Contains(Write)));
+    }
+
+    [Fact]
+    public async Task Member_HoldingARetiredOverride_CanLoseIt()
+    {
+        var (sut, inner) = MemberService(Admin(), Member("other", AccessLevel.Viewer, overrides: [Retired, Write]));
+
+        await sut.SetMemberScopeOverridesAsync(Team, "other", [Write]);
+
+        await inner.Received(1).SetMemberScopeOverridesAsync(Team, "other", Arg.Is<string[]>(s => s.Length == 1 && s[0] == Write));
+    }
+
+    [Fact]
+    public async Task Member_HoldingARetiredOverride_StillCannotGainAnUnregisteredOne_AndOnlyThatIsNamed()
+    {
+        var (sut, inner) = MemberService(Admin(), Member("other", AccessLevel.Viewer, overrides: [Retired]));
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => sut.SetMemberScopeOverridesAsync(Team, "other", [Retired, Unregistered]));
+
+        Assert.Contains(Unregistered, ex.Message);
+        Assert.DoesNotContain(Retired, ex.Message);
+        await inner.DidNotReceiveWithAnyArgs().SetMemberScopeOverridesAsync(default, default, default);
     }
 }
