@@ -53,12 +53,20 @@ internal sealed class GrantCeiling
     /// Refuses names that are not registered scopes, for every caller. An unregistered override is a grant of
     /// nothing today and of something the day a scope by that name is registered.
     /// </summary>
-    public void EnsureOverridesRegistered(IEnumerable<string> overrides)
+    /// <remarks>
+    /// <b>Only the names an edit adds are checked</b> (Tharga/Team#661). A scope can be retired while keys and
+    /// members still hold it as an override; checking those too refused every edit of them, removing the retired
+    /// name included.
+    /// </remarks>
+    /// <param name="overrides">The overrides the target would hold.</param>
+    /// <param name="existingOverrides">The overrides the target holds now; none for a new key or member.</param>
+    public void EnsureOverridesRegistered(IEnumerable<string> overrides, IEnumerable<string> existingOverrides = null)
     {
         if (_scopeRegistry == null || overrides == null) return;
 
         var known = _scopeRegistry.All.Select(s => s.Name).ToHashSet(StringComparer.Ordinal);
-        var unknown = overrides.Where(o => !known.Contains(o)).Distinct().Order().ToArray();
+        var existing = (existingOverrides ?? []).ToHashSet(StringComparer.Ordinal);
+        var unknown = overrides.Where(o => !known.Contains(o) && !existing.Contains(o)).Distinct().Order().ToArray();
         if (unknown.Length == 0) return;
 
         throw new InvalidOperationException($"These are not registered scopes and cannot be granted: {string.Join(", ", unknown)}.");
@@ -68,9 +76,13 @@ internal sealed class GrantCeiling
     /// Refuses a grant of <paramref name="level"/>, <paramref name="roles"/> and <paramref name="overrides"/> that
     /// holds anything the caller does not.
     /// </summary>
-    public async Task EnsureCanGrantAsync(ClaimsPrincipal caller, string teamKey, AccessLevel? level, IEnumerable<string> roles, IEnumerable<string> overrides, bool oversightExempts)
+    /// <remarks>
+    /// <c>existingOverrides</c> are the overrides the target holds now, which <see cref="EnsureOverridesRegistered"/>
+    /// does not check again; none for a new key or member.
+    /// </remarks>
+    public async Task EnsureCanGrantAsync(ClaimsPrincipal caller, string teamKey, AccessLevel? level, IEnumerable<string> roles, IEnumerable<string> overrides, bool oversightExempts, IEnumerable<string> existingOverrides = null)
     {
-        EnsureOverridesRegistered(overrides);
+        EnsureOverridesRegistered(overrides, existingOverrides);
         if (IsExempt(caller, teamKey, oversightExempts)) return;
 
         // Owner and Administrator carry more than their scopes (what ownership and administration mean), so a

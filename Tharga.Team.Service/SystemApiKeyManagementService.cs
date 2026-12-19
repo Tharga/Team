@@ -76,8 +76,9 @@ public class SystemApiKeyManagementService : ISystemApiKeyManagementService
 
     /// <remarks>
     /// <b>Both halves of the ceiling, and the key is looked up first</b>: who may touch a personal key is decided before anything about its scopes is
-    /// said, so a refusal does not reveal what another person's key holds. The new set must be registered and held by the caller, and the key's present
-    /// set must be too, so somebody holding little cannot lower a key that holds more.
+    /// said, so a refusal does not reveal what another person's key holds. The new set must be held by the caller, and the key's present set must be
+    /// too, so somebody holding little cannot lower a key that holds more. The scopes the change adds must be registered; one the key already carries
+    /// and that has since been retired neither blocks the change nor has to stay (Tharga/Team#661).
     /// </remarks>
     public async Task SetSystemKeyScopesAsync(string key, string[] scopes)
     {
@@ -85,7 +86,7 @@ public class SystemApiKeyManagementService : ISystemApiKeyManagementService
         var target = await FindAsync(key);
         await EnsureCanMutateAsync(target, caller);
 
-        _ceiling.EnsureCanGrant(caller, scopes);
+        _ceiling.EnsureCanGrant(caller, scopes, target?.SystemScopes);
         if (target != null) _ceiling.EnsureCanChange(caller, target.SystemScopes);
 
         await _inner.SetSystemKeyScopesAsync(key, scopes);

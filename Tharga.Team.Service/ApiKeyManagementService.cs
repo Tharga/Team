@@ -108,14 +108,14 @@ public class ApiKeyManagementService : IApiKeyManagementService
     public async Task SetScopeOverridesAsync(string teamKey, string key, string[] scopes)
     {
         var target = await EnsureCanMutateAsync(teamKey, key);
-        await _ceiling.EnsureCanGrantAsync(await GetCallerAsync(), teamKey, LevelOf(target), target?.Roles, scopes, oversightExempts: true);
+        await _ceiling.EnsureCanGrantAsync(await GetCallerAsync(), teamKey, LevelOf(target), target?.Roles, scopes, oversightExempts: true, existingOverrides: target?.ScopeOverrides);
         await _inner.SetScopeOverridesAsync(teamKey, key, scopes);
     }
 
     public async Task SetRolesAsync(string teamKey, string key, string[] roles)
     {
         var target = await EnsureCanMutateAsync(teamKey, key);
-        await _ceiling.EnsureCanGrantAsync(await GetCallerAsync(), teamKey, LevelOf(target), roles, target?.ScopeOverrides, oversightExempts: true);
+        await _ceiling.EnsureCanGrantAsync(await GetCallerAsync(), teamKey, LevelOf(target), roles, target?.ScopeOverrides, oversightExempts: true, existingOverrides: target?.ScopeOverrides);
         await _inner.SetRolesAsync(teamKey, key, roles);
     }
 

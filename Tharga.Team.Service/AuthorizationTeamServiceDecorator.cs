@@ -327,7 +327,7 @@ public sealed class AuthorizationTeamServiceDecorator : ITeamService
     {
         await RequireTeamScopeAsync(TeamScopes.MemberManage, teamKey);
         var target = await GuardMemberAsync(teamKey, userKey, selfEdit: true);
-        await _ceiling.EnsureCanGrantAsync(await _authorizer.GetCallerAsync(), teamKey, accessLevel, target?.TenantRoles, target?.ScopeOverrides, oversightExempts: false);
+        await _ceiling.EnsureCanGrantAsync(await _authorizer.GetCallerAsync(), teamKey, accessLevel, target?.TenantRoles, target?.ScopeOverrides, oversightExempts: false, existingOverrides: target?.ScopeOverrides);
         await _inner.SetMemberRoleAsync(teamKey, userKey, accessLevel);
     }
 
@@ -348,7 +348,7 @@ public sealed class AuthorizationTeamServiceDecorator : ITeamService
     {
         await RequireTeamScopeAsync(TeamScopes.MemberManage, teamKey);
         var target = await GuardMemberAsync(teamKey, userKey, selfEdit: true);
-        await _ceiling.EnsureCanGrantAsync(await _authorizer.GetCallerAsync(), teamKey, target?.AccessLevel, tenantRoles, target?.ScopeOverrides, oversightExempts: false);
+        await _ceiling.EnsureCanGrantAsync(await _authorizer.GetCallerAsync(), teamKey, target?.AccessLevel, tenantRoles, target?.ScopeOverrides, oversightExempts: false, existingOverrides: target?.ScopeOverrides);
         await _inner.SetMemberTenantRolesAsync(teamKey, userKey, tenantRoles);
     }
 
@@ -356,7 +356,7 @@ public sealed class AuthorizationTeamServiceDecorator : ITeamService
     {
         await RequireTeamScopeAsync(TeamScopes.MemberManage, teamKey);
         var target = await GuardMemberAsync(teamKey, userKey, selfEdit: true);
-        await _ceiling.EnsureCanGrantAsync(await _authorizer.GetCallerAsync(), teamKey, target?.AccessLevel, target?.TenantRoles, scopeOverrides, oversightExempts: false);
+        await _ceiling.EnsureCanGrantAsync(await _authorizer.GetCallerAsync(), teamKey, target?.AccessLevel, target?.TenantRoles, scopeOverrides, oversightExempts: false, existingOverrides: target?.ScopeOverrides);
         await _inner.SetMemberScopeOverridesAsync(teamKey, userKey, scopeOverrides);
     }
 

@@ -170,6 +170,39 @@ public class SystemApiKeyScopeCeilingTests
         await _inner.DidNotReceiveWithAnyArgs().SetSystemKeyScopesAsync(default, default);
     }
 
+    /// <summary>A scope registered once and no longer: the key still carries it, and that must not block its other changes (Tharga/Team#661).</summary>
+    [Fact]
+    public async Task AKeyHoldingARetiredScope_CanGainARegisteredOne_AndKeepTheRetiredOne()
+    {
+        var sut = Build(overseer: true, keys: Key("k1", null, "retired:scope", Read));
+
+        await sut.SetSystemKeyScopesAsync("k1", ["retired:scope", Read, Discover]);
+
+        await _inner.Received(1).SetSystemKeyScopesAsync("k1", Arg.Is<string[]>(s => s.Length == 3 && s.Contains("retired:scope")));
+    }
+
+    [Fact]
+    public async Task AKeyHoldingARetiredScope_CanLoseIt()
+    {
+        var sut = Build(overseer: true, keys: Key("k1", null, "retired:scope", Read));
+
+        await sut.SetSystemKeyScopesAsync("k1", [Read]);
+
+        await _inner.Received(1).SetSystemKeyScopesAsync("k1", Arg.Is<string[]>(s => s.Length == 1 && s[0] == Read));
+    }
+
+    [Fact]
+    public async Task AKeyHoldingARetiredScope_StillCannotGainAnUnregisteredOne_AndOnlyThatIsNamed()
+    {
+        var sut = Build(overseer: true, keys: Key("k1", null, "retired:scope"));
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => sut.SetSystemKeyScopesAsync("k1", ["retired:scope", "made:up"]));
+
+        Assert.Contains("made:up", error.Message);
+        Assert.DoesNotContain("retired:scope", error.Message);
+        await _inner.DidNotReceiveWithAnyArgs().SetSystemKeyScopesAsync(default, default);
+    }
+
     /// <summary>Somebody holding little cannot lower a key that holds more, any more than they could have made it.</summary>
     [Fact]
     public async Task AKeyThatHoldsMoreThanTheCaller_IsNotTheirsToChange_EvenToLessOrNothing()
