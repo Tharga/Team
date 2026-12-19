@@ -17,8 +17,10 @@ Branch: `fix/661-retired-scope-overrides`
       target already holds; `EnsureCanGrantAsync` / `EnsureCanGrant` take them as an optional last argument, and
       the six call sites pass the target's stored overrides or system scopes. Create and invite pass none.
 - [x] 4. Clean build, no warnings; 20,800 tests passed on net10.0 and net11.0.
-- [~] 5. Docs: `docs/articles/implementation-guide.md`, the grant-limit table and the system-key section.
-- [ ] 6. Records: #661 closes through the PR. Reword its public text (it names internal products) and
+- [x] 5. Docs: `docs/articles/implementation-guide.md`. Grant table row now says "adding", with a paragraph on
+      a retired override (since 4.23); the system-key table row says the same. READMEs do not describe the
+      registration check, so they need no change.
+- [~] 6. Records: #661 closes through the PR. Reword its public text (it names internal products) and
       comment the picker correction, after the user approves the exact text.
 - [ ] 7. Close-out: NuGet re-check, archive `feature.md` to the Plan directory `done/`, remove `plan/`,
       final commit `fix: retired-scope-overrides complete`, push, open the PR.

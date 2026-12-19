@@ -2112,10 +2112,17 @@ out what they hold themselves on that team, and holders of `apikeys:oversee` are
 | Refresh, lock, disable, delete or re-scope a key; suspend, remove or change a member | Refused when the target holds more than the caller. Refreshing a key would otherwise hand over its secret |
 | Change **your own** level, roles or overrides through `member:manage` | Refused for everyone below Owner |
 | Create a key at the Owner level | Refused for everyone. A key is not a person; ownership moves by transfer |
-| A scope override that is not a registered scope | Refused for everyone, Administrators included |
+| Adding a scope override that is not a registered scope | Refused for everyone, Administrators included |
 
 An Administrator may still grant a **grant-only** scope as an override: no level holds one, so a subset rule
 would make it ungrantable. It must be a registered name.
+
+**A retired override does not lock its key or member** (since 4.23, Tharga/Team#661). When you stop registering a
+scope, keys and members that were given it keep the name as an override. Only the names an edit *adds* are checked
+against the registry, so their roles, level and other overrides can still be changed, and the retired name can be
+unticked in the picker and saved away. Before 4.23 every such edit was refused with *"These are not registered
+scopes and cannot be granted"*. A caller below Owner or Administrator still cannot change a key or member holding a
+name they do not hold, retired or not; an Owner or Administrator can.
 
 A refusal says which scopes the caller lacks, for example *"This would grant scopes you do not hold yourself:
 orders:approve. You can only grant what you hold."* The level pickers in `ApiKeyView` and the invite dialog
@@ -2134,7 +2141,7 @@ administer system keys, not how much they may give, so creating a system key, or
 
 | What | Rule |
 |---|---|
-| A scope that is not a registered system scope | Refused for everybody, `apikeys:oversee` holders included |
+| Adding a scope that is not a registered system scope | Refused for everybody, `apikeys:oversee` holders included. A retired scope the key already carries does not block a change, and can be removed (since 4.23) |
 | A scope the caller does not hold as a system scope | Refused, naming the scopes the caller lacks. Holders of `apikeys:oversee` may grant any registered scope |
 | Changing a key that holds a scope the caller does not | Refused, even to a smaller set or to none: a key above you is not yours to lower |
 | Refreshing, locking, disabling or deleting a key that holds a scope the caller does not | Refused, as changing its scopes is. Who may touch a personal key is decided first, so a refusal says nothing of another person's key |
