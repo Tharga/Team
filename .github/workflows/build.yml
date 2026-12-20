@@ -104,6 +104,7 @@ env:
   # log's empty text, which was Radzen's untranslated default (Tharga/Team#665).
   # Also new public API only, nothing to do: ThargaBlazorOptions.DisplayTimeZone, the zone every view shows times in, and in
   # which a day begins (Tharga/Team#666). Unset, the views use the server's zone, as before.
+  # Also new public API only, nothing to do: ApiKeyView.ShowExpiry shows an Expiry column in the key grid (Tharga/Team#664).
   MAJOR_MINOR: '4.23'
 
 permissions:
