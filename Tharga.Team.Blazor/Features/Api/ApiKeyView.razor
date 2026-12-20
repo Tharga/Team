@@ -83,25 +83,20 @@ else
                 </RadzenDataGridColumn>
                 *@
             }
-            @* #76: Expiry column hidden for the basic baseline — will become a Show* parameter later.
-            @if (_options.AdvancedMode)
-            {
-                <RadzenDataGridColumn Title="Expiry" Width="130px">
-                    <Template>
-                        @if (context.ExpiryDate.HasValue)
-                        {
-                            <span style="@(context.IsExpired ? "color: red" : "")">
-                                <DateTimeView Date="@context.ExpiryDate" />
-                            </span>
-                        }
-                        else
-                        {
-                            <RadzenText>No expiry</RadzenText>
-                        }
-                    </Template>
-                </RadzenDataGridColumn>
-            }
-            *@
+            <RadzenDataGridColumn Title="@_text[ApiKeyViewText.ExpiryDate]" Width="130px" Visible="@ShowExpiry" SortProperty="@nameof(ApiKeyModel.ExpiryDate)" Filterable="false">
+                <Template>
+                    @if (context.ExpiryDate.HasValue)
+                    {
+                        <span style="@(context.IsExpired ? "color: red" : "")">
+                            <DateTimeView Date="@context.ExpiryDate" Display="EDateTimeDisplay.Date" />
+                        </span>
+                    }
+                    else
+                    {
+                        <RadzenText>@_text[ApiKeyViewText.NoExpiry]</RadzenText>
+                    }
+                </Template>
+            </RadzenDataGridColumn>
             @* #76: the scope-override *display* column was redundant — overrides already show in the scope (i)
                tooltip (marked "(override)"). Editing is via the Edit-Scopes dialog (tune button) + create card. *@
             <RadzenDataGridColumn Title="@_text[ApiKeyViewText.Scopes]" Width="80px" Visible="@(_scopeRegistry != null && ShowScopeTooltip)">
@@ -316,8 +311,11 @@ else
     /// </summary>
     [Parameter] public bool? ShowTags { get; set; }
 
-    /// <summary>Shows the expiry-date picker on the create card (placed after Scopes). When hidden, new keys use the default expiry (capped by <c>ApiKeyOptions.MaxExpiryDays</c>). Expiry is still shown in the grid (Last used column tooltip + warning) regardless. Default false.</summary>
+    /// <summary>Shows the expiry-date picker on the create card (placed after Scopes). When hidden, new keys use the default expiry (capped by <c>ApiKeyOptions.MaxExpiryDays</c>). The Last used column's tooltip and warning show a key's expiry regardless; <see cref="ShowExpiry"/> adds a column for it. Default false.</summary>
     [Parameter] public bool ShowExpiryDatePicker { get; set; }
+
+    /// <summary>Shows an Expiry column in the key grid: each key's expiry date, in red once it has passed, or "No expiry". The column sorts on the date. Default false.</summary>
+    [Parameter] public bool ShowExpiry { get; set; }
 
     private TextSet _text = TextSet.Empty;
     private bool _apiKeyServiceMissing;
