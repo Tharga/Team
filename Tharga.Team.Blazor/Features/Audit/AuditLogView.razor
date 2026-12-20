@@ -157,7 +157,7 @@ else
                 @* Data grid with server-side paging *@
                 <RadzenDataGrid @ref="_grid" TItem="AuditEntry"
                                 Data="@_entries" Count="@_totalCount"
-                                LoadData="@OnLoadData"
+                                LoadData="@OnLoadData" IsLoading="@_logLoading" EmptyText="@(_logAnswered ? _text[AuditLogViewText.NoEntries] : string.Empty)"
                                 AllowSorting="true" AllowPaging="true" AllowFiltering="true"
                                 FilterMode="FilterMode.Simple" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive"
                                 PageSize="@_pageSize" PageSizeOptions="@PageSizeOptionsValues" PageSizeText="@_text[AuditLogViewText.PageSize]"
@@ -297,11 +297,18 @@ else
 
                 @* Sits with the count, so an unexpectedly short history reads as retention rather than as
                    nothing having happened. *@
-                <RadzenText TextStyle="TextStyle.Caption" class="rz-mt-1">@_text.Format(AuditLogViewText.TotalEntries, _totalCount, RetentionText)</RadzenText>
+                @if (_logAnswered)
+                {
+                    <RadzenText TextStyle="TextStyle.Caption" class="rz-mt-1">@_text.Format(AuditLogViewText.TotalEntries, _totalCount, RetentionText)</RadzenText>
+                }
             </RadzenTabsItem>
 
             <RadzenTabsItem Text="@_text[AuditLogViewText.TabUsage]">
-                @if (_chartEntries.Any())
+                @if (_chartsLoading)
+                {
+                    <Loading />
+                }
+                else if (_chartEntries.Any())
                 {
                     <RadzenStack Orientation="Orientation.Vertical" Gap="1rem" class="rz-mt-2">
                         <RadzenCard>
@@ -354,7 +361,11 @@ else
             </RadzenTabsItem>
 
             <RadzenTabsItem Text="@_text[AuditLogViewText.TabPerformance]">
-                @if (_chartEntries.Any())
+                @if (_chartsLoading)
+                {
+                    <Loading />
+                }
+                else if (_chartEntries.Any())
                 {
                     <RadzenStack Orientation="Orientation.Vertical" Gap="1rem" class="rz-mt-2">
                         <RadzenCard>

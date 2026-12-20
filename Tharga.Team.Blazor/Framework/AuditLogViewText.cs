@@ -119,6 +119,7 @@ public static class AuditLogViewText
     public static readonly TextKey ChartByFeature = new("team.auditLogView.chartByFeature", "By Feature");
     public static readonly TextKey ChartTopCallers = new("team.auditLogView.chartTopCallers", "Top Callers");
     public static readonly TextKey NoDataForFilters = new("team.auditLogView.noDataForFilters", "No data available for the selected filters.");
+    public static readonly TextKey NoEntries = new("team.auditLogView.noEntries", "No records to display.");
     public static readonly TextKey ChartAverageResponseTime = new("team.auditLogView.chartAverageResponseTime", "Average Response Time");
     public static readonly TextKey ChartResponseTimeByFeature = new("team.auditLogView.chartResponseTimeByFeature", "Response Time by Feature");
     public static readonly TextKey ChartSlowestOperations = new("team.auditLogView.chartSlowestOperations", "Slowest Operations (Top 10)");
@@ -157,7 +158,7 @@ public static class AuditLogViewText
         ColumnMethod, ColumnDuration, ColumnFeature, ColumnAction, ColumnDurationMs,
         DetailName, DetailValue, DetailEmpty, NoAdditionalDetails, DoneTo, DoneToKey, TargetUser, TargetTeam, TargetApiKey, DetailDoneTo, TotalEntries,
         ChartCallsOverTime, GroupingHourly, GroupingDaily, AxisCount, SeriesCalls,
-        ChartSuccessVsFailure, SeriesStatus, ChartByFeature, ChartTopCallers, NoDataForFilters,
+        ChartSuccessVsFailure, SeriesStatus, ChartByFeature, ChartTopCallers, NoDataForFilters, NoEntries,
         ChartAverageResponseTime, ChartResponseTimeByFeature, ChartSlowestOperations, SeriesAverageMs,
         NotifyQueryFailed, NotifyChartDataFailed, NotifyNoDataToExport, NotifyExportFailed,
         FailureScope, FailureReason,
