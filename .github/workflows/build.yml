@@ -102,6 +102,8 @@ env:
   # nothing to do: IBackgroundMemberScope.RunAsAsync. A host that replaced ITeamPrincipalAccessor to get this can remove it.
   # Also new public API only, nothing to do: the text key AuditLogViewText.NoEntries (team.auditLogView.noEntries), the audit
   # log's empty text, which was Radzen's untranslated default (Tharga/Team#665).
+  # Also new public API only, nothing to do: ThargaBlazorOptions.DisplayTimeZone, the zone every view shows times in, and in
+  # which a day begins (Tharga/Team#666). Unset, the views use the server's zone, as before.
   MAJOR_MINOR: '4.23'
 
 permissions:
