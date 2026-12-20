@@ -64,7 +64,7 @@
 
         // Always shown: that nobody recorded consent is something staff should see, not infer from a missing row.
         if (Contact.ConsentGivenAt is { } consent)
-            yield return new Row("consent", _text[SupportContactText.Consent], consent.ToLocalTime().ToString("g", System.Globalization.CultureInfo.CurrentCulture), Content: TimeTemplate?.Invoke(consent));
+            yield return new Row("consent", _text[SupportContactText.Consent], consent.ToDisplayTime().ToString("g", System.Globalization.CultureInfo.CurrentCulture), Content: TimeTemplate?.Invoke(consent));
         else
             yield return new Row("consent", _text[SupportContactText.Consent], _text[SupportContactText.NoConsent]);
     }

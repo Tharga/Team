@@ -35,7 +35,7 @@
             @if (_connection.ChangedAt is { } changedAt)
             {
                 <RadzenText TextStyle="TextStyle.Caption" class="rz-m-0" data-changed>
-                    @_text.Format(SupportAssistantConnectionViewText.ChangedBy, _connection.ChangedBy, changedAt.ToLocalTime().ToString("g"))
+                    @_text.Format(SupportAssistantConnectionViewText.ChangedBy, _connection.ChangedBy, changedAt.ToDisplayTime().ToString("g"))
                 </RadzenText>
             }
 

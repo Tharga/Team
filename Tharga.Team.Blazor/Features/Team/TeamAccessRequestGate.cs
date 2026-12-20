@@ -1,4 +1,5 @@
 using Tharga.Team.Blazor.Framework;
+using Tharga.Toolkit;
 
 namespace Tharga.Team.Blazor.Features.Team;
 
@@ -86,6 +87,6 @@ internal static class TeamAccessRequestGate
             : text[TeamAccessRequestText.NoAccess];
 
         return text.Format(TeamAccessRequestText.TemporaryConsent,
-            inForce.AccessLevel ?? defaultLevel, expiresAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm"), returnsTo);
+            inForce.AccessLevel ?? defaultLevel, expiresAt.ToDisplayTime().ToString("yyyy-MM-dd HH:mm"), returnsTo);
     }
 }

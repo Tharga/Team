@@ -46,6 +46,8 @@ public static class ThargaBlazorRegistration
         // as an empty dropdown in a dialog rather than as an error naming the setting.
         AccessLevelVisibility.Validate(o.HiddenAccessLevels);
 
+        if (o.DisplayTimeZone != null) Tharga.Toolkit.DisplayTimeZone.Current = o.DisplayTimeZone;
+
         services.AddThargaBlazor(bo => bo.Title = o.Title, configuration);
 
         // The team components inject Blazored's ILocalStorageService. Tharga.Blazor registers it too but has deprecated that

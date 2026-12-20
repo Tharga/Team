@@ -256,7 +256,7 @@ else
             .ThenByDescending(x => x.LastMessageAt ?? x.CreatedAt);
 
     private RenderFragment Time(DateTime value)
-        => TimeTemplate?.Invoke(value) ?? (builder => builder.AddContent(0, value.ToLocalTime().ToString("g")));
+        => TimeTemplate?.Invoke(value) ?? (builder => builder.AddContent(0, value.ToDisplayTime().ToString("g")));
 
     private string TeamName(SupportCase item)
         => !string.IsNullOrWhiteSpace(item.TeamName) ? item.TeamName : TeamName(item.TeamKey);

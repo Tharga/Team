@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.DependencyInjection;
+using Tharga.Toolkit;
 using Microsoft.JSInterop;
 using Radzen;
 using Radzen.Blazor;
@@ -512,7 +513,7 @@ public partial class AuditLogView : ComponentBase
 
     private (DateTime? from, DateTime? to) GetDateRange()
     {
-        return (AuditPeriod.ResolveFrom(_datePeriod, DateTime.UtcNow, DateTime.Today), null);
+        return (AuditPeriod.ResolveFrom(_datePeriod, DateTime.UtcNow, DisplayTimeZone.Current), null);
     }
 
 
@@ -535,6 +536,13 @@ public partial class AuditLogView : ComponentBase
         }
     }
 
+    private const string HourlyBucketFormat = "MM-dd HH:00";
+    private const string DailyBucketFormat = "yyyy-MM-dd";
+
+    /// <summary>The chart period an entry falls in: its hour or its day, in the display zone.</summary>
+    internal static string ChartBucket(DateTime timestamp, bool hourly)
+        => timestamp.ToDisplayTime().ToString(hourly ? HourlyBucketFormat : DailyBucketFormat);
+
     // Chart helpers
     public class ChartItem { public string Label { get; set; } public int Count { get; set; } }
     public class ChartValue { public string Period { get; set; } public double Value { get; set; } }
@@ -543,8 +551,8 @@ public partial class AuditLogView : ComponentBase
     private List<ChartCount> GetCallsOverTime()
     {
         var grouped = _timeGrouping == "hourly"
-            ? _chartEntries.GroupBy(e => e.Timestamp.ToLocalTime().ToString("MM-dd HH:00"))
-            : _chartEntries.GroupBy(e => e.Timestamp.ToLocalTime().ToString("yyyy-MM-dd"));
+            ? _chartEntries.GroupBy(e => ChartBucket(e.Timestamp, hourly: true))
+            : _chartEntries.GroupBy(e => ChartBucket(e.Timestamp, hourly: false));
         return grouped.OrderBy(g => g.Key).Select(g => new ChartCount { Period = g.Key, Count = g.Count() }).ToList();
     }
 
@@ -565,8 +573,8 @@ public partial class AuditLogView : ComponentBase
     private List<ChartValue> GetResponseTimeOverTime()
     {
         var grouped = _timeGrouping == "hourly"
-            ? _chartEntries.GroupBy(e => e.Timestamp.ToLocalTime().ToString("MM-dd HH:00"))
-            : _chartEntries.GroupBy(e => e.Timestamp.ToLocalTime().ToString("yyyy-MM-dd"));
+            ? _chartEntries.GroupBy(e => ChartBucket(e.Timestamp, hourly: true))
+            : _chartEntries.GroupBy(e => ChartBucket(e.Timestamp, hourly: false));
         return grouped.OrderBy(g => g.Key).Select(g => new ChartValue { Period = g.Key, Value = g.Average(e => e.DurationMs) }).ToList();
     }
 
@@ -598,7 +606,7 @@ public partial class AuditLogView : ComponentBase
             {
                 content = System.Text.Json.JsonSerializer.Serialize(exportEntries, new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
                 mimeType = "application/json";
-                fileName = $"audit-{DateTime.Now:yyyyMMdd-HHmmss}.json";
+                fileName = $"audit-{DisplayTimeZone.Now:yyyyMMdd-HHmmss}.json";
             }
             else
             {
@@ -618,7 +626,7 @@ public partial class AuditLogView : ComponentBase
                 }
                 content = sb.ToString();
                 mimeType = "text/csv";
-                fileName = $"audit-{DateTime.Now:yyyyMMdd-HHmmss}.csv";
+                fileName = $"audit-{DisplayTimeZone.Now:yyyyMMdd-HHmmss}.csv";
             }
 
             var bytes = System.Text.Encoding.UTF8.GetBytes(content);

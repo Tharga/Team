@@ -1,3 +1,5 @@
+using Tharga.Team.Blazor.Framework;
+
 namespace Tharga.Team.Blazor.Features.Audit;
 
 /// <summary>
@@ -26,13 +28,13 @@ internal static class AuditPeriod
     /// </summary>
     /// <param name="period">One of the period constants on this type.</param>
     /// <param name="utcNow">Now, in UTC — the anchor the rolling windows count back from.</param>
-    /// <param name="localToday">
-    /// Local midnight, for <see cref="Today"/> only. "Today" is the reader's calendar day, so it is the one
+    /// <param name="zone">
+    /// The reader's time zone, for <see cref="Today"/> only. "Today" is the reader's calendar day, so it is the one
     /// option that must be resolved in their time zone rather than UTC.
     /// </param>
-    public static DateTime? ResolveFrom(string period, DateTime utcNow, DateTime localToday) => period switch
+    public static DateTime? ResolveFrom(string period, DateTime utcNow, TimeZoneInfo zone) => period switch
     {
-        Today => localToday.ToUniversalTime(),
+        Today => DisplayDay.TodayStartUtc(utcNow, zone),
         SevenDays => utcNow.AddDays(-7),
         ThirtyDays => utcNow.AddDays(-30),
         NinetyDays => utcNow.AddDays(-90),
