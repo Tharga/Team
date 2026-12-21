@@ -21,6 +21,17 @@ public record ThargaBlazorOptions : BlazorOptions
     internal Type _userLanguageProvider;
 
     /// <summary>
+    /// The time zone every Tharga view shows clock times in, and in which "today" and a picked day begin. Sets
+    /// <see cref="Tharga.Toolkit.DisplayTimeZone.Current"/>, which is process-wide. Unset, the server's own zone is used, as before.
+    /// </summary>
+    /// <remarks>
+    /// A host running in UTC, for example on Azure App Service, sets its users' zone:
+    /// <code>o.DisplayTimeZone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Stockholm");</code>
+    /// Only what is shown is converted. Stored values are left as they are.
+    /// </remarks>
+    public TimeZoneInfo DisplayTimeZone { get; set; }
+
+    /// <summary>
     /// Adds an entry to the profile menu, after the built-in ones and above Logout.
     /// </summary>
     /// <remarks>

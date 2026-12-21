@@ -357,7 +357,7 @@ else
             .OrderByDescending(x => x.LastMessageAt ?? x.CreatedAt);
 
     private RenderFragment Time(DateTime value)
-        => TimeTemplate?.Invoke(value) ?? (builder => builder.AddContent(0, value.ToLocalTime().ToString("g")));
+        => TimeTemplate?.Invoke(value) ?? (builder => builder.AddContent(0, value.ToDisplayTime().ToString("g")));
 
     /// <remarks>A conversation with the assistant is neither open nor closed; it says what it is instead.</remarks>
     private string StatusText(SupportCase item)

@@ -134,5 +134,5 @@ else
         => _choices?.Categories.FirstOrDefault(x => x.Key == key) is { } category ? _text[new TextKey(category.NameKey, category.Name)] : key;
 
     private RenderFragment Time(DateTime value)
-        => TimeTemplate?.Invoke(value) ?? (builder => builder.AddContent(0, value.ToLocalTime().ToString("g")));
+        => TimeTemplate?.Invoke(value) ?? (builder => builder.AddContent(0, value.ToDisplayTime().ToString("g")));
 }

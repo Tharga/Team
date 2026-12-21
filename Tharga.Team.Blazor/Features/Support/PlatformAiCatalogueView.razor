@@ -25,7 +25,7 @@ else
             <RadzenText TextStyle="TextStyle.Body2" class="rz-m-0">@_text[PlatformAiCatalogueViewText.ProvidersExplanation]</RadzenText>
             @if (_catalogue.ChangedAt is { } changedAt)
             {
-                <RadzenText TextStyle="TextStyle.Caption" class="rz-m-0">@_text.Format(PlatformAiCatalogueViewText.ChangedBy, _catalogue.ChangedBy, changedAt.ToLocalTime().ToString("g"))</RadzenText>
+                <RadzenText TextStyle="TextStyle.Caption" class="rz-m-0">@_text.Format(PlatformAiCatalogueViewText.ChangedBy, _catalogue.ChangedBy, changedAt.ToDisplayTime().ToString("g"))</RadzenText>
             }
 
             @if (_catalogue.Providers.Length == 0)

@@ -232,7 +232,7 @@ else
     };
 
     private RenderFragment Time(DateTime value)
-        => TimeTemplate?.Invoke(value) ?? (builder => builder.AddContent(0, value.ToLocalTime().ToString("g")));
+        => TimeTemplate?.Invoke(value) ?? (builder => builder.AddContent(0, value.ToDisplayTime().ToString("g")));
 
     /// <summary>One thing the assistant could not do, and the cases it was asked in.</summary>
     internal sealed record Gap(string Text, SupportCase[] Cases, DateTime Last);

@@ -11,7 +11,7 @@ namespace Tharga.Team.Blazor.Tests;
 public class AuditPeriodTests
 {
     private static readonly DateTime UtcNow = new(2026, 7, 26, 9, 30, 0, DateTimeKind.Utc);
-    private static readonly DateTime LocalToday = new(2026, 7, 26, 0, 0, 0, DateTimeKind.Local);
+    private static readonly TimeZoneInfo Zone = TimeZoneInfo.Utc;
 
     [Theory]
     [InlineData(AuditPeriod.SevenDays, 7)]
@@ -19,7 +19,7 @@ public class AuditPeriodTests
     [InlineData(AuditPeriod.NinetyDays, 90)]
     public void RollingWindow_CountsBackFromNow(string period, int days)
     {
-        var from = AuditPeriod.ResolveFrom(period, UtcNow, LocalToday);
+        var from = AuditPeriod.ResolveFrom(period, UtcNow, Zone);
 
         Assert.Equal(UtcNow.AddDays(-days), from);
     }
@@ -32,7 +32,7 @@ public class AuditPeriodTests
     {
         var now = DateTime.SpecifyKind(DateTime.Parse(today).AddHours(9), DateTimeKind.Utc);
 
-        var from = AuditPeriod.ResolveFrom(AuditPeriod.SevenDays, now, now.Date);
+        var from = AuditPeriod.ResolveFrom(AuditPeriod.SevenDays, now, Zone);
 
         Assert.Equal(7, (now - from!.Value).TotalDays);
     }
@@ -40,20 +40,20 @@ public class AuditPeriodTests
     [Fact]
     public void Today_IsTheReadersCalendarDay()
     {
-        var from = AuditPeriod.ResolveFrom(AuditPeriod.Today, UtcNow, LocalToday);
+        var from = AuditPeriod.ResolveFrom(AuditPeriod.Today, UtcNow, Zone);
 
-        Assert.Equal(LocalToday.ToUniversalTime(), from);
+        Assert.Equal(new DateTime(2026, 7, 26, 0, 0, 0, DateTimeKind.Utc), from);
     }
 
     [Fact]
     public void All_HasNoLowerBound()
     {
-        Assert.Null(AuditPeriod.ResolveFrom(AuditPeriod.All, UtcNow, LocalToday));
+        Assert.Null(AuditPeriod.ResolveFrom(AuditPeriod.All, UtcNow, Zone));
     }
 
     [Fact]
     public void AnUnknownPeriod_HasNoLowerBound()
     {
-        Assert.Null(AuditPeriod.ResolveFrom("whenever", UtcNow, LocalToday));
+        Assert.Null(AuditPeriod.ResolveFrom("whenever", UtcNow, Zone));
     }
 }

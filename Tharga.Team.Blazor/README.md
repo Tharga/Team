@@ -340,6 +340,19 @@ and `<SystemApiKeyView ShowAuditLogButton="true" />`, pinned to the key id.
 
 Full scope matrix: [User management & directory](https://team.tharga.net/articles/user-management.html).
 
+### Display time zone
+
+Every view shows clock times in one display zone, and "today" and a picked day begin at midnight in that zone. It
+defaults to the server's own zone. A host running in UTC, for example on Azure App Service, sets its users' zone once:
+
+```csharp
+builder.AddThargaTeamBlazor(o => o.DisplayTimeZone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Stockholm"));
+```
+
+This sets `Tharga.Toolkit.DisplayTimeZone.Current`, which is process-wide and is also what Tharga.Blazor's
+`DateTimeView` uses. A `TimeTemplate` you pass to a view still decides how that view renders a moment; use
+`ToDisplayTime()` in it to follow the same zone. Stored values are not changed.
+
 ## Dependencies
 
 - [Tharga.Blazor](https://www.nuget.org/packages/Tharga.Blazor) - Generic UI components.

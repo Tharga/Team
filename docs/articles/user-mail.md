@@ -434,7 +434,7 @@ first, with the address it went to and what became of it.
 ```razor
 @* The signed-in user's own; UserKey shows another user's to staff holding users:manage *@
 <UserMailHistoryView PageSize="20">
-    <TimeTemplate Context="time">@time.ToLocalTime().ToString("g")</TimeTemplate>
+    <TimeTemplate Context="time">@time.ToDisplayTime().ToString("g")</TimeTemplate>
 </UserMailHistoryView>
 ```
 

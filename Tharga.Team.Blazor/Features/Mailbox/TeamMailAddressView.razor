@@ -177,5 +177,5 @@ else
     }
 
     private RenderFragment Time(DateTime value)
-        => TimeTemplate?.Invoke(value) ?? (builder => builder.AddContent(0, value.ToLocalTime().ToString("d")));
+        => TimeTemplate?.Invoke(value) ?? (builder => builder.AddContent(0, value.ToDisplayTime().ToString("d")));
 }
