@@ -33,9 +33,18 @@ public static class SystemApiKeyViewText
     /// <summary>The tooltip of a scope in the picker that the caller cannot grant, because they do not hold it themselves.</summary>
     public static readonly TextKey NotHeld = new("team.systemApiKeys.notHeld", "You do not hold this scope yourself, so you cannot grant it.");
 
+    /// <summary>Shown beside a scope in the picker that the caller cannot grant, so the reason is visible without hovering.</summary>
+    public static readonly TextKey NotHeldMark = new("team.systemApiKeys.notHeldMark", "not held by you");
+
+    /// <summary>
+    /// A disabled entry in the row menu of a key that holds scopes the caller does not, saying why the changes are missing. <c>{0}</c> lists those scopes,
+    /// <c>{1}</c> is the system scope that lifts the limit.
+    /// </summary>
+    public static readonly TextKey NotYoursToChange = new("team.systemApiKeys.notYoursToChange", "Not yours to change: this key holds {0}, which you do not hold. Holding {1} lifts this limit.");
+
     /// <summary>Every key here, for the component building its <see cref="TextSet"/> together with <see cref="ApiKeyViewText.All"/>.</summary>
     public static readonly TextKey[] All =
     [
-        AccessDenied, SelectScopes, Created, EditScopes, RevealTitle, ConfirmDisable, ConfirmDelete, Deleted, AboveYou, NotHeld
+        AccessDenied, SelectScopes, Created, EditScopes, RevealTitle, ConfirmDisable, ConfirmDelete, Deleted, AboveYou, NotHeld, NotHeldMark, NotYoursToChange
     ];
 }

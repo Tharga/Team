@@ -213,7 +213,7 @@ public class SystemApiKeyEditScopesTests : BunitContext
     }
 
     private static IEnumerable<string> DisabledOptions(IRenderedComponent<RadzenDropDown<IEnumerable<string>>> picker, IRenderedComponent<RadzenDropDown<IEnumerable<string>>> open = null)
-        => (open ?? picker).FindAll(".rz-dropdown-item.rz-state-disabled, .rz-multiselect-item.rz-state-disabled").Select(x => x.TextContent.Trim());
+        => (open ?? picker).FindAll(".rz-dropdown-item.rz-state-disabled, .rz-multiselect-item.rz-state-disabled").Select(x => x.QuerySelector("[data-scope]").TextContent.Trim());
 
     /// <summary>The picker lists every registered scope, but one the caller does not hold cannot be ticked, since the service would refuse it.</summary>
     [Fact]

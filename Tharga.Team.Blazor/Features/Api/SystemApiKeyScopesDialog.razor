@@ -19,7 +19,11 @@
                         ItemRender="@(args => args.Disabled = NotGrantable != null && NotGrantable.Contains((string)args.Item))"
                         Style="min-width: 360px; width: 100%;">
             <Template>
-                <span title="@Tooltip((string)context)">@context</span>
+                <span title="@Tooltip((string)context)" data-scope>@context</span>
+                @if (NotGrantable != null && NotGrantable.Contains((string)context))
+                {
+                    <span class="rz-text-caption rz-ml-2" data-not-held>@_text[SystemApiKeyViewText.NotHeldMark]</span>
+                }
             </Template>
         </RadzenDropDown>
     </RadzenStack>

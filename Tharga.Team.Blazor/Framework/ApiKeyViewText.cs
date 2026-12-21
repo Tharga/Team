@@ -47,6 +47,9 @@ public static class ApiKeyViewText
     /// <summary>Tooltip on the Personal badge in the list.</summary>
     public static readonly TextKey PersonalBadgeHelp = new("team.apiKeys.personalBadgeHelp", "A personal key: only its owner can see and manage it.");
 
+    /// <summary>Tooltip on the Personal badge in the list when the owner is known. <c>{0}</c> is the owner's name.</summary>
+    public static readonly TextKey PersonalBadgeHelpOwner = new("team.apiKeys.personalBadgeHelpOwner", "Personal key of {0}: only its owner can see and manage it.");
+
     public static readonly TextKey Disabled = new("team.apiKeys.disabled", "Disabled");
 
     /// <summary>Tooltip on the Disabled badge. <c>{0}</c> is when.</summary>
@@ -65,6 +68,9 @@ public static class ApiKeyViewText
 
     /// <summary>Who created a key that was created without a user, such as an auto-created key.</summary>
     public static readonly TextKey CreatedBySystem = new("team.apiKeys.createdBySystem", "System");
+
+    /// <summary>Title of the Created by column, shown with <c>ShowCreatedBy</c>.</summary>
+    public static readonly TextKey CreatedBy = new("team.apiKeys.createdBy", "Created by");
 
     /// <summary>Where a scope in the scope tooltip comes from: one of the key's own overrides.</summary>
     public static readonly TextKey ScopeFromOverride = new("team.apiKeys.scopeFromOverride", "override");
@@ -188,8 +194,8 @@ public static class ApiKeyViewText
     public static readonly TextKey[] All =
     [
         NotConfigured, AccessDenied, NoTeamSelected,
-        Name, Key, AccessLevel, Scopes, LastUsed, Never, Tags, Actions, Personal, PersonalHelp, PersonalBadgeHelp,
-        Disabled, DisabledAt, DisabledAtBy, ExpiresSoon, Dates, NoExpiry, CreatedBySystem,
+        Name, Key, AccessLevel, Scopes, LastUsed, Never, Tags, Actions, Personal, PersonalHelp, PersonalBadgeHelp, PersonalBadgeHelpOwner,
+        Disabled, DisabledAt, DisabledAtBy, ExpiresSoon, Dates, NoExpiry, CreatedBySystem, CreatedBy,
         ScopeFromOverride, ScopeFromAccessLevel, ScopeFromRole,
         KeyNamePlaceholder, Roles, ExpiryDate, Create, Created, CreateFailed, RevealTitle, ScopesLater, RolesLater, RolesAndScopesLater,
         Copy, ShowValue, HideValue, AuditLog, EditRolesAndScopes, Lock, Enable, Disable, Refresh, Delete,

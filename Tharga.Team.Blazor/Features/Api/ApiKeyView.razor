@@ -56,7 +56,7 @@ else
                     @if (context.IsPrivate)
                     {
                         <RadzenBadge Text="@_text[ApiKeyViewText.Personal]" BadgeStyle="BadgeStyle.Info" class="rz-ml-2"
-                                     title="@_text[ApiKeyViewText.PersonalBadgeHelp]" />
+                                     title="@ApiKeyRecognition.PersonalBadgeTitle(_text, context.OwnerName)" />
                     }
                     @* A badge rather than the red text used for expiry: disabled is a decision somebody
                        made and can undo, expiry is a date passing. Same colour would conflate them. *@
@@ -95,6 +95,11 @@ else
                     {
                         <RadzenText>@_text[ApiKeyViewText.NoExpiry]</RadzenText>
                     }
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn Title="@_text[ApiKeyViewText.CreatedBy]" Width="150px" Visible="@ShowCreatedBy" SortProperty="@nameof(ApiKeyModel.CreatedBy)" Filterable="false">
+                <Template>
+                    @(string.IsNullOrWhiteSpace(context.CreatedBy) ? _text[ApiKeyViewText.CreatedBySystem] : context.CreatedBy)
                 </Template>
             </RadzenDataGridColumn>
             @* #76: the scope-override *display* column was redundant — overrides already show in the scope (i)
@@ -317,6 +322,9 @@ else
     /// <summary>Shows an Expiry column in the key grid: each key's expiry date, in red once it has passed, or "No expiry". The column sorts on the date. Default false.</summary>
     [Parameter] public bool ShowExpiry { get; set; }
 
+    /// <summary>Shows a Created by column in the key grid: who created each key, or "System" for one the toolkit created. The column sorts on the name. Default false.</summary>
+    [Parameter] public bool ShowCreatedBy { get; set; }
+
     private TextSet _text = TextSet.Empty;
     private bool _apiKeyServiceMissing;
     private IApiKeyManagementService _apiKeyManagementService;
@@ -328,7 +336,6 @@ else
     private IScopeRegistry _scopeRegistry;
     private string[] _allScopeNames = Array.Empty<string>();
     private IReadOnlyDictionary<string, string> _scopeDescriptions = new Dictionary<string, string>();
-    private readonly string _apiKeyMask = "**********";
     // Custom stays on purpose -- a key carrying only its explicit grants is the least-privilege case this
     // surface exists for, which is why the API-key list is not the member list.
     private AccessLevel[] _accessLevels = Tharga.Team.Blazor.Framework.AccessLevelVisibility.ApiKey;
@@ -439,12 +446,15 @@ else
         _keys = keys
             .Select(x =>
             {
+                var masked = ApiKeyRecognition.Masked(x);
                 return new ApiKeyModel
                 {
                     Key = x.Key,
                     Name = x.Name,
                     ApiKey = x.ApiKey,
-                    VisibleKey = _apiKeyMask,
+                    MaskedKey = masked,
+                    VisibleKey = masked,
+                    OwnerName = ApiKeyRecognition.OwnerName(x),
                     AccessLevel = x.AccessLevel ?? AccessLevel.Administrator,
                     Roles = x.Roles,
                     ScopeOverrides = x.ScopeOverrides,
@@ -555,7 +565,7 @@ else
 
     private bool IsKeyVisible(ApiKeyModel context)
     {
-        return !string.IsNullOrEmpty(context.VisibleKey) && context.VisibleKey != _apiKeyMask;
+        return !string.IsNullOrEmpty(context.VisibleKey) && context.VisibleKey != context.MaskedKey;
     }
 
     private void OpenRowMenu(MouseEventArgs args, ApiKeyModel context)
@@ -566,8 +576,8 @@ else
 
         var items = new List<ContextMenuItem>();
         if (hasValue) items.Add(new ContextMenuItem { Text = _text[ApiKeyViewText.Copy], Icon = "content_copy", Value = "copy" });
-        if (hasValue && context.VisibleKey == _apiKeyMask) items.Add(new ContextMenuItem { Text = _text[ApiKeyViewText.ShowValue], Icon = "visibility", Value = "show" });
-        if (hasValue && context.VisibleKey != _apiKeyMask) items.Add(new ContextMenuItem { Text = _text[ApiKeyViewText.HideValue], Icon = "visibility_off", Value = "hide" });
+        if (hasValue && context.VisibleKey == context.MaskedKey) items.Add(new ContextMenuItem { Text = _text[ApiKeyViewText.ShowValue], Icon = "visibility", Value = "show" });
+        if (hasValue && context.VisibleKey != context.MaskedKey) items.Add(new ContextMenuItem { Text = _text[ApiKeyViewText.HideValue], Icon = "visibility_off", Value = "hide" });
         if (ShowAuditLogButton) items.Add(new ContextMenuItem { Text = _text[ApiKeyViewText.AuditLog], Icon = "manage_search", Value = "audit" });
         if (showEdit) items.Add(new ContextMenuItem { Text = _text[ApiKeyViewText.EditRolesAndScopes], Icon = "tune", Value = "edit" });
         if (hasValue) items.Add(new ContextMenuItem { Text = _text[ApiKeyViewText.Lock], Icon = "lock", Value = "lock" });
@@ -589,7 +599,7 @@ else
         switch (action)
         {
             case "show": context.VisibleKey = context.ApiKey; break;
-            case "hide": context.VisibleKey = _apiKeyMask; break;
+            case "hide": context.VisibleKey = context.MaskedKey; break;
             case "copy": await CopyToClipboard(context); break;
             case "audit": await OpenAuditLogAsync(context); break;
             case "edit": await OpenEditAsync(context); break;

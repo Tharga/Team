@@ -41,7 +41,7 @@
                             @if (context.IsPrivate)
                             {
                                 <RadzenBadge Text="@_text[ApiKeyViewText.Personal]" BadgeStyle="BadgeStyle.Info" class="rz-ml-2"
-                                             title="@_text[ApiKeyViewText.PersonalBadgeHelp]" />
+                                             title="@ApiKeyRecognition.PersonalBadgeTitle(_text, context.OwnerName)" />
                             }
                             @* A badge, not the red text used for expiry — disabled is a decision somebody
                                made and can undo, expiry is a date passing. *@
@@ -58,6 +58,11 @@
                             <span title="@GetKeyScopesText(context)">
                                 <RadzenIcon Icon="info" Style="cursor: help;" />
                             </span>
+                        </Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn Title="@_text[ApiKeyViewText.CreatedBy]" Width="150px" Visible="@ShowCreatedBy" SortProperty="@nameof(SystemApiKeyModel.CreatedBy)" Filterable="false">
+                        <Template>
+                            @(string.IsNullOrWhiteSpace(context.CreatedBy) ? _text[ApiKeyViewText.CreatedBySystem] : context.CreatedBy)
                         </Template>
                     </RadzenDataGridColumn>
                     <RadzenDataGridColumn Title="@_text[ApiKeyViewText.LastUsed]" Width="150px" Visible="@ShowLastUsed" SortProperty="@nameof(SystemApiKeyModel.LastUsedAt)" Filterable="false">
@@ -108,7 +113,11 @@
                                             Placeholder="@_text[SystemApiKeyViewText.SelectScopes]"
                                             ItemRender="@(args => args.Disabled = _notGrantable.Contains((string)args.Item))">
                                 <Template>
-                                    <span title="@ScopeTooltip((string)context)">@context</span>
+                                    <span title="@ScopeTooltip((string)context)" data-scope>@context</span>
+                                    @if (_notGrantable.Contains((string)context))
+                                    {
+                                        <span class="rz-text-caption rz-ml-2" data-not-held>@_text[SystemApiKeyViewText.NotHeldMark]</span>
+                                    }
                                 </Template>
                             </RadzenDropDown>
                         </RadzenStack>
@@ -157,6 +166,9 @@
 
     /// <summary>Shows the "Last used" column (tooltip lists Created + Expiry + Created By; a warning icon appears within 60 days of expiry). Default true.</summary>
     [Parameter] public bool ShowLastUsed { get; set; } = true;
+
+    /// <summary>Shows a Created by column in the key grid: who created each key, or "System" for one created without a person. The column sorts on the name. Default false.</summary>
+    [Parameter] public bool ShowCreatedBy { get; set; }
 
     /// <summary>Enables column sorting on the grid (Name + Last used), defaulting to Name ascending. Default true.</summary>
     [Parameter] public bool AllowGridSorting { get; set; } = true;
@@ -210,7 +222,6 @@
     private HashSet<string> _notGrantable = [];
 
     private IReadOnlyDictionary<string, string> _scopeDescriptions = new Dictionary<string, string>();
-    private readonly string _apiKeyMask = "**********";
 
     private string _newName = "";
     private IEnumerable<string> _newScopes = Array.Empty<string>();
@@ -250,20 +261,26 @@
     {
         var keys = await _apiKeyManagementService.GetSystemKeysAsync(PersonalKeyChoice.Listed(Ownership, ShowPrivateKeys)).ToArrayAsync();
         _keys = keys
-            .Select(x => new SystemApiKeyModel
+            .Select(x =>
             {
-                Key = x.Key,
-                Name = x.Name,
-                ApiKey = x.ApiKey,
-                VisibleKey = _apiKeyMask,
-                SystemScopes = x.SystemScopes ?? [],
-                ExpiryDate = x.ExpiryDate,
-                CreatedAt = x.CreatedAt,
-                LastUsedAt = x.LastUsedAt,
-                CreatedBy = x.CreatedBy,
-                OwnerMemberKey = x.OwnerMemberKey,
-                DisabledAt = x.DisabledAt,
-                DisabledBy = x.DisabledBy,
+                var masked = ApiKeyRecognition.Masked(x);
+                return new SystemApiKeyModel
+                {
+                    Key = x.Key,
+                    Name = x.Name,
+                    ApiKey = x.ApiKey,
+                    MaskedKey = masked,
+                    VisibleKey = masked,
+                    OwnerName = ApiKeyRecognition.OwnerName(x),
+                    SystemScopes = x.SystemScopes ?? [],
+                    ExpiryDate = x.ExpiryDate,
+                    CreatedAt = x.CreatedAt,
+                    LastUsedAt = x.LastUsedAt,
+                    CreatedBy = x.CreatedBy,
+                    OwnerMemberKey = x.OwnerMemberKey,
+                    DisabledAt = x.DisabledAt,
+                    DisabledBy = x.DisabledBy,
+                };
             }).ToArray();
 
         StateHasChanged();
@@ -324,9 +341,11 @@
     /// </summary>
     private string WholeKeyRefusal(SystemApiKeyModel context)
     {
-        var missing = SystemGrantRule.Missing(_caller, context.SystemScopes);
+        var missing = MissingScopes(context);
         return missing.Length == 0 ? null : _text.Format(SystemApiKeyViewText.AboveYou, string.Join(", ", missing));
     }
+
+    private string[] MissingScopes(SystemApiKeyModel context) => SystemGrantRule.Missing(_caller, context.SystemScopes);
 
     private string ScopeTooltip(string scope)
     {
@@ -337,12 +356,13 @@
     private void OpenRowMenu(MouseEventArgs args, SystemApiKeyModel context)
     {
         var hasValue = !string.IsNullOrEmpty(context.ApiKey);
-        var mayChange = WholeKeyRefusal(context) == null;
+        var missing = MissingScopes(context);
+        var mayChange = missing.Length == 0;
 
         var items = new List<ContextMenuItem>();
         if (hasValue) items.Add(new ContextMenuItem { Text = _text[ApiKeyViewText.Copy], Icon = "content_copy", Value = "copy" });
-        if (hasValue && context.VisibleKey == _apiKeyMask) items.Add(new ContextMenuItem { Text = _text[ApiKeyViewText.ShowValue], Icon = "visibility", Value = "show" });
-        if (hasValue && context.VisibleKey != _apiKeyMask) items.Add(new ContextMenuItem { Text = _text[ApiKeyViewText.HideValue], Icon = "visibility_off", Value = "hide" });
+        if (hasValue && context.VisibleKey == context.MaskedKey) items.Add(new ContextMenuItem { Text = _text[ApiKeyViewText.ShowValue], Icon = "visibility", Value = "show" });
+        if (hasValue && context.VisibleKey != context.MaskedKey) items.Add(new ContextMenuItem { Text = _text[ApiKeyViewText.HideValue], Icon = "visibility_off", Value = "hide" });
         if (ShowAuditLogButton) items.Add(new ContextMenuItem { Text = _text[ApiKeyViewText.AuditLog], Icon = "manage_search", Value = "audit" });
         if (mayChange)
         {
@@ -353,6 +373,10 @@
                 ? new ContextMenuItem { Text = _text[ApiKeyViewText.Enable], Icon = "play_circle", Value = "enable" }
                 : new ContextMenuItem { Text = _text[ApiKeyViewText.Disable], Icon = "block", IconColor = "var(--rz-danger)", Value = "disable" });
             items.Add(new ContextMenuItem { Text = _text[ApiKeyViewText.Delete], Icon = "delete", IconColor = "var(--rz-danger)", Value = "delete" });
+        }
+        else
+        {
+            items.Add(new ContextMenuItem { Text = _text.Format(SystemApiKeyViewText.NotYoursToChange, string.Join(", ", missing), SystemApiKeyScopes.Oversee), Icon = "info", Disabled = true });
         }
 
         if (items.Count == 0) return;
@@ -369,7 +393,7 @@
         switch (action)
         {
             case "show": context.VisibleKey = context.ApiKey; break;
-            case "hide": context.VisibleKey = _apiKeyMask; break;
+            case "hide": context.VisibleKey = context.MaskedKey; break;
             case "copy": await CopyToClipboard(context); break;
             case "audit": await OpenAuditLogAsync(context); break;
             case "edit-scopes": await EditScopesAsync(context); break;
@@ -384,7 +408,7 @@
 
     private async Task CopyToClipboard(SystemApiKeyModel context)
     {
-        var keyToCopy = context.VisibleKey != _apiKeyMask ? context.VisibleKey : context.ApiKey;
+        var keyToCopy = context.VisibleKey != context.MaskedKey ? context.VisibleKey : context.ApiKey;
         if (!await Js.TryCopyToClipboardAsync(keyToCopy)) return;
 
         NotificationService.Notify(new NotificationMessage
