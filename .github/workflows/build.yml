@@ -100,6 +100,8 @@ env:
   #
   # 4.23: background work can run as a member of a team, through the checked services (Tharga/Team#655). New public API only,
   # nothing to do: IBackgroundMemberScope.RunAsAsync. A host that replaced ITeamPrincipalAccessor to get this can remove it.
+  # Also new public API only, nothing to do: the text key AuditLogViewText.NoEntries (team.auditLogView.noEntries), the audit
+  # log's empty text, which was Radzen's untranslated default (Tharga/Team#665).
   MAJOR_MINOR: '4.23'
 
 permissions:

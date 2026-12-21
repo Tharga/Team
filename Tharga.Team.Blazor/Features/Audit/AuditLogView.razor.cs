@@ -75,6 +75,10 @@ public partial class AuditLogView : ComponentBase
     private int _pageSize = 8;
     private RadzenDataGrid<AuditEntry> _grid;
     private bool _initialLoadDone;
+    private bool _logLoading = true;
+    private bool _logAnswered;
+    private bool _chartsLoading;
+    private bool _chartsStale = true;
 
     // Caller name resolution
     internal Dictionary<string, string> _callerNameCache = new(StringComparer.OrdinalIgnoreCase);
@@ -335,6 +339,7 @@ public partial class AuditLogView : ComponentBase
 
     private async Task OnFilterChanged()
     {
+        _chartsStale = true;
         if (_grid != null)
         {
             _grid.Reset();
@@ -344,6 +349,7 @@ public partial class AuditLogView : ComponentBase
 
     private async Task OnLoadData(LoadDataArgs args)
     {
+        _logLoading = true;
         try
         {
             var query = BuildQuery(args.Skip ?? 0, args.Top ?? _pageSize, args.OrderBy, args.Filters);
@@ -372,11 +378,16 @@ public partial class AuditLogView : ComponentBase
         {
             NotificationService.Notify(NotificationSeverity.Error, _text[AuditLogViewText.NotifyQueryFailed], ex.Message);
         }
+        finally
+        {
+            _logLoading = false;
+            _logAnswered = true;
+        }
     }
 
     private async Task OnTabChange(int tabIndex)
     {
-        if (tabIndex > 0 && !_chartEntries.Any())
+        if (tabIndex > 0 && (_chartsStale || !_chartEntries.Any()))
         {
             await LoadChartDataAsync();
         }
@@ -507,14 +518,20 @@ public partial class AuditLogView : ComponentBase
 
     private async Task LoadChartDataAsync()
     {
+        _chartsLoading = true;
         try
         {
             var result = await QueryAsync(BuildQuery(take: ChartQueryLimit));
             _chartEntries = result.Items;
+            _chartsStale = false;
         }
         catch (Exception ex)
         {
             NotificationService.Notify(NotificationSeverity.Error, _text[AuditLogViewText.NotifyChartDataFailed], ex.Message);
+        }
+        finally
+        {
+            _chartsLoading = false;
         }
     }
 

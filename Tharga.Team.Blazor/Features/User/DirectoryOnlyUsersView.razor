@@ -20,7 +20,11 @@
     }
 </RadzenStack>
 
-@if (_loadedOnce || _loading)
+@if (_loading && _users.Count == 0)
+{
+    <Loading />
+}
+else if (_loadedOnce || _loading)
 {
     <RadzenDataGrid Data="@_users" TItem="DirectoryUser" AllowSorting="true" AllowPaging="true" PageSize="10"
                     ShowPagingSummary="true" PagingSummaryFormat="@_text[DirectoryOnlyUsersViewText.PagingSummary]">
