@@ -45,6 +45,13 @@ public interface IApiKey
     string CreatedByMemberKey => null;
 
     /// <summary>
+    /// The last characters of the key's value, kept when the key is created or recycled, so a person can recognise the key once its value is hidden or
+    /// locked. Null for a key created before hints were kept, until it is recycled: only a hash of the value is stored, so no hint can be worked out later.
+    /// </summary>
+    /// <remarks>A default member, so a host's own key type still compiles and keeps no hint (Tharga/Team#662).</remarks>
+    string KeyHint => null;
+
+    /// <summary>
     /// System-set key-value tags on this API key. A list (not a map), so a key may repeat.
     /// Set only at creation via the service; immutable thereafter and not editable from the UI.
     /// Each tag is surfaced as a <c>tag.{Key}</c> claim on the authenticated principal.

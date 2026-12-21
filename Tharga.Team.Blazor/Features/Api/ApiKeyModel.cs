@@ -8,6 +8,9 @@ public record ApiKeyModel
     public required string Name { get; init; }
     public required string ApiKey { get; init; }
     public string VisibleKey { get; set; }
+
+    /// <summary>The key as the list shows it while its value is hidden: the end of its value when that is known (Tharga/Team#662).</summary>
+    public string MaskedKey { get; init; }
     public AccessLevel AccessLevel { get; init; }
     public string[] Roles { get; init; }
     public string[] ScopeOverrides { get; init; }
@@ -16,6 +19,9 @@ public record ApiKeyModel
     public string CreatedBy { get; init; }
     public string OwnerMemberKey { get; init; }
     public bool IsPrivate => !string.IsNullOrEmpty(OwnerMemberKey);
+
+    /// <summary>The name of the owner of a personal key, when it is known; null for a shared key (Tharga/Team#662).</summary>
+    public string OwnerName { get; init; }
     public DateTime? LastUsedAt { get; init; }
     public IReadOnlyList<Tag> Tags { get; init; } = Array.Empty<Tag>();
     public bool IsExpired => ExpiryDate.HasValue && ExpiryDate < DateTime.UtcNow;
