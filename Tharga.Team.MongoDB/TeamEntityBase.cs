@@ -34,6 +34,9 @@ public abstract record TeamEntityBase<TTeamMemberModel> : EntityBase, ITeam<TTea
     [BsonRepresentation(BsonType.String)]
     public AccessLevel? ConsentAccessLevel { get; init; }
 
+    [BsonIgnoreIfNull]
+    public string[] ConsentedTenantRoles { get; init; }
+
     /// <summary>Set while the consent is temporary. See <see cref="ITeam.TemporaryConsent"/>.</summary>
     [BsonIgnoreIfNull]
     public TemporaryConsentEntity TemporaryConsent { get; init; }

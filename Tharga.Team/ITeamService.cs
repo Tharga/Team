@@ -236,7 +236,12 @@ public interface ITeamService
     /// scope can be granted and it has not been.
     /// </remarks>
     Task<AddMemberResult> AddUserAsMemberAsync(string teamKey, string userKey, AccessLevel accessLevel, string[] tenantRoles = null);
+
+    /// <inheritdoc cref="ITeamManagementService.SetTeamConsentAsync(string, string[], AccessLevel?)"/>
     Task SetTeamConsentAsync(string teamKey, string[] consentedRoles, AccessLevel? accessLevel = null);
+
+    /// <inheritdoc cref="ITeamManagementService.SetTeamConsentAsync(string, string[], AccessLevel?, string[])"/>
+    Task SetTeamConsentAsync(string teamKey, string[] consentedRoles, AccessLevel? accessLevel, string[] consentedTenantRoles);
 
     /// <summary>
     /// Asks for access to a team the caller is not a member of, at <paramref name="accessLevel"/> for

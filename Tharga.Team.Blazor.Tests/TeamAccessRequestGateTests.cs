@@ -120,6 +120,24 @@ public class TeamAccessRequestGateTests
         Assert.EndsWith(", then Viewer.", notice);
     }
 
+    /// <summary>"Then Custom" would say nothing: what Custom grants is the roles.</summary>
+    [Fact]
+    public void TheTemporaryConsentNotice_NamesTheTenantRolesItReturnsTo()
+    {
+        var now = new DateTime(2026, 9, 14, 12, 0, 0, DateTimeKind.Utc);
+        var team = new ConsentTeam
+        {
+            ConsentedRoles = ["Developer"],
+            ConsentAccessLevel = AccessLevel.Administrator,
+            TemporaryConsent = new TemporaryConsent
+            {
+                ExpiresAt = now.AddHours(2), PreviousConsentedRoles = ["Developer"], PreviousConsentAccessLevel = AccessLevel.Custom, PreviousConsentedTenantRoles = ["Support", "Reader"]
+            }
+        };
+
+        Assert.EndsWith(", then Custom (Support, Reader).", TeamAccessRequestGate.TemporaryConsentNotice(team, AccessLevel.Viewer, now, Text));
+    }
+
     [Fact]
     public void TheTemporaryConsentNotice_SaysNoAccess_WhenNothingCameBefore()
     {

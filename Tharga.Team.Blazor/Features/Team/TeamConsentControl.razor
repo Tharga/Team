@@ -17,8 +17,13 @@
                         Data="@ViewContext.ConsentLevels"
                         AllowClear="true"
                         Placeholder="@ViewContext.Text[TeamComponentText.NoAccess]"
-                        Change="@(async args => await SetConsentAsync((AccessLevel?)args))"
+                        Change="@(async args => await SetConsentAsync((AccessLevel?)args, TenantRoles))"
                         Style="width: 100%;" />
+        @if (ViewContext.ConsentOf(Team) is { } level && (ViewContext.ShowConsentTenantRoles || TenantRoles.Length > 0))
+        {
+            <RadzenLabel Text="@ViewContext.Text[TeamComponentText.ConsentTenantRoles]" Style="font-size: 0.85em; opacity: 0.75;" />
+            <RoleEditor Roles="@ViewContext.GetVisibleRoles(Team.Key)" Selected="@TenantRoles" SelectedChanged="@(roles => SetConsentAsync(level, roles))" Style="width: 100%;" />
+        }
     </RadzenStack>
 }
 else if (ViewContext != null && Team != null && ViewContext.CanSeeConsent)
@@ -34,6 +39,11 @@ else if (ViewContext != null && Team != null && ViewContext.CanSeeConsent)
                         ReadOnly="true"
                         Placeholder="@ViewContext.Text[TeamComponentText.NoAccess]"
                         Style="width: 100%;" />
+        @if (TenantRoles.Length > 0)
+        {
+            <RadzenLabel Text="@ViewContext.Text[TeamComponentText.ConsentTenantRoles]" Style="font-size: 0.85em; opacity: 0.75;" />
+            <RadzenText TextStyle="TextStyle.Body2">@string.Join(", ", TenantRoles)</RadzenText>
+        }
     </RadzenStack>
 }
 
@@ -52,10 +62,13 @@ else if (ViewContext != null && Team != null && ViewContext.CanSeeConsent)
 
     private string ConsentLabel => ViewContext.Text.Format(TeamComponentText.ConsentAccessFor, string.Join(", ", ViewContext.ConsentRoles));
 
-    private async Task SetConsentAsync(AccessLevel? level)
+    private string[] TenantRoles => ViewContext.ConsentedTenantRolesOf(Team);
+
+    private async Task SetConsentAsync(AccessLevel? level, string[] tenantRoles)
     {
-        var roles = level.HasValue ? ViewContext.ConsentRoles : Array.Empty<string>();
-        await TeamManagementService.SetTeamConsentAsync(Team.Key, roles, level);
+        if (level.HasValue) await TeamManagementService.SetTeamConsentAsync(Team.Key, ViewContext.ConsentRoles, level, tenantRoles);
+        else await TeamManagementService.SetTeamConsentAsync(Team.Key, [], null, []);
+
         await Changed.InvokeAsync();
     }
 }

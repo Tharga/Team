@@ -372,6 +372,7 @@ else
     private string _loadedFor;
     private string _editingMemberKey;
     private string _editingMemberName;
+    private IReadOnlySet<string> _shareableInvitations = new HashSet<string>();
 
     protected override async Task OnParametersSetAsync()
     {
@@ -380,6 +381,7 @@ else
             _standalone = false;
             _team = Team;
             _ctx = ViewContext;
+            await FindShareableInvitationsAsync();
             _loaded = true;
             return;
         }
@@ -404,7 +406,18 @@ else
         _team = key == null ? null : teams.FirstOrDefault(x => x.Key == key);
 
         await _ctx.RefreshTeamsAsync(ServiceProvider, _team == null ? [] : [_team]);
+        await FindShareableInvitationsAsync();
         _loaded = true;
+    }
+
+    private async Task FindShareableInvitationsAsync()
+    {
+        var shareable = new HashSet<string>();
+        foreach (var member in _team?.Members ?? [])
+        {
+            if (await _ctx.CanShareInvitationAsync(_team, member)) shareable.Add(member.Invitation.InviteKey);
+        }
+        _shareableInvitations = shareable;
     }
 
     private Task NotifyChangedAsync() => Changed.HasDelegate ? Changed.InvokeAsync() : ReloadAsync();
@@ -598,7 +611,7 @@ else
     {
         var text = _ctx.Text;
         var actions = new List<(string, string, string)>();
-        if (_ctx.CanManageMembersOn(_team) && member.Invitation != null) actions.Add((MemberActionValues.CopyInvite, text[TeamComponentText.ActionCopyInviteLink], "link"));
+        if (member.Invitation != null && _shareableInvitations.Contains(member.Invitation.InviteKey)) actions.Add((MemberActionValues.CopyInvite, text[TeamComponentText.ActionCopyInviteLink], "link"));
         if (ShowAuditLogButton && _ctx.CanReadMemberAudit(_team)) actions.Add((MemberActionValues.MemberAudit, text[TeamComponentText.ActionAuditLog], "manage_search"));
         if (ShowAuditLogButton && _ctx.CanReadMemberAudit(_team)) actions.Add((MemberActionValues.MemberAuditSubject, text[TeamComponentText.ActionAuditSubject], "manage_search"));
         if (_ctx.CanManageMembersOn(_team) && !_ctx.IsCurrentUser(member.Key) && member.AccessLevel != AccessLevel.Owner)
@@ -768,7 +781,7 @@ else
     private async Task CopyInvitationLink(string userKey)
     {
         var member = _team.Members.PickOneOrDefault(x => x.Key == userKey, Logger, _team.Key, userKey);
-        if (member?.Invitation == null) return;
+        if (!await _ctx.CanShareInvitationAsync(_team, member)) return;
 
         var link = TeamInviteLink.Build(NavigationManager.BaseUri, BlazorOptions.Value.InvitePath, member.Invitation.InviteKey);
 

@@ -35,8 +35,11 @@ public class ScopeViewRoleSelectorTests : BunitContext
 
     private static string Labelled(string role) => $"Label {role}";
 
-    /// <summary>Ada is a user of Acme; each role grants one scope of its own, which her level does not.</summary>
-    private void Setup(string[] roles, string[] held = null)
+    /// <summary>
+    /// Ada is a user of Acme; each role grants one scope of its own, which her level does not. With <paramref name="consented"/>
+    /// she is no member, and Acme consents to those roles; <paramref name="entered"/> says whether she is let in by it.
+    /// </summary>
+    private void Setup(string[] roles, string[] held = null, string[] consented = null, bool entered = true)
     {
         var roleRegistry = new TenantRoleRegistry();
         var scopeRegistry = new ScopeRegistry();
@@ -48,7 +51,8 @@ public class ScopeViewRoleSelectorTests : BunitContext
         scopeRegistry.SetRoleRegistry(roleRegistry);
 
         var state = new Mock<ITeamStateService>();
-        state.Setup(x => x.GetSelectedTeamAsync()).ReturnsAsync(Mock.Of<ITeam>(t => t.Key == Acme && t.Name == "Acme"));
+        state.Setup(x => x.GetSelectedTeamAsync()).ReturnsAsync(Mock.Of<ITeam>(t => t.Key == Acme && t.Name == "Acme"
+            && t.ConsentedRoles == new[] { "Developer" } && t.ConsentedTenantRoles == consented));
         var users = new Mock<IUserService>();
         users.Setup(x => x.GetCurrentUserAsync(It.IsAny<ClaimsPrincipal>())).ReturnsAsync(Mock.Of<IUser>(u => u.Key == Ada));
         var member = new Mock<ITeamMember>();
@@ -57,10 +61,11 @@ public class ScopeViewRoleSelectorTests : BunitContext
         member.Setup(x => x.TenantRoles).Returns(held ?? []);
         member.Setup(x => x.ScopeOverrides).Returns([]);
         var management = new Mock<ITeamManagementService>();
-        management.Setup(x => x.GetTeamMemberAsync(Acme, Ada)).ReturnsAsync(member.Object);
+        management.Setup(x => x.GetTeamMemberAsync(Acme, Ada)).ReturnsAsync(consented == null ? member.Object : null);
 
-        var principal = new ClaimsPrincipal(new ClaimsIdentity(
-            [new Claim(ClaimTypes.NameIdentifier, Ada), new Claim(TeamClaimTypes.AccessLevel, nameof(AccessLevel.User))], "Test"));
+        var claims = new List<Claim> { new(ClaimTypes.NameIdentifier, Ada), new(TeamClaimTypes.AccessLevel, nameof(AccessLevel.User)) };
+        if (consented != null && entered) claims.Add(new Claim(TeamClaimTypes.TeamKey, Acme));
+        var principal = new ClaimsPrincipal(new ClaimsIdentity(claims, "Test"));
 
         Services.AddSingleton<IScopeRegistry>(scopeRegistry);
         Services.AddSingleton<ITenantRoleRegistry>(roleRegistry);
@@ -233,6 +238,26 @@ public class ScopeViewRoleSelectorTests : BunitContext
 
         Assert.Equal(["role-03", "role-07"], Assert.Single(RoleDropDowns(cut)).Instance.Value);
         Assert.True(GrantedBy(cut, "role-03"));
+    }
+
+    /// <summary>Without them the page would tell somebody let in by consent that they lack scopes they hold (Tharga/Team#673).</summary>
+    [Fact]
+    public void TheRolesATeamConsentsTo_ArePreselected_ForSomebodyLetInByIt()
+    {
+        Setup(Roles(12), consented: ["role-03", "role-07"]);
+
+        var cut = RenderView();
+
+        Assert.Equal(["role-03", "role-07"], Assert.Single(RoleDropDowns(cut)).Instance.Value);
+        Assert.True(GrantedBy(cut, "role-03"));
+    }
+
+    [Fact]
+    public void TheRolesATeamConsentsTo_AreNotPreselected_ForSomebodyItDoesNotLetIn()
+    {
+        Setup(Roles(12), consented: ["role-03"], entered: false);
+
+        Assert.False(GrantedBy(RenderView(), "role-03"));
     }
 
     [Fact]

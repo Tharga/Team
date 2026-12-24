@@ -43,9 +43,6 @@ public class TeamGrantSingleEnforcementTests
         ["ITenantRoleService"] =
             "The interface's default for the overload with a kind, which forwards to the one without, so a host's own " +
             "implementation keeps compiling (Tharga/Team#412).",
-        ["TeamContextResolver"] =
-            "The API-key consent path. A key holds no roles, so consent for a key is the team's level " +
-            "rather than a role match; that is a different rule, documented on the type, not a copy of this one.",
         ["ApiKeyAuthenticationHandler"] =
             "Builds claims for an API key, whose access level and roles come from the key record rather " +
             "than from membership or consent."

@@ -187,7 +187,24 @@ internal class TestTeamService : TeamServiceBase
         return Task.CompletedTask;
     }
 
-    protected override Task SetTeamConsentInternalAsync(string teamKey, string[] consentedRoles, AccessLevel? accessLevel) => Task.CompletedTask;
+    /// <summary>Stands in for a host store that never overrode the consent hook taking tenant roles.</summary>
+    public bool SimulateNoConsentTenantRolesHook { get; init; }
+
+    protected override Task SetTeamConsentInternalAsync(string teamKey, string[] consentedRoles, AccessLevel? accessLevel)
+        => StoreConsent(teamKey, consentedRoles, accessLevel, null);
+
+    protected override Task SetTeamConsentInternalAsync(string teamKey, string[] consentedRoles, AccessLevel? accessLevel, string[] consentedTenantRoles)
+        => SimulateNoConsentTenantRolesHook
+            ? base.SetTeamConsentInternalAsync(teamKey, consentedRoles, accessLevel, consentedTenantRoles)
+            : StoreConsent(teamKey, consentedRoles, accessLevel, consentedTenantRoles);
+
+    private Task StoreConsent(string teamKey, string[] consentedRoles, AccessLevel? accessLevel, string[] consentedTenantRoles)
+    {
+        if (_teams.TryGetValue(teamKey, out var team))
+            _teams[teamKey] = team with { ConsentedRoles = consentedRoles, ConsentAccessLevel = accessLevel, ConsentedTenantRoles = consentedTenantRoles, TemporaryConsent = null };
+        return Task.CompletedTask;
+    }
+
     protected override IAsyncEnumerable<ITeam> GetConsentedTeamsInternalAsync(string[] userRoles) => AsyncEnumerable.Empty<ITeam>();
 
     protected override Task SetTeamCustomRolesInternalAsync(string teamKey, IReadOnlyList<TenantRoleDefinition> customRoles)
@@ -288,7 +305,7 @@ internal class TestTeamService : TeamServiceBase
         if (!UpdatePending(teamKey, requestId, x => x with { Status = TeamAccessRequestStatus.Approved, DecidedBy = decidedBy, DecidedAt = decidedAt, GrantedUntil = grantedUntil }))
             return Task.FromResult(false);
 
-        _teams[teamKey] = _teams[teamKey] with { ConsentedRoles = consentedRoles, ConsentAccessLevel = accessLevel, TemporaryConsent = temporaryConsent };
+        _teams[teamKey] = _teams[teamKey] with { ConsentedRoles = consentedRoles, ConsentAccessLevel = accessLevel, ConsentedTenantRoles = null, TemporaryConsent = temporaryConsent };
         return Task.FromResult(true);
     }
 
@@ -320,6 +337,7 @@ internal record TestTeam : ITeam<TestMember>
     public string Icon { get; init; }
     public string[] ConsentedRoles { get; init; }
     public AccessLevel? ConsentAccessLevel { get; init; }
+    public string[] ConsentedTenantRoles { get; init; }
     public IReadOnlyList<TenantRoleDefinition> CustomRoles { get; init; }
     public TestMember[] Members { get; init; } = [];
     public TemporaryConsent TemporaryConsent { get; init; }

@@ -2111,7 +2111,10 @@ out what they hold themselves on that team, and holders of `apikeys:oversee` are
 | Create a key; set a key's roles or scope overrides | What the key would hold (level, roles and overrides, composed the way its claims are) must be a subset of the caller's scopes on that team |
 | Invite a member; change a member's level, roles or scope overrides | The same subset rule. Nobody below Administrator grants the Administrator or Owner level |
 | Refresh, lock, disable, delete or re-scope a key; suspend, remove or change a member | Refused when the target holds more than the caller. Refreshing a key would otherwise hand over its secret |
+| Invite an address that already has an invitation; extend an invitation; copy or be mailed its link in the UI | Refused, or not offered, when that invitation gives more than the caller holds: whoever has the link joins with all of it (since 4.24, Tharga/Team#673) |
 | Change **your own** level, roles or overrides through `member:manage` | Refused for everyone below Owner |
+| Consent to a level or to tenant roles; approve an access request | What the consent opens must be a subset of the caller's scopes on that team, and nobody below Administrator consents to the Administrator level (since 4.24, Tharga/Team#673). What the same roles already have for good may stay, and taking consent away is never refused |
+| Add a scope to a custom role | Refused for a scope the caller does not hold. Scopes the role already has may stay (since 4.24, Tharga/Team#673) |
 | Create a key at the Owner level | Refused for everyone. A key is not a person; ownership moves by transfer |
 | Adding a scope override that is not a registered scope | Refused for everyone, Administrators included |
 
@@ -2129,6 +2132,11 @@ A refusal says which scopes the caller lacks, for example *"This would grant sco
 orders:approve. You can only grant what you hold."* The level pickers in `ApiKeyView` and the invite dialog
 offer only the levels the caller may hand out; the services refuse regardless of what a UI offers, so a custom
 UI or a REST call cannot get around it.
+
+**Why consent and custom roles follow the rule too.** Somebody who holds `team:manage` without the team's content
+could otherwise write a content scope into the role they came in with, or make a key or a member holding
+`team:manage` and have it consent to everything. The team page has always offered the consent picker to
+administrators only, so there it changes nothing.
 
 **Behavior change for hosts.** If you handed `member:manage` or `apikey:manage` to a level below
 Administrator, or to a role or an override, and relied on those holders raising others (or themselves) past
@@ -3071,7 +3079,9 @@ Team mutations are enforced in the **service layer** (`AuthorizationTeamServiceD
 | Delete | (**Owner** of the team **and** `AllowTeamCreation`) **or** `teams:delete`. From 3.20.3 `team:manage` alone no longer suffices — see [below](#deleting-a-team-is-an-owner-act) |
 | Restore | Same as Delete — restoring undoes it and is strictly less destructive |
 | Purge | `teams:purge` **only**. No team-level or `AllowTeamCreation` path: destroying a team's data is not something a tenant should reach by holding `team:manage` |
-| Rename / Consent | `team:manage` on the team |
+| Rename | `team:manage` on the team |
+| Consent | `team:manage` held as a member of the team or by its own key, and [nothing beyond what the caller holds](#consent-cross-team-access) |
+| Custom roles | `team:manage` on the team, or the scope set as `DynamicRoleManageScope`, adding no scope the caller does not hold |
 | Member invite/remove/role/overrides/display-name | `member:manage` on the team |
 | Leave | **No scope.** The operation names no user but the caller |
 | Transfer ownership | Owner only |
@@ -3427,7 +3437,7 @@ builder.AddThargaTeam(o =>
 ```
 
 - **Per-team storage** — custom roles are stored on the team document and edited via `ITeamManagementService.SetTeamCustomRolesAsync`, which requires **`team:manage`** on the team by default; set `o.DynamicRoleManageScope` to require a different scope (e.g. **`access:manage`**) instead, honoured by both the service layer and `TenantRoleManager`. Assigning a role to a member is still a **`member:manage`** operation.
-- **No privilege escalation** — the manager only offers scopes registered via `o.ConfigureScopes`, and the server rejects any unregistered scope, duplicate names, or names that collide with a code role.
+- **No privilege escalation** — the manager only offers scopes registered via `o.ConfigureScopes`, and the server rejects any unregistered scope, duplicate names, or names that collide with a code role. Below Administrator, a caller can add only scopes they hold themselves to a role (since 4.24, Tharga/Team#673).
 - **Resolved like code roles** — when enabled, a member assigned a custom role receives that role's scopes as claims (server, WASM, and API-key paths), and custom roles appear alongside code roles in the role pickers of `<TeamComponent>` (honouring the visibility provider above) and `<ApiKeyView ShowRoles="true">`, so a custom role can be assigned to a team API key.
 - **Cached** — enabling dynamic roles puts a team's custom roles on the claims path, which runs on every authenticating request. They are cached through `ITeamCache`; `SetTeamCustomRolesAsync` drops the entry, so editing through the service layer or `<TenantRoleManager />` takes effect immediately. A host that writes custom roles **straight to its own store**, around `SetTeamCustomRolesAsync`, keeps serving the previous roles. **If you run more than one instance, read "Claims-path caching" below** — the built-in cache is process-local.
 - **Off by default** — `EnableDynamicRoles = false` leaves behaviour unchanged (code roles only).
@@ -3682,6 +3692,53 @@ o.Blazor.Consent.AccessLevel = AccessLevel.Viewer; // default level when the con
 
 The team admin picks the access level when consenting (Viewer/User/Administrator); a consented user gains that team's scopes at that level. The granted level is `team.ConsentAccessLevel ?? Consent.AccessLevel`.
 
+#### Consent to tenant roles, for access narrower than a level
+
+*Added in 4.24 (Tharga/Team#673).* A level is often too much or too little: support staff who should change a team's
+configuration, manage its members and create API keys must not read its content, and Administrator holds everything. A
+consent can therefore carry **tenant roles** beside its level. The consented caller gets the scopes of the level **plus**
+those of the roles, and with `AccessLevel.Custom`, which has no scopes of its own, exactly those of the roles.
+
+```csharp
+o.ConfigureTenantRoles = roles => roles.Register("Helpdesk",
+    [TeamScopes.Read, TeamScopes.Manage, TeamScopes.MemberManage, ApiKeyScopes.Manage]);
+
+o.Blazor.Consent.Roles = ["Support"];
+o.Blazor.Consent.ShowToggle = true;
+o.Blazor.Consent.ShowTenantRoles = true;   // offer the roles, and Custom, in the consent picker
+```
+
+```csharp
+await teams.SetTeamConsentAsync(teamKey, ["Support"], AccessLevel.Custom, ["Helpdesk"]);   // ITeamManagementService
+```
+
+- **Which roles.** Roles registered in code and the team's own custom ones. One that does not exist is refused. A custom
+  role deleted later grants nothing, and does not stand in the way of the next change.
+- **One rule on every surface.** People in Blazor, REST and MCP, and system API keys naming the team, get the same access.
+- **Put `team:read` in the role**, as above, or its holder cannot open the team's page.
+- **`SetTeamConsentAsync` without tenant roles removes them**, so code written before they existed leaves no access
+  behind. Consent that is taken away takes them with it.
+- **An approved access request replaces them** while it lasts, as it does the level, and they are back afterwards.
+- **`ShowTenantRoles` only decides what is offered.** A consent that has roles always shows them.
+- **Your own store.** A service deriving from `TeamServiceBase` overrides the `SetTeamConsentInternalAsync` that takes tenant
+  roles, and clears `ConsentedTenantRoles` in the other one and in `ApproveAccessRequestAsync`. Until then a consent with
+  tenant roles is refused with a `NotSupportedException`. `Tharga.Team.MongoDB` does all of it.
+
+**What consented staff can and cannot hand out.** Nobody below Administrator [grants more than they
+hold](#granting-is-limited-to-what-the-granter-holds), and that includes access through consent. Holders of the role above can:
+
+- change the team's settings and its custom roles, adding only scopes they hold;
+- create API keys carrying only scopes they hold;
+- invite, change, suspend and remove members who have no more access than they do.
+
+A member who can read content they cannot is out of their reach, and so is every Administrator and every invitation that
+gives more than they hold. Otherwise they could join with an account of their own and read the content with it. The
+invite dialog offers the levels User and Viewer, not Custom, so where those levels can read content, an invitation from
+such staff is refused. What they create belongs to the team: a key or a member they
+made stays when the consent is taken away, so look through both when you end the arrangement.
+
+#### Changing consent in the UI
+
 When `ShowToggle` is on, an administrator of the **selected** team can change the consent from its card,
 under the label *Consent access for Developer* (naming the configured roles). Callers consent concerns — a
 holder of a consent role, or of `teams:read` — see the same label with a **read-only** picker on every
@@ -3704,7 +3761,7 @@ ConsentInForce TeamConsent.Resolve(ITeam team, DateTime utcNow);
 It returns the stored consent while unexpired and the **previous** consent afterwards. Expiry therefore
 needs no background job — it takes effect at the next claims issuance or revalidation, bounded by
 `ClaimRevalidation.Interval` like every other access change. An architecture test fails the build if
-anything reads `ConsentAccessLevel` or `ConsentedRoles` directly instead. A manager setting consent by hand
+anything reads `ConsentAccessLevel`, `ConsentedRoles` or `ConsentedTenantRoles` directly instead. A manager setting consent by hand
 clears any expiry, making the consent standing.
 
 Time-bound consent is what an approved **access request** grants — see
@@ -4410,7 +4467,7 @@ before/after pairs are captured where the previous value is needed to read the e
 | Change role | `member.key`, `member.accesslevel.old`, `member.accesslevel.new` |
 | Set tenant roles / scope overrides | `member.key`, `member.tenantroles` / `member.scopeoverrides` |
 | Set display name | `member.key`, `member.name.old`, `member.name.new` (`""` = cleared override) |
-| Set consent | `consent.accesslevel.old`, `consent.accesslevel.new` (`"none"` = cleared), `consent.roles` |
+| Set consent | `consent.accesslevel.old`, `consent.accesslevel.new` (`"none"` = cleared), `consent.roles`, `consent.tenantroles` (`"none"` = taken away, absent when there were and are none) |
 | Set custom roles | `customroles.names` |
 | Transfer ownership | `team.newowner.key` |
 

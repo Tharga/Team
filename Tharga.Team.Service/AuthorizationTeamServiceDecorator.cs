@@ -9,10 +9,10 @@ namespace Tharga.Team.Service;
 /// <list type="bullet">
 /// <item>Create — authenticated AND <c>AllowTeamCreation</c> (no scope; self-service).</item>
 /// <item>Delete — (<b>Owner</b> of the team AND <c>AllowTeamCreation</c>) OR <c>teams:delete</c> (system).</item>
-/// <item>Rename — <c>team:manage</c> on the team. Consent — <c>team:manage</c> held as a member or team key, never through consent.</item>
+/// <item>Rename — <c>team:manage</c> on the team. Consent — <c>team:manage</c> held as a member or team key, never through consent, and nothing beyond what the caller holds.</item>
 /// <item>Request team access — the caller holds a configured consent role. Cancel — passed through (the requester is checked by the inner service).</item>
-/// <item>Approve / deny team access — <c>team:manage</c> held as a member or team key; approval may consent only configured roles.</item>
-/// <item>Custom-role CRUD — the configurable custom-role manage scope on the team (default <c>team:manage</c>).</item>
+/// <item>Approve / deny team access — <c>team:manage</c> held as a member or team key; approval may consent only configured roles, and nothing beyond what the caller holds.</item>
+/// <item>Custom-role CRUD — the configurable custom-role manage scope on the team (default <c>team:manage</c>), adding no scope the caller does not hold.</item>
 /// <item>Member invite/remove/role/scope-overrides/display-name — <c>member:manage</c> on the team.</item>
 /// <item>Leave — no scope; the operation names no user but the caller. See <see cref="LeaveTeamAsync"/>.</item>
 /// <item>Remove user from all teams — <c>users:manage</c> (system; backs user deletion).</item>
@@ -33,10 +33,12 @@ public sealed class AuthorizationTeamServiceDecorator : ITeamService
     private readonly string _customRoleManageScope;
     private readonly ConsentOptions _consent;
     private readonly GrantCeiling _ceiling;
+    private readonly ITenantRoleService _tenantRoleService;
 
     public AuthorizationTeamServiceDecorator(ITeamService inner, TeamAuthorizer authorizer, TeamLifecycleOptions lifecycle, IScopeRegistry scopeRegistry = null, ITenantRoleRegistry tenantRoleRegistry = null, string customRoleManageScope = null, TeamPurgeCascade purgeCascade = null, ConsentOptions consentOptions = null, TeamMemberRemovalCascade memberRemovalCascade = null, ITenantRoleService tenantRoleService = null)
     {
         _ceiling = new GrantCeiling(scopeRegistry, tenantRoleService);
+        _tenantRoleService = tenantRoleService;
         _memberRemovalCascade = memberRemovalCascade;
         _consent = consentOptions ?? new ConsentOptions();
         _inner = inner;
@@ -243,7 +245,8 @@ public sealed class AuthorizationTeamServiceDecorator : ITeamService
 
     /// <remarks>
     /// <c>team:manage</c> held directly, for the reason consent changes require it: approving sets the team's consent.
-    /// The roles must be configured consent roles, so an approval cannot consent a role the host never offered.
+    /// The roles must be configured consent roles, so an approval cannot consent a role the host never offered, and the
+    /// level asked for is limited like any other consent.
     /// </remarks>
     public async Task ApproveTeamAccessRequestAsync(string teamKey, string requestId, string[] consentedRoles)
     {
@@ -254,6 +257,10 @@ public sealed class AuthorizationTeamServiceDecorator : ITeamService
         if (unoffered.Length > 0)
             throw new UnauthorizedAccessException(
                 $"Approving access to team '{teamKey}' may consent only the configured consent roles; not: {string.Join(", ", unoffered)}.");
+
+        var team = await _inner.GetTeamByKeyAsync(teamKey);
+        if (team?.AccessRequests?.FirstOrDefault(x => x.Id == requestId) is { } request)
+            await EnsureCanConsentAsync(team, teamKey, consentedRoles, request.AccessLevel, []);
 
         await _inner.ApproveTeamAccessRequestAsync(teamKey, requestId, consentedRoles);
     }
@@ -272,13 +279,23 @@ public sealed class AuthorizationTeamServiceDecorator : ITeamService
     public async Task SetTeamConsentAsync(string teamKey, string[] consentedRoles, AccessLevel? accessLevel = null)
     {
         await RequireDirectTeamScopeAsync(TeamScopes.Manage, teamKey, nameof(SetTeamConsentAsync));
+        await EnsureCanConsentAsync(await _inner.GetTeamByKeyAsync(teamKey), teamKey, consentedRoles, accessLevel, []);
         await _inner.SetTeamConsentAsync(teamKey, consentedRoles, accessLevel);
+    }
+
+    /// <remarks>As the overload without tenant roles, and each role added must exist.</remarks>
+    public async Task SetTeamConsentAsync(string teamKey, string[] consentedRoles, AccessLevel? accessLevel, string[] consentedTenantRoles)
+    {
+        await RequireDirectTeamScopeAsync(TeamScopes.Manage, teamKey, nameof(SetTeamConsentAsync));
+        await EnsureCanConsentAsync(await _inner.GetTeamByKeyAsync(teamKey), teamKey, consentedRoles, accessLevel, consentedTenantRoles ?? []);
+        await _inner.SetTeamConsentAsync(teamKey, consentedRoles, accessLevel, consentedTenantRoles);
     }
 
     public async Task SetTeamCustomRolesAsync(string teamKey, IReadOnlyList<TenantRoleDefinition> customRoles)
     {
         await RequireTeamScopeAsync(_customRoleManageScope, teamKey);
         ValidateCustomRoles(customRoles);
+        await EnsureHoldsAddedScopesAsync(teamKey, customRoles);
         await _inner.SetTeamCustomRolesAsync(teamKey, customRoles);
     }
 
@@ -287,6 +304,8 @@ public sealed class AuthorizationTeamServiceDecorator : ITeamService
     {
         await RequireTeamScopeAsync(TeamScopes.MemberManage, teamKey);
         await _ceiling.EnsureCanGrantAsync(await _authorizer.GetCallerAsync(), teamKey, model?.AccessLevel, [], [], oversightExempts: false);
+        if (!string.IsNullOrWhiteSpace(model?.Email))
+            await GuardInvitationAsync(teamKey, x => string.Equals(x.EMail, model.Email, StringComparison.OrdinalIgnoreCase));
         await _inner.AddMemberAsync(teamKey, model);
     }
 
@@ -341,6 +360,7 @@ public sealed class AuthorizationTeamServiceDecorator : ITeamService
     public async Task ExtendInvitationAsync(string teamKey, string inviteKey)
     {
         await RequireTeamScopeAsync(TeamScopes.MemberManage, teamKey);
+        await GuardInvitationAsync(teamKey, x => string.Equals(x.InviteKey, inviteKey, StringComparison.Ordinal));
         await _inner.ExtendInvitationAsync(teamKey, inviteKey);
     }
 
@@ -475,6 +495,23 @@ public sealed class AuthorizationTeamServiceDecorator : ITeamService
         return target;
     }
 
+    /// <summary>
+    /// Refuses renewing an invitation that gives more than the caller holds. Whoever has its code joins with all of it, the roles
+    /// and scopes it already carries included, and inviting an address again keeps both (Tharga/Team#673).
+    /// </summary>
+    private async Task GuardInvitationAsync(string teamKey, Func<Invitation, bool> isRenewed)
+    {
+        var caller = await _authorizer.GetCallerAsync();
+        if (GrantCeiling.IsExempt(caller, teamKey, oversightExempts: false)) return;
+
+        await foreach (var member in _inner.GetMembersAsync(teamKey))
+        {
+            if (member.Invitation == null || !isRenewed(member.Invitation)) continue;
+
+            await _ceiling.EnsureCanChangeAsync(caller, teamKey, member.AccessLevel, member.TenantRoles, member.ScopeOverrides, oversightExempts: false);
+        }
+    }
+
     private async Task RequireTeamScopeAsync(string scope, string teamKey)
     {
         if (!await _authorizer.HasTeamScopeAsync(scope, teamKey))
@@ -491,6 +528,53 @@ public sealed class AuthorizationTeamServiceDecorator : ITeamService
                 "through its consent cannot change that consent.");
 
         throw new UnauthorizedAccessException($"This operation on team '{teamKey}' requires the '{scope}' scope on that team.");
+    }
+
+    /// <summary>
+    /// Refuses a consent that names a tenant role that does not exist, or opens more than the caller holds. Taking consent
+    /// away is never refused.
+    /// </summary>
+    /// <remarks>
+    /// <b>Only what the consent adds is checked.</b> A tenant role it already names may be gone by now, and a level it already
+    /// has may be above the caller's; neither may stand in the way of another change. A temporary consent does not count as
+    /// already given, since setting it makes it standing, and neither does one that some of the roles are new to.
+    /// </remarks>
+    private async Task EnsureCanConsentAsync(ITeam team, string teamKey, string[] consentedRoles, AccessLevel? accessLevel, string[] tenantRoles)
+    {
+        if (consentedRoles is not { Length: > 0 }) return;
+
+        var inForce = TeamConsent.Resolve(team, DateTime.UtcNow);
+        await EnsureTenantRolesExistAsync(teamKey, [.. tenantRoles.Except(inForce.TenantRoles, StringComparer.Ordinal)]);
+
+        var isStanding = inForce.ExpiresAt == null && consentedRoles.All(x => inForce.Roles.Contains(x, StringComparer.Ordinal));
+        (AccessLevel, IEnumerable<string>)? standing = isStanding ? (inForce.AccessLevel ?? _consent.AccessLevel, inForce.TenantRoles) : null;
+
+        await _ceiling.EnsureCanConsentAsync(await _authorizer.GetCallerAsync(), teamKey, accessLevel ?? _consent.AccessLevel, tenantRoles, standing);
+    }
+
+    private async Task EnsureTenantRolesExistAsync(string teamKey, string[] tenantRoles)
+    {
+        if (tenantRoles.Length == 0) return;
+
+        var roles = _tenantRoleService != null ? await _tenantRoleService.GetRolesAsync(teamKey) : _tenantRoleRegistry?.All ?? [];
+        var unknown = tenantRoles.Except(roles.Select(x => x.Name), StringComparer.Ordinal).ToArray();
+        if (unknown.Length == 0) return;
+
+        throw new InvalidOperationException($"These are not tenant roles of team '{teamKey}' and cannot be consented to: {string.Join(", ", unknown)}.");
+    }
+
+    /// <summary>
+    /// Refuses a scope the caller does not hold in a role that did not have it. A role a caller came in with, through consent
+    /// or as a member, could otherwise be widened by the caller.
+    /// </summary>
+    private async Task EnsureHoldsAddedScopesAsync(string teamKey, IReadOnlyList<TenantRoleDefinition> customRoles)
+    {
+        if (customRoles is not { Count: > 0 }) return;
+
+        var current = (await _inner.GetTeamByKeyAsync(teamKey))?.CustomRoles ?? [];
+        var added = customRoles.SelectMany(role => (role.Scopes ?? []).Except(current.Where(x => x.Name == role.Name).SelectMany(x => x.Scopes ?? [])));
+
+        GrantCeiling.EnsureHolds(await _authorizer.GetCallerAsync(), teamKey, added);
     }
 
     /// <summary>

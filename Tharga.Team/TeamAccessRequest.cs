@@ -84,6 +84,9 @@ public sealed record TemporaryConsent
 
     /// <summary>The consent level before the temporary consent.</summary>
     public AccessLevel? PreviousConsentAccessLevel { get; init; }
+
+    /// <summary>The consented tenant roles before the temporary consent. Null or empty for none.</summary>
+    public string[] PreviousConsentedTenantRoles { get; init; }
 }
 
 /// <summary>The fixed rules for team access requests.</summary>

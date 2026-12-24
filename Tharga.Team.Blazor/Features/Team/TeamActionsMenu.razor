@@ -137,6 +137,20 @@
         if (result is true) await Changed.InvokeAsync();
     }
 
+    /// <summary>
+    /// The invitation that was just made: the one for that address or, for an invitation without one, the latest of that name.
+    /// Names are not unique, so a name alone could find somebody else's link.
+    /// </summary>
+    private static TMember FindInvited(ITeam<TMember> team, InviteUserDialog.InviteResult invited)
+    {
+        var address = invited.Email?.Trim();
+        var pending = (team?.Members ?? []).Where(x => x.Invitation != null).OrderByDescending(x => x.Invitation.InviteTime);
+
+        return string.IsNullOrEmpty(address)
+            ? pending.FirstOrDefault(x => string.IsNullOrWhiteSpace(x.Invitation.EMail) && x.Name == invited.Name)
+            : pending.FirstOrDefault(x => string.Equals(x.Invitation.EMail?.Trim(), address, StringComparison.OrdinalIgnoreCase));
+    }
+
     private async Task AddUser()
     {
         var team = Team;
@@ -150,10 +164,9 @@
             await Changed.InvokeAsync();
 
             var updatedTeam = await TeamManagementService.GetTeamAsync<TMember>(team.Key);
-            var invitedMember = updatedTeam?.Members
-                .FirstOrDefault(m => m.Invitation != null && m.Name == inviteResult.Name);
+            var invitedMember = FindInvited(updatedTeam, inviteResult);
 
-            if (invitedMember?.Invitation != null)
+            if (await ViewContext.CanShareInvitationAsync(team, invitedMember))
             {
                 var link = TeamInviteLink.Build(NavigationManager.BaseUri, BlazorOptions.Value.InvitePath, invitedMember.Invitation.InviteKey);
 

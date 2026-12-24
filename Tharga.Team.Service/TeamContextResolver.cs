@@ -61,13 +61,13 @@ public sealed record TeamContext(string TeamKey, IReadOnlyList<string> Scopes, T
 /// they can disagree, and an API shaped to allow that is wrong even though the disagreement is refused.
 /// <para>
 /// A system key is bound to none, so it says which team it acts on behalf of in a header, and the team
-/// must have consented. What it may do there is the <i>consented level</i>, exactly as for a person
-/// reaching a team they do not belong to.
+/// must have consented. What it may do there is what the team <i>consented to</i>, its level and tenant
+/// roles, exactly as for a person reaching a team they do not belong to.
 /// </para>
 /// <para>
 /// <b>Consent for a key is the team's level, not a role match.</b> A key holds no roles, so the question
 /// asked is whether the team consented at all. Worth stating plainly: a team that enables consent for its
-/// support staff thereby admits system keys too, at that same level.
+/// support staff thereby admits system keys too, with that same access.
 /// </para>
 /// </remarks>
 public sealed class TeamContextResolver
@@ -156,9 +156,8 @@ public sealed class TeamContextResolver
 
         var level = consent.AccessLevel ?? AccessLevel.Viewer;
 
-        var scopes = _tenantRoleService != null
-            ? await _tenantRoleService.GetEffectiveScopesAsync(headerTeamKey, level, [], [], PrincipalKind.ApiKey)
-            : _scopeRegistry?.GetEffectiveScopes(level, [], [], PrincipalKind.ApiKey) ?? [];
+        var scopes = await new TeamGrantResolver(_teamService, _scopeRegistry, _tenantRoleService)
+            .ResolveScopesAsync(headerTeamKey, level, consent.TenantRoles, [], PrincipalKind.ApiKey);
 
         return new TeamContext(headerTeamKey, [.. scopes], TeamContextRefusal.None) { AccessLevel = level };
     }

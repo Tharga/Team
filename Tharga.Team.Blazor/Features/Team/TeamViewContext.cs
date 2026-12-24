@@ -1,9 +1,11 @@
 using System.ComponentModel;
+using System.Security.Claims;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Tharga.Team.Blazor.Features.User;
 using Tharga.Team.Blazor.Framework;
+using Tharga.Team.Service;
 using Tharga.Toolkit;
 
 namespace Tharga.Team.Blazor.Features.Team;
@@ -37,12 +39,15 @@ public sealed class TeamViewContext
 
     internal bool HasManageScope { get; private set; }
     internal bool HasMemberManageScope { get; private set; }
+    private ClaimsPrincipal _caller;
+
     internal bool HasSystemAuditRead { get; private set; }
     internal bool HasTeamAuditRead { get; private set; }
     internal bool CanSeeAllTeams { get; private set; }
     internal bool AllowTeamCreation { get; private set; }
     internal string CreateTeamPath { get; private set; }
     internal bool ShowConsentToggle { get; private set; }
+    internal bool ShowConsentTenantRoles { get; private set; }
     internal bool CanSeeConsent { get; private set; }
     internal string[] ConsentRoles { get; private set; } = [];
     internal string[] CallerRoles { get; private set; } = [];
@@ -79,12 +84,13 @@ public sealed class TeamViewContext
 
         var authState = await services.GetRequiredService<AuthenticationStateProvider>().GetAuthenticationStateAsync();
         var claims = authState.User;
+        context._caller = claims;
         context.HasManageScope = claims.HasClaim(TeamClaimTypes.Scope, TeamScopes.Manage);
         context.HasMemberManageScope = claims.HasClaim(TeamClaimTypes.Scope, TeamScopes.MemberManage);
         context.HasSystemAuditRead = TeamScopeGate.HasSystemScope(claims, AuditScopes.Read);
         context.HasTeamAuditRead = claims.HasClaim(TeamClaimTypes.Scope, AuditScopes.Read);
         context.CanSeeAllTeams = TeamVisibility.CanSeeAllTeams(claims);
-        context.CallerRoles = [.. claims.FindAll(System.Security.Claims.ClaimTypes.Role).Select(c => c.Value)];
+        context.CallerRoles = [.. claims.FindAll(ClaimTypes.Role).Select(c => c.Value)];
 
         context.ScopeRegistry = services.GetService<IScopeRegistry>();
         context.TenantRoleRegistry = services.GetService<ITenantRoleRegistry>();
@@ -95,11 +101,12 @@ public sealed class TeamViewContext
         context.AllowTeamCreation = options.AllowTeamCreation;
         context.CreateTeamPath = options.CreateTeamPath;
         context.ShowConsentToggle = options.Consent.ShowToggle;
+        context.ShowConsentTenantRoles = options.Consent.ShowTenantRoles;
         context.ConsentRoles = options.Consent.Roles ?? [];
         context.CanSeeConsent = TeamVisibility.CanSeeConsent(context.CanSeeAllTeams, context.CallerRoles, context.ConsentRoles);
         context.ConsentDefaultLevel = options.Consent.AccessLevel;
         context.MemberAccessLevels = AccessLevelVisibility.Apply(AccessLevelVisibility.Member, options.HiddenAccessLevels);
-        context.ConsentLevels = AccessLevelVisibility.Apply(AccessLevelVisibility.Consent, options.HiddenAccessLevels);
+        context.ConsentLevels = AccessLevelVisibility.Apply(options.Consent.ShowTenantRoles ? AccessLevelVisibility.ConsentWithTenantRoles : AccessLevelVisibility.Consent, options.HiddenAccessLevels);
         if (context.TenantRoleRegistry != null) context.RoleDefinitions = context.TenantRoleRegistry.All;
         if (context.ScopeRegistry != null)
         {
@@ -194,9 +201,20 @@ public sealed class TeamViewContext
 
     internal AccessLevel? ConsentOf(ITeam team) => TeamVisibility.Resolve(team, ConsentDefaultLevel, DateTime.UtcNow);
 
+    internal string[] ConsentedTenantRolesOf(ITeam team) => TeamConsent.Resolve(team, DateTime.UtcNow).TenantRoles;
+
     internal bool CanRenameTeam(ITeam team) => TeamActionGate.CanRename(HasManageScope, SelectedTeam?.Key, team.Key);
 
     internal bool CanManageMembersOn(ITeam team) => TeamActionGate.CanManageMembers(HasMemberManageScope, SelectedTeam?.Key, team.Key);
+
+    /// <summary>
+    /// Whether the caller may hand on the link of <paramref name="member"/>'s invitation. Whoever has it joins with everything the
+    /// invitation gives, so nobody below Administrator gets one that gives more than they hold (Tharga/Team#673).
+    /// </summary>
+    internal async Task<bool> CanShareInvitationAsync(ITeam team, ITeamMember member)
+        => member?.Invitation != null && CanManageMembersOn(team)
+           && await new GrantCeiling(ScopeRegistry, TenantRoleService)
+               .CanChangeAsync(_caller, team.Key, member.AccessLevel, member.TenantRoles, member.ScopeOverrides, oversightExempts: false);
 
     internal bool CanReadMemberAudit(ITeam team) => TeamActionGate.CanReadMemberAudit(HasSystemAuditRead, HasTeamAuditRead, SelectedTeam?.Key, team.Key);
 

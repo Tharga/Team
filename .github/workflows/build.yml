@@ -112,6 +112,10 @@ env:
   # 4.24: a team's own mail server can be tested before its settings are saved (Tharga/Team#674). New public API only, nothing to
   # do: AddThargaTeamMailServers, TeamMailServerOptions, ITeamMailServerService, MailConnectionResult and MailConnectionKind.
   # Also: UseSsl on port 143 means STARTTLS, as on 587 and 25; it could not connect before.
+  # Also: a team's consent can carry tenant roles (Tharga/Team#673): ConsentedTenantRoles, SetTeamConsentAsync taking them,
+  # ConsentOptions.ShowTenantRoles and AuditMetadataKeys.ConsentTenantRoles. New abstract members on ITeamService,
+  # ITeamManagementService and ITeamRepository. Below Administrator, nobody consents to, approves, or puts in a custom role more than they hold,
+  # or renews or copies the link of an invitation that gives more. The link sent after inviting is the one for that address, not for its name.
   MAJOR_MINOR: '4.24'
 
 permissions:

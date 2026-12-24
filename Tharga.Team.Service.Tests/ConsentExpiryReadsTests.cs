@@ -119,7 +119,7 @@ public class ConsentExpiryReadsTests
             .ToArray();
 
         Assert.True(offenders.Length == 0,
-            "Read consent through TeamConsent.Resolve, not ConsentedRoles/ConsentAccessLevel directly — a direct read keeps " +
+            "Read consent through TeamConsent.Resolve, not ConsentedRoles/ConsentAccessLevel/ConsentedTenantRoles directly — a direct read keeps " +
             $"honouring a temporary consent after it has expired. Found at: {string.Join(", ", offenders)}");
     }
 
@@ -130,10 +130,11 @@ public class ConsentExpiryReadsTests
         Assert.Contains(SourceFiles(), f => f.EndsWith("TeamGrantResolver.cs", StringComparison.Ordinal));
         Assert.Matches(DirectRead, "var level = team.ConsentAccessLevel ?? x;");
         Assert.Matches(DirectRead, "roles = team.ConsentedRoles;");
+        Assert.Matches(DirectRead, "tenantRoles = team.ConsentedTenantRoles;");
         Assert.DoesNotMatch(DirectRead, "SetTeamConsentAsync(teamKey, consentedRoles, accessLevel)");
     }
 
-    private static readonly Regex DirectRead = new(@"\.Consent(edRoles|AccessLevel)\b", RegexOptions.Compiled);
+    private static readonly Regex DirectRead = new(@"\.Consent(edRoles|AccessLevel|edTenantRoles)\b", RegexOptions.Compiled);
 
     private static bool IsAllowed(string file)
     {

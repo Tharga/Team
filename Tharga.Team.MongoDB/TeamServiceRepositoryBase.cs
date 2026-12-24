@@ -388,6 +388,11 @@ public abstract class TeamServiceRepositoryBase<TTeamEntity, TMember> : TeamServ
         return _teamRepository.SetConsentAsync(teamKey, consentedRoles, accessLevel);
     }
 
+    protected override Task SetTeamConsentInternalAsync(string teamKey, string[] consentedRoles, AccessLevel? accessLevel, string[] consentedTenantRoles)
+    {
+        return _teamRepository.SetConsentAsync(teamKey, consentedRoles, accessLevel, consentedTenantRoles);
+    }
+
     protected override Task SetTeamCustomRolesInternalAsync(string teamKey, IReadOnlyList<TenantRoleDefinition> customRoles)
     {
         return _teamRepository.SetCustomRolesAsync(teamKey, customRoles);

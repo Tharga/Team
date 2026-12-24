@@ -75,6 +75,12 @@ public static class AuditMetadataKeys
     /// <summary>Roles the team consented to, comma-separated.</summary>
     public const string ConsentRoles = "consent.roles";
 
+    /// <summary>
+    /// Tenant roles whose scopes the consent grants besides the level's, comma-separated. <c>none</c> when a change took
+    /// away the ones there were, and absent when there were and are none.
+    /// </summary>
+    public const string ConsentTenantRoles = "consent.tenantroles";
+
     /// <summary>The access request an operation acted on.</summary>
     public const string AccessRequestId = "accessrequest.id";
 

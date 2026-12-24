@@ -56,6 +56,7 @@ internal class TeamRepository<TTeamEntity, TMember> : ITeamRepository<TTeamEntit
             projection.Include(x => x.Icon),
             projection.Include(x => x.ConsentedRoles),
             projection.Include(x => x.ConsentAccessLevel),
+            projection.Include(x => x.ConsentedTenantRoles),
             projection.Include(x => x.TemporaryConsent),
             projection.ElemMatch(x => x.Members, Builders<TMember>.Filter.Eq(x => x.Key, userKey) & Builders<TMember>.Filter.Eq(x => x.State, MembershipState.Member)));
     }
@@ -501,12 +502,18 @@ internal class TeamRepository<TTeamEntity, TMember> : ITeamRepository<TTeamEntit
     }
 
     public Task SetConsentAsync(string teamKey, string[] consentedRoles, AccessLevel? accessLevel = null)
+        => SetConsentAsync(teamKey, consentedRoles, accessLevel, null);
+
+    public Task SetConsentAsync(string teamKey, string[] consentedRoles, AccessLevel? accessLevel, string[] consentedTenantRoles)
     {
         var filter = new FilterDefinitionBuilder<TTeamEntity>().Eq(x => x.Key, teamKey);
         var update = new UpdateDefinitionBuilder<TTeamEntity>()
             .Set(x => x.ConsentedRoles, consentedRoles)
             .Set(x => x.ConsentAccessLevel, accessLevel)
             .Unset(x => x.TemporaryConsent);
+        update = consentedTenantRoles is { Length: > 0 }
+            ? update.Set(x => x.ConsentedTenantRoles, consentedTenantRoles)
+            : update.Unset(x => x.ConsentedTenantRoles);
         // A manager setting consent directly makes it standing: any time-bound window from an approved request ends.
         return _collection.UpdateOneAsync(filter, update);
     }
@@ -569,7 +576,8 @@ internal class TeamRepository<TTeamEntity, TMember> : ITeamRepository<TTeamEntit
             .Set(x => x.AccessRequests.FirstMatchingElement().DecidedAt, decidedAt)
             .Set(x => x.AccessRequests.FirstMatchingElement().GrantedUntil, grantedUntil)
             .Set(x => x.ConsentedRoles, consentedRoles)
-            .Set(x => x.ConsentAccessLevel, accessLevel);
+            .Set(x => x.ConsentAccessLevel, accessLevel)
+            .Unset(x => x.ConsentedTenantRoles);
 
         update = temporaryConsent == null
             ? update.Unset(x => x.TemporaryConsent)

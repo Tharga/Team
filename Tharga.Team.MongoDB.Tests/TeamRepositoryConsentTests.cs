@@ -31,6 +31,31 @@ public class TeamRepositoryConsentTests
         Assert.Equal("Developer", set[nameof(TeamEntityBase<TestMember>.ConsentedRoles)].AsBsonArray[0].AsString);
     }
 
+    [Fact]
+    public async Task SetConsent_StoresTheTenantRoles_AsAStandingConsent()
+    {
+        var update = await CapturedUpdateAsync(repository => repository.SetConsentAsync("T1", ["Developer"], AccessLevel.Custom, ["Support"]));
+
+        var set = update["$set"].AsBsonDocument;
+        Assert.Equal("Custom", set[nameof(TeamEntityBase<TestMember>.ConsentAccessLevel)].AsString);
+        Assert.Equal("Support", set[nameof(TeamEntityBase<TestMember>.ConsentedTenantRoles)].AsBsonArray.Single().AsString);
+        Assert.True(update["$unset"].AsBsonDocument.Contains(nameof(TeamEntityBase<TestMember>.TemporaryConsent)));
+    }
+
+    /// <summary>Without the unset, a consent changed by a caller that does not know of tenant roles would keep granting them.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SetConsent_WithoutTenantRoles_RemovesTheStoredOnes(bool byTheCallWithoutThem)
+    {
+        var update = await CapturedUpdateAsync(repository => byTheCallWithoutThem
+            ? repository.SetConsentAsync("T1", ["Developer"], AccessLevel.Viewer)
+            : repository.SetConsentAsync("T1", ["Developer"], AccessLevel.Viewer, []));
+
+        Assert.True(update["$unset"].AsBsonDocument.Contains(nameof(TeamEntityBase<TestMember>.ConsentedTenantRoles)));
+        Assert.False(update["$set"].AsBsonDocument.Contains(nameof(TeamEntityBase<TestMember>.ConsentedTenantRoles)));
+    }
+
     private static async Task<BsonDocument> CapturedUpdateAsync(Func<TeamRepository<TestTeamEntity, TestMember>, Task> act)
     {
         UpdateDefinition<TestTeamEntity> captured = null;

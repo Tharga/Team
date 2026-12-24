@@ -31,7 +31,8 @@ internal static class TeamAccessApproval
             {
                 ExpiresAt = grantedUntil,
                 PreviousConsentedRoles = running.PreviousConsentedRoles,
-                PreviousConsentAccessLevel = running.PreviousConsentAccessLevel
+                PreviousConsentAccessLevel = running.PreviousConsentAccessLevel,
+                PreviousConsentedTenantRoles = running.PreviousConsentedTenantRoles
             });
         }
 
@@ -41,7 +42,8 @@ internal static class TeamAccessApproval
         {
             ExpiresAt = grantedUntil,
             PreviousConsentedRoles = inForce.HasConsent ? inForce.Roles : null,
-            PreviousConsentAccessLevel = inForce.HasConsent ? inForce.AccessLevel : null
+            PreviousConsentAccessLevel = inForce.HasConsent ? inForce.AccessLevel : null,
+            PreviousConsentedTenantRoles = inForce is { HasConsent: true, TenantRoles.Length: > 0 } ? inForce.TenantRoles : null
         });
     }
 }

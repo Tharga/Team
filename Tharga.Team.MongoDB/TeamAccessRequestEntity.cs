@@ -90,17 +90,22 @@ public sealed record TemporaryConsentEntity
     [BsonRepresentation(BsonType.String)]
     public AccessLevel? PreviousConsentAccessLevel { get; init; }
 
+    [BsonIgnoreIfNull]
+    public string[] PreviousConsentedTenantRoles { get; init; }
+
     public TemporaryConsent ToContract() => new()
     {
         ExpiresAt = ExpiresAt,
         PreviousConsentedRoles = PreviousConsentedRoles,
-        PreviousConsentAccessLevel = PreviousConsentAccessLevel
+        PreviousConsentAccessLevel = PreviousConsentAccessLevel,
+        PreviousConsentedTenantRoles = PreviousConsentedTenantRoles
     };
 
     public static TemporaryConsentEntity FromContract(TemporaryConsent consent) => consent == null ? null : new()
     {
         ExpiresAt = consent.ExpiresAt,
         PreviousConsentedRoles = consent.PreviousConsentedRoles,
-        PreviousConsentAccessLevel = consent.PreviousConsentAccessLevel
+        PreviousConsentAccessLevel = consent.PreviousConsentAccessLevel,
+        PreviousConsentedTenantRoles = consent.PreviousConsentedTenantRoles
     };
 }

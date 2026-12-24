@@ -7,8 +7,8 @@ namespace Tharga.Team.Service;
 /// What a caller may hand out: nothing beyond what they hold themselves (Tharga/Team#409).
 /// </summary>
 /// <remarks>
-/// <b>One rule, one place, for both surfaces that grant</b> — API keys (<see cref="ApiKeyManagementService"/>) and
-/// members (<see cref="AuthorizationTeamServiceDecorator"/>). Holding <c>apikey:manage</c> or <c>member:manage</c>
+/// <b>One rule, one place, for every surface that grants</b> — API keys (<see cref="ApiKeyManagementService"/>), and
+/// members, consent and custom roles (<see cref="AuthorizationTeamServiceDecorator"/>). Holding <c>apikey:manage</c> or <c>member:manage</c>
 /// says a caller may <i>administer</i>; it did not say how much they may give. Latent while only Administrators
 /// held those scopes, an escalation as soon as a host handed either to a lower level, role or override: mint an
 /// Administrator key, or raise your own row.
@@ -85,12 +85,54 @@ internal sealed class GrantCeiling
         EnsureOverridesRegistered(overrides, existingOverrides);
         if (IsExempt(caller, teamKey, oversightExempts)) return;
 
-        // Owner and Administrator carry more than their scopes (what ownership and administration mean), so a
-        // caller below them never hands either out, whatever the registry says the level holds.
+        EnsureLevelGrantable(level);
+        RefuseGrantOf(await MissingAsync(caller, teamKey, level, roles, overrides));
+    }
+
+    /// <summary>
+    /// Refuses a consent to <paramref name="level"/> and <paramref name="tenantRoles"/> that opens anything the caller does
+    /// not hold (Tharga/Team#673).
+    /// </summary>
+    /// <remarks>
+    /// <b>A consent is a grant like any other.</b> Without this, a caller let in to administer but not to read could make a
+    /// key or a member holding <c>team:manage</c> and have it consent to everything.
+    /// </remarks>
+    /// <param name="caller">Who consents.</param>
+    /// <param name="teamKey">The team.</param>
+    /// <param name="level">The level consented to.</param>
+    /// <param name="tenantRoles">The tenant roles consented to.</param>
+    /// <param name="standing">The level and tenant roles already open, for good, to everybody the consent names; null when there are none.</param>
+    public async Task EnsureCanConsentAsync(ClaimsPrincipal caller, string teamKey, AccessLevel level, IEnumerable<string> tenantRoles, (AccessLevel Level, IEnumerable<string> TenantRoles)? standing)
+    {
+        if (IsExempt(caller, teamKey, oversightExempts: false)) return;
+
+        if (standing?.Level != level) EnsureLevelGrantable(level);
+
+        var missing = await MissingAsync(caller, teamKey, level, tenantRoles, []);
+        if (missing.Length > 0 && standing is { } open)
+            missing = [.. missing.Except(await _resolver.ResolveScopesAsync(teamKey, open.Level, open.TenantRoles, [], _kind))];
+
+        RefuseGrantOf(missing);
+    }
+
+    /// <summary>Refuses putting any of <paramref name="scopes"/> in a role when the caller does not hold it (Tharga/Team#673).</summary>
+    public static void EnsureHolds(ClaimsPrincipal caller, string teamKey, IEnumerable<string> scopes)
+    {
+        if (IsExempt(caller, teamKey, oversightExempts: false)) return;
+
+        RefuseGrantOf(Missing(caller, teamKey, scopes));
+    }
+
+    // Owner and Administrator carry more than their scopes (what ownership and administration mean), so a
+    // caller below them never hands either out, whatever the registry says the level holds.
+    private static void EnsureLevelGrantable(AccessLevel? level)
+    {
         if (level is AccessLevel.Owner or AccessLevel.Administrator)
             throw new UnauthorizedAccessException($"Only an Owner or Administrator of the team can grant the {level} level.");
+    }
 
-        var missing = await MissingAsync(caller, teamKey, level, roles, overrides);
+    private static void RefuseGrantOf(string[] missing)
+    {
         if (missing.Length == 0) return;
 
         throw new UnauthorizedAccessException(
@@ -130,8 +172,10 @@ internal sealed class GrantCeiling
     }
 
     private async Task<string[]> MissingAsync(ClaimsPrincipal caller, string teamKey, AccessLevel? level, IEnumerable<string> roles, IEnumerable<string> overrides)
+        => Missing(caller, teamKey, await _resolver.ResolveScopesAsync(teamKey, level, roles ?? [], overrides ?? [], _kind));
+
+    private static string[] Missing(ClaimsPrincipal caller, string teamKey, IEnumerable<string> wanted)
     {
-        var wanted = await _resolver.ResolveScopesAsync(teamKey, level, roles ?? [], overrides ?? [], _kind);
         var held = TeamScopePolicy.TeamScopesFor(caller, teamKey);
 
         return wanted.Where(s => !held.Contains(s)).Distinct().Order().ToArray();

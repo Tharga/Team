@@ -57,6 +57,10 @@ builder.AddThargaTeam(o =>
     o.Blazor.AddClaimsEnricher<DeveloperRoleEnricher>();
     o.Blazor.Consent.ShowToggle = true;
 
+    // Demo: a team can consent to tenant roles beside a level (Tharga/Team#673). Consent at Custom with the Helpdesk role lets a
+    // Developer change the team, its members and its API keys, and read none of its orders or content.
+    o.Blazor.Consent.ShowTenantRoles = true;
+
     // Let a team owner/administrator view the app as a less privileged member, to check scope-gated UI
     // without keeping throwaway users. De-escalation only: the effective set is always a subset of what
     // the caller really holds. Off by default; the sample turns it on so the path is exercised.
@@ -143,6 +147,7 @@ builder.AddThargaTeam(o =>
     {
         roles.Register("Editor", ["orders:write", "content:publish", "reports:export"], "Content editors — manage orders and publish content.");
         roles.Register("Support", ["orders:read", "valuegroup:read"]); // no description — tooltip shows scopes only
+        roles.Register("Helpdesk", [TeamScopes.Read, TeamScopes.Manage, TeamScopes.MemberManage, ApiKeyScopes.Manage], "Runs the team without reading its content. Meant for a team's consent.");
         roles.Register("CaseOfficer", ["case:read"], "The only grant path for the grant-only case:read scope.");
     };
 

@@ -83,10 +83,13 @@ internal static class TeamAccessRequestGate
 
         var previous = team.TemporaryConsent;
         var returnsTo = previous?.PreviousConsentedRoles is { Length: > 0 }
-            ? (previous.PreviousConsentAccessLevel ?? defaultLevel).ToString()
+            ? Granted(previous.PreviousConsentAccessLevel ?? defaultLevel, previous.PreviousConsentedTenantRoles)
             : text[TeamAccessRequestText.NoAccess];
 
         return text.Format(TeamAccessRequestText.TemporaryConsent,
-            inForce.AccessLevel ?? defaultLevel, expiresAt.ToDisplayTime().ToString("yyyy-MM-dd HH:mm"), returnsTo);
+            Granted(inForce.AccessLevel ?? defaultLevel, inForce.TenantRoles), expiresAt.ToDisplayTime().ToString("yyyy-MM-dd HH:mm"), returnsTo);
     }
+
+    private static string Granted(AccessLevel level, string[] tenantRoles)
+        => tenantRoles is { Length: > 0 } ? $"{level} ({string.Join(", ", tenantRoles)})" : level.ToString();
 }

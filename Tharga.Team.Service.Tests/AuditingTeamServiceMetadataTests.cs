@@ -168,6 +168,73 @@ public class AuditingTeamServiceMetadataTests
         Assert.Equal("none", metadata[AuditMetadataKeys.ConsentAccessLevelNew]);
     }
 
+    /// <summary>The roles say what was opened beyond the level, so an entry without them would understate it.</summary>
+    [Fact]
+    public async Task SetConsent_RecordsTheTenantRoles()
+    {
+        var (sut, inner, recorder) = Build();
+        inner.GetTeamByKeyAsync(TeamKey).Returns(new TestTeam { Key = TeamKey });
+
+        await sut.SetTeamConsentAsync(TeamKey, ["Developer"], AccessLevel.Custom, ["Support", "Reader"]);
+
+        await inner.Received(1).SetTeamConsentAsync(TeamKey, Arg.Any<string[]>(), AccessLevel.Custom, Arg.Is<string[]>(x => x.Length == 2));
+        var metadata = Single(recorder);
+        Assert.Equal("set-consent", recorder.Entries[0].Action);
+        Assert.Equal("Developer", metadata[AuditMetadataKeys.ConsentRoles]);
+        Assert.Equal(nameof(AccessLevel.Custom), metadata[AuditMetadataKeys.ConsentAccessLevelNew]);
+        Assert.Equal("Support, Reader", metadata[AuditMetadataKeys.ConsentTenantRoles]);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SetConsent_ThatTakesTheTenantRolesAway_SaysSo(bool byTheCallWithoutThem)
+    {
+        var (sut, inner, recorder) = Build();
+        inner.GetTeamByKeyAsync(TeamKey).Returns(new TestTeam { Key = TeamKey, ConsentedRoles = ["Developer"], ConsentedTenantRoles = ["Support"] });
+
+        await (byTheCallWithoutThem
+            ? sut.SetTeamConsentAsync(TeamKey, ["Developer"], AccessLevel.Viewer)
+            : sut.SetTeamConsentAsync(TeamKey, ["Developer"], AccessLevel.Viewer, []));
+
+        Assert.Equal("none", Single(recorder)[AuditMetadataKeys.ConsentTenantRoles]);
+    }
+
+    /// <summary>A team that never used tenant roles keeps the entries it had.</summary>
+    [Fact]
+    public async Task SetConsent_WithNoTenantRolesBeforeOrAfter_DoesNotMentionThem()
+    {
+        var (sut, inner, recorder) = Build();
+        inner.GetTeamByKeyAsync(TeamKey).Returns(new TestTeam { Key = TeamKey, ConsentedRoles = ["Developer"] });
+
+        await sut.SetTeamConsentAsync(TeamKey, ["Developer"], AccessLevel.Viewer);
+
+        Assert.False(Single(recorder).ContainsKey(AuditMetadataKeys.ConsentTenantRoles));
+    }
+
+    /// <summary>Consent taken away grants nothing, whatever roles the call named.</summary>
+    [Fact]
+    public async Task SetConsent_TakenAway_DoesNotRecordTenantRolesAsGranted()
+    {
+        var (sut, inner, recorder) = Build();
+        inner.GetTeamByKeyAsync(TeamKey).Returns(new TestTeam { Key = TeamKey });
+
+        await sut.SetTeamConsentAsync(TeamKey, [], null, ["Support"]);
+
+        Assert.False(Single(recorder).ContainsKey(AuditMetadataKeys.ConsentTenantRoles));
+    }
+
+    [Fact]
+    public async Task SetConsent_WithTenantRoles_ThatIsRefused_IsRecordedAsFailed()
+    {
+        var (sut, inner, recorder) = Build();
+        inner.SetTeamConsentAsync(TeamKey, Arg.Any<string[]>(), Arg.Any<AccessLevel?>(), Arg.Any<string[]>()).Returns<Task>(_ => throw new UnauthorizedAccessException("no"));
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => sut.SetTeamConsentAsync(TeamKey, ["Developer"], AccessLevel.Custom, ["Support"]));
+
+        Assert.False(Assert.Single(recorder.Entries).Success);
+    }
+
     /// <summary>
     /// A non-member acting through consent (Administrator-level consent) can change a team's consent, but
     /// the team isn't among their own teams. The "before" value is now read by exact key, so it's recorded
