@@ -43,6 +43,8 @@ builder.Services.AddScoped<IInboundMailContentStore, MyBlobContentStore>();
 - **Each delivery kept once**, durably, however many instances read; a mail that cannot be kept is read again rather than skipped.
 - **The raw message goes to the host's `IInboundMailContentStore`**; the toolkit keeps the envelope. Storage for keys and mail comes from `Tharga.Team.MongoDB`.
 
+- **A team's own mail server, tested before it is saved** (`AddThargaTeamMailServers()`): `ITeamMailServerService.TestReadAsync` and `TestSendAsync` say what is wrong as a `MailConnectionKind`, and which folders the mailbox has. TLS is always required and only public addresses are connected to; `ConnectTeamServer` lets the host open the connection itself. See [a team's own mail server](https://team.tharga.net/articles/team-email.html#a-teams-own-mail-server). Reading and sending through it is not part of this version yet.
+
 ## Mail to users
 
 ```csharp

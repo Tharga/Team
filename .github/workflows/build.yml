@@ -108,7 +108,11 @@ env:
   # Also new public API only, nothing to do: IApiKey.KeyHint (a default member), ShowCreatedBy on both key views, the model
   # members MaskedKey and OwnerName, and the text keys team.apiKeys.createdBy, team.apiKeys.personalBadgeHelpOwner,
   # team.systemApiKeys.notHeldMark and team.systemApiKeys.notYoursToChange (Tharga/Team#662, #667).
-  MAJOR_MINOR: '4.23'
+  #
+  # 4.24: a team's own mail server can be tested before its settings are saved (Tharga/Team#674). New public API only, nothing to
+  # do: AddThargaTeamMailServers, TeamMailServerOptions, ITeamMailServerService, MailConnectionResult and MailConnectionKind.
+  # Also: UseSsl on port 143 means STARTTLS, as on 587 and 25; it could not connect before.
+  MAJOR_MINOR: '4.24'
 
 permissions:
   contents: write

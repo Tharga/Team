@@ -27,12 +27,19 @@ namespace Tharga.Team.Email;
 /// <b>Every mail read has its sender checked</b> by <see cref="DkimSenderVerifier"/>, the process-wide one over
 /// DNS unless another is given, so <see cref="InboundMail.SenderVerified"/> means the same on every read path.
 /// </para>
+/// <para>
+/// <b>With a <see cref="GuardedMailConnector"/> the server is one a team named</b>: it is connected to only over the
+/// connector's socket, and nobody signs in before the connection is encrypted.
+/// </para>
 /// </remarks>
-internal sealed class MailClient(IOptions<MailOptions> options, ILogger<MailClient> logger = null, DkimSenderVerifier senderVerifier = null, MailReadHealth health = null) : IMailClient
+internal sealed class MailClient(IOptions<MailOptions> options, ILogger<MailClient> logger = null, DkimSenderVerifier senderVerifier = null, MailReadHealth health = null, GuardedMailConnector connector = null) : IMailClient
 {
     private readonly MailReadHealth _health = health ?? MailReadHealth.Shared;
     /// <summary>How many messages one poll will take, so a large backlog cannot stall a deployment.</summary>
     private const int MaxMessagesPerFetch = 100;
+
+    /// <summary>How many folders a test of the mailbox names.</summary>
+    private const int MaxFoldersListed = 500;
 
     private readonly MailOptions _options = options?.Value ?? new MailOptions();
 
@@ -55,7 +62,7 @@ internal sealed class MailClient(IOptions<MailOptions> options, ILogger<MailClie
 
             await ConnectAsync(client, _options.Smtp, cancellationToken);
             await client.SendAsync(message, cancellationToken);
-            await client.DisconnectAsync(true, cancellationToken);
+            await SayGoodbyeAsync(client, cancellationToken);
 
             return MailSendResult.Ok(message.MessageId);
         }
@@ -120,7 +127,7 @@ internal sealed class MailClient(IOptions<MailOptions> options, ILogger<MailClie
                 highest = uid.Id;
             }
 
-            await client.DisconnectAsync(true, cancellationToken);
+            await SayGoodbyeAsync(client, cancellationToken);
 
             if (_health.Succeeded(key, out var failedBefore))
                 logger?.LogInformation("The mailbox could be read again, after {Failures} failed reads in a row.", failedBefore);
@@ -161,19 +168,102 @@ internal sealed class MailClient(IOptions<MailOptions> options, ILogger<MailClie
         }
     }
 
+    private async Task ConnectAsync(IMailService client, MailServerOptions server, CancellationToken cancellationToken)
+    {
+        await OpenAsync(client, server, cancellationToken);
+
+        if (!string.IsNullOrWhiteSpace(server.UserName)) await SignInAsync(client, server, cancellationToken);
+    }
+
     /// <remarks>
     /// Port zero asks MailKit for the protocol's default, which is why <see cref="MailServerOptions.Port"/>
     /// is nullable rather than carrying a guessed constant per protocol.
     /// </remarks>
-    private static async Task ConnectAsync(IMailService client, MailServerOptions server, CancellationToken cancellationToken)
+    private async Task OpenAsync(IMailService client, MailServerOptions server, CancellationToken cancellationToken)
     {
-        await client.ConnectAsync(server.Host, server.Port ?? 0, SecurityOf(server), cancellationToken);
+        try
+        {
+            if (connector == null) await client.ConnectAsync(server.Host, server.Port ?? 0, SecurityOf(server), cancellationToken);
+            else await OpenGuardedAsync(client, server, cancellationToken);
+        }
+        catch (NotSupportedException e)
+        {
+            throw new MailConnectionException(MailConnectionKind.TlsFailed, e.Message, e);
+        }
+    }
 
-        if (!string.IsNullOrWhiteSpace(server.UserName))
+    /// <remarks>
+    /// The limit is set here because MailKit's own does not cover the TLS handshake over a socket it is given, where a
+    /// silent server would hold the call for good. It reports a handshake that was cut off as a failed one.
+    /// </remarks>
+    private async Task OpenGuardedAsync(IMailService client, MailServerOptions server, CancellationToken cancellationToken)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        limit.CancelAfter(_options.Timeout);
+
+        try
+        {
+            await OpenOverSocketAsync(client, server, limit.Token);
+        }
+        catch (Exception e) when (limit.IsCancellationRequested)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            throw new TimeoutException($"The server did not answer within {_options.Timeout.TotalSeconds:0.#} seconds.", e);
+        }
+    }
+
+    private async Task OpenOverSocketAsync(IMailService client, MailServerOptions server, CancellationToken cancellationToken)
+    {
+        var host = server.Host.Trim();
+        var security = RequiredSecurityOf(server);
+        var port = server.Port ?? DefaultPort(client is IImapClient, security);
+        var socket = await connector.ConnectAsync(host, port, cancellationToken);
+
+        try
+        {
+            await client.ConnectAsync(socket, host, port, security, cancellationToken);
+        }
+        catch
+        {
+            socket.Dispose();
+            throw;
+        }
+
+        if (!client.IsSecure) throw new MailConnectionException(MailConnectionKind.TlsFailed, "The connection is not encrypted.");
+    }
+
+    /// <summary>Ends a connection whose work is done, so what the server does with the goodbye does not change what came of it: a mail it took is sent.</summary>
+    private async Task SayGoodbyeAsync(IMailService client, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await client.DisconnectAsync(true, cancellationToken);
+        }
+        catch (Exception e)
+        {
+            logger?.LogDebug(e, "The mail server did not answer the goodbye.");
+        }
+    }
+
+    private static async Task SignInAsync(IMailService client, MailServerOptions server, CancellationToken cancellationToken)
+    {
+        try
         {
             await client.AuthenticateAsync(server.UserName, server.Password, cancellationToken);
         }
+        catch (Exception e) when (e is NotSupportedException || (e is AuthenticationException && !TakesPassword(client)))
+        {
+            throw new MailConnectionException(MailConnectionKind.SignInNotOffered, e.Message, e);
+        }
     }
+
+    /// <summary>Whether an IMAP server that has turned plain sign-in off offers another way to use a password; true for one that has not.</summary>
+    private static bool TakesPassword(IMailService client)
+        => client is not IImapClient imap
+           || !imap.Capabilities.Contains(ImapCapability.LoginDisabled)
+           || imap.AuthenticationMechanisms.Any(x => !TokenMechanisms.Contains(x));
+
+    private static readonly HashSet<string> TokenMechanisms = new(StringComparer.OrdinalIgnoreCase) { "XOAUTH2", "OAUTHBEARER", "ANONYMOUS", "EXTERNAL", "GSSAPI" };
 
     /// <summary>
     /// The UIDs above the read position. IMAP reads <c>n:*</c> as "n up to the highest UID", so when nothing
@@ -190,53 +280,98 @@ internal sealed class MailClient(IOptions<MailOptions> options, ILogger<MailClie
     internal static IReadOnlyList<UniqueId> Newer(IEnumerable<UniqueId> uids, uint lastUid) => [.. uids.Where(x => x.Id > lastUid).OrderBy(x => x.Id)];
 
     /// <summary>Connects to the IMAP server and opens the folder read-only; null when that worked, otherwise why not.</summary>
-    internal async Task<string> CheckReadAsync(CancellationToken cancellationToken)
-    {
-        if (!CanRead) return "No IMAP server is configured.";
+    internal async Task<string> CheckReadAsync(CancellationToken cancellationToken) => (await TestReadAsync(false, cancellationToken)).Error;
 
+    /// <summary>Connects to the SMTP server and signs in without sending anything; null when that worked, otherwise why not.</summary>
+    internal async Task<string> CheckSendAsync(CancellationToken cancellationToken) => (await TestSendAsync(cancellationToken)).Error;
+
+    /// <summary>Connects to the IMAP server, signs in and opens the folder read-only, and says what came of it.</summary>
+    /// <param name="listFolders">Whether to say which folders the mailbox has.</param>
+    /// <param name="cancellationToken">Stops the test.</param>
+    internal async Task<MailConnectionResult> TestReadAsync(bool listFolders, CancellationToken cancellationToken)
+    {
+        if (!CanRead) return NotConfigured("No IMAP server is configured.");
+
+        string[] folders = [];
         try
         {
             using var client = new ImapClient { Timeout = (int)_options.Timeout.TotalMilliseconds };
             await ConnectAsync(client, _options.Imap, cancellationToken);
+            if (listFolders) folders = await FoldersAsync(client, cancellationToken);
             var folder = await client.GetFolderAsync(_options.Folder ?? "INBOX", cancellationToken);
             await folder.OpenAsync(FolderAccess.ReadOnly, cancellationToken);
-            await client.DisconnectAsync(true, cancellationToken);
-            return null;
+            var count = folder.Count;
+            await SayGoodbyeAsync(client, cancellationToken);
+
+            return new MailConnectionResult { Kind = MailConnectionKind.Ok, MailCount = count, Folders = folders };
         }
         catch (Exception e)
         {
             logger?.LogWarning(e, "The mailbox could not be opened.");
-            return e.Message;
+            return new MailConnectionResult { Kind = MailConnectionFailure.KindOf(e), Error = e.Message, Folders = folders };
         }
     }
 
-    /// <summary>Connects to the SMTP server and signs in without sending anything; null when that worked, otherwise why not.</summary>
-    internal async Task<string> CheckSendAsync(CancellationToken cancellationToken)
+    /// <summary>Connects to the SMTP server and signs in without sending anything, and says what came of it.</summary>
+    internal async Task<MailConnectionResult> TestSendAsync(CancellationToken cancellationToken)
     {
-        if (!_options.Smtp.IsConfigured) return "No SMTP server is configured.";
+        if (!_options.Smtp.IsConfigured) return NotConfigured("No SMTP server is configured.");
 
         try
         {
             using var client = new SmtpClient { Timeout = (int)_options.Timeout.TotalMilliseconds };
             await ConnectAsync(client, _options.Smtp, cancellationToken);
-            await client.DisconnectAsync(true, cancellationToken);
-            return null;
+            await SayGoodbyeAsync(client, cancellationToken);
+
+            return new MailConnectionResult { Kind = MailConnectionKind.Ok };
         }
         catch (Exception e)
         {
             logger?.LogWarning(e, "The SMTP server could not be reached.");
-            return e.Message;
+            return new MailConnectionResult { Kind = MailConnectionFailure.KindOf(e), Error = e.Message };
+        }
+    }
+
+    private static MailConnectionResult NotConfigured(string error) => new() { Kind = MailConnectionKind.Failed, Error = error };
+
+    /// <summary>The folders that can be opened, by full name; empty when the server will not list them, which does not stop one from being read.</summary>
+    private static async Task<string[]> FoldersAsync(ImapClient client, CancellationToken cancellationToken)
+    {
+        if (client.PersonalNamespaces.Count == 0) return [];
+
+        try
+        {
+            var folders = await client.GetFoldersAsync(client.PersonalNamespaces[0], cancellationToken: cancellationToken);
+
+            return [.. folders
+                .Where(x => (x.Attributes & (FolderAttributes.NoSelect | FolderAttributes.NonExistent)) == 0)
+                .Select(x => x.FullName)
+                .Order(StringComparer.OrdinalIgnoreCase)
+                .Take(MaxFoldersListed)];
+        }
+        catch (ImapCommandException)
+        {
+            return [];
         }
     }
 
     /// <remarks>
-    /// <c>UseSsl</c> on a submission port (587, 25) means STARTTLS, required — what <c>System.Net.Mail</c> meant
-    /// by it, and what SMTP on those ports speaks. Anywhere else it means TLS from the first byte (465, 993).
+    /// <c>UseSsl</c> on a port that starts in the clear (587 and 25 for SMTP, 143 for IMAP) means STARTTLS, required —
+    /// what those ports speak. Anywhere else it means TLS from the first byte (465, 993).
     /// Without it, TLS is still used whenever the server offers it.
     /// </remarks>
     internal static SecureSocketOptions SecurityOf(MailServerOptions server) => server.UseSsl
-        ? server.Port is 587 or 25 ? SecureSocketOptions.StartTls : SecureSocketOptions.SslOnConnect
+        ? StartsInTheClear(server.Port) ? SecureSocketOptions.StartTls : SecureSocketOptions.SslOnConnect
         : SecureSocketOptions.StartTlsWhenAvailable;
+
+    /// <summary>As <see cref="SecurityOf"/>, but never without TLS: a well-known port decides how it starts, and only on another port does <c>UseSsl</c>.</summary>
+    internal static SecureSocketOptions RequiredSecurityOf(MailServerOptions server)
+        => StartsInTheClear(server.Port) || (server.Port is not (993 or 465) && !server.UseSsl) ? SecureSocketOptions.StartTls : SecureSocketOptions.SslOnConnect;
+
+    internal static int DefaultPort(bool imap, SecureSocketOptions security)
+        => security == SecureSocketOptions.SslOnConnect ? imap ? 993 : 465 : imap ? 143 : 587;
+
+    private static bool StartsInTheClear(int? port) => port is 143 or 587 or 25;
 
     private static async Task<byte[]> RawAsync(MimeMessage message, CancellationToken cancellationToken)
     {
