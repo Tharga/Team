@@ -290,6 +290,55 @@ public class SupportDeskPresenceTests
         Assert.Equal(expected, await new SupportPresence(desk, Slack(slack, time)).GetAsync());
     }
 
+    /// <summary>Slack cannot tell who asked not to be shown, so while everybody on the desk did, it is not asked.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    [InlineData(null)]
+    public async Task EverybodyOnTheDeskHidden_IsUnknown_WhateverSlackWouldSay(bool? activeInSlack)
+    {
+        var (desk, time) = Build();
+        var slack = Substitute.For<ISlackClient>();
+        slack.GetChannelMembersAsync("#support", Arg.Any<CancellationToken>()).Returns(["U1"]);
+        slack.IsActiveAsync("U1", Arg.Any<CancellationToken>()).Returns(activeInSlack);
+        desk.Set(Ann, SupportStaffStatus.Hidden);
+        desk.Set(Ben, SupportStaffStatus.Hidden);
+
+        Assert.Equal(SupportPresenceState.Unknown, await new SupportPresence(desk, Slack(slack, time)).GetAsync());
+        await slack.DidNotReceive().IsActiveAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData(true, SupportPresenceState.Online)]
+    [InlineData(false, SupportPresenceState.Away)]
+    public async Task SomebodyElseOnTheDesk_BesideSomebodyHidden_StillAsksSlack(bool activeInSlack, SupportPresenceState expected)
+    {
+        var (desk, time) = Build();
+        var slack = Substitute.For<ISlackClient>();
+        slack.GetChannelMembersAsync("#support", Arg.Any<CancellationToken>()).Returns(["U1"]);
+        slack.IsActiveAsync("U1", Arg.Any<CancellationToken>()).Returns(activeInSlack);
+        desk.Set(Ann, SupportStaffStatus.Hidden);
+        desk.Set(Ben, SupportStaffStatus.Away);
+
+        Assert.Equal(expected, await new SupportPresence(desk, Slack(slack, time)).GetAsync());
+    }
+
+    [Fact]
+    public async Task NoLongerHidden_SlackIsAskedAgain()
+    {
+        var (desk, time) = Build();
+        var slack = Substitute.For<ISlackClient>();
+        slack.GetChannelMembersAsync("#support", Arg.Any<CancellationToken>()).Returns(["U1"]);
+        slack.IsActiveAsync("U1", Arg.Any<CancellationToken>()).Returns(true);
+        var presence = new SupportPresence(desk, Slack(slack, time));
+
+        desk.Set(Ann, SupportStaffStatus.Hidden);
+        Assert.Equal(SupportPresenceState.Unknown, await presence.GetAsync());
+
+        desk.Set(Ann, SupportStaffStatus.Away);
+        Assert.Equal(SupportPresenceState.Online, await presence.GetAsync());
+    }
+
     [Fact]
     public async Task WithoutSlack_TheDeskIsTheAnswer()
     {

@@ -2291,7 +2291,10 @@ customer the assistant could not answer, beside **Talk to a person**, rather tha
   A choice remembered from before Automatic existed was called Online and comes back as Automatic, so nobody's behaviour
   changes on upgrade.
 - **Slack**, where a support channel is configured: **who is active on that channel**, so adding somebody to the
-  channel is how they become support there, and there is no second list to keep in step.
+  channel is how they become support there, and there is no second list to keep in step. **While everybody on the desk
+  chose Hidden, Slack is not asked**, and members are told nothing: Slack cannot tell who asked not to be shown. Somebody
+  active only in Slack is not shown either during that time. With anybody else on the desk Slack counts as usual, and it
+  still counts a person who is Hidden on the desk but active on the channel.
 
 **`Unknown` must render as nothing, never as "offline".** Telling a customer not to bother when support is in
 fact there is worse than saying nothing, and unknown is what a rate limit, a network blip and an
@@ -2308,8 +2311,8 @@ team (`support:unassigned:manage`), and `SupportDeskStatus` shows them nothing. 
 follows it.
 
 > **The desk is in-process**, as typing is. On several instances, each knows only the support people connected to it,
-> so a member on another instance may read away while somebody could answer. That costs the member a notice, never a
-> refused question.
+> so a member on another instance may read away while somebody could answer, and Hidden holds only for members on the
+> same instance while Slack is configured. That costs the member a notice, never a refused question.
 
 ### What members see
 
