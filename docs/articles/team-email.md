@@ -204,6 +204,80 @@ Setting one up:
 `MailboxHealth` (`IsConfigured`, `IsReachable`, `Error`) without throwing. Put it on your health endpoint: the
 poller only logs a failed read, so a wrong password otherwise shows as mail that never arrives.
 
+### A team's own mail server
+
+A team may have a mail server of its own. Test its settings before you save them, so whoever types them is told what is
+wrong with them:
+
+```csharp
+builder.Services.AddThargaTeamMailServers();
+```
+
+```csharp
+// ITeamMailServerService, checked against mailbox:manage in the team
+var mail = new MailOptions { Folder = "INBOX" };
+mail.Imap.Host = "imap.example.org";
+mail.Imap.UserName = "registry@example.org";
+mail.Imap.Password = password;
+
+var result = await mailServers.TestReadAsync(teamKey, mail);   // TestSendAsync does the same for mail.Smtp
+if (!result.Success) ShowReason(result.Kind);
+```
+
+- **Neither test throws for a server that does not work.** `MailConnectionResult.Kind` says what happened, for you to
+  translate, and `Error` is the server's own message.
+- **`TestReadAsync`** connects, signs in and opens the folder read-only. `MailCount` is how many mails it holds and
+  `Folders` which folders exist, also when the one asked for is not among them.
+- **`TestSendAsync`** connects and signs in, and sends nothing.
+- **Nothing is stored.** The settings and the password are yours to keep, and the password reaches neither the log nor the audit.
+- **This version tests the settings.** Reading and sending a team's mail through its own server is not part of it yet.
+
+| `MailConnectionKind` | What to tell the person |
+|---|---|
+| `Ok` | It works |
+| `HostNotFound` | No server has that name |
+| `Unreachable` | The server did not answer, or may not be connected to |
+| `TlsFailed` | No encrypted connection: the server offers none, or its certificate is not accepted |
+| `SignInRefused` | The user name or password is wrong |
+| `FolderNotFound` | The mailbox has no such folder |
+| `SignInNotOffered` | The server does not take a user name and password |
+| `Failed` | Anything else; see `Error` |
+
+**TLS is always required** for a team's server, and is in place before the password is sent. Ports 993 and 465 use it from
+the first byte, 143, 587 and 25 switch to it with STARTTLS. On any other port `UseSsl` chooses between the two. It never
+means a connection without encryption.
+
+**Only the public internet is connected to**, because a team types the server's name and your application makes the
+connection. A name that resolves to a private address, to the machine itself or to a cloud platform's own services is
+refused. The name is resolved once and the checked address is the one connected to. A refusal reads as `Unreachable` with the
+same message as a server that does not answer, and the reason is in the log alone.
+
+If your teams use a mail server on your own network, open the connection yourself. **This replaces the check above**, so
+allow only what you mean to:
+
+```csharp
+builder.Services.AddThargaTeamMailServers(o => o.ConnectTeamServer = async (host, port, cancellationToken) =>
+{
+    var addresses = await Dns.GetHostAddressesAsync(host, cancellationToken);
+    var allowed = addresses.FirstOrDefault(MayBeConnectedTo) ?? throw new InvalidOperationException("Not an allowed mail server.");
+
+    var socket = new Socket(allowed.AddressFamily, SocketType.Stream, ProtocolType.Tcp);
+    try
+    {
+        await socket.ConnectAsync(allowed, port, cancellationToken);   // the address that was checked, not the name
+        return socket;
+    }
+    catch
+    {
+        socket.Dispose();
+        throw;
+    }
+});
+```
+
+It is used for teams' servers only, never for the host's own mailboxes. `AddThargaTeamMailServers` needs
+`AddThargaTeamMailbox`, which registers the scope; without it every test is refused.
+
 ### What a host does with the mail
 
 Nothing is registered anywhere automatically. `ITeamMailboxService` lists a team's mail, opens one, returns its
@@ -259,7 +333,7 @@ under the same id.
 |---|---|---|
 | `mailbox:read` | Team | List and open the team's mail, see its addresses |
 | `mailbox:handle` | Team | Record what became of a mail |
-| `mailbox:manage` | Team | Issue and rotate the team's address (retiring the old one at once if asked), and set its own prefix |
+| `mailbox:manage` | Team | Issue and rotate the team's address (retiring the old one at once if asked), set its own prefix, and test its own mail server |
 | `mailbox:postmaster:read` | System | List and open mail no team owns, and its files |
 | `mailbox:postmaster:manage` | System | Route such a mail to a team, or archive and restore it |
 

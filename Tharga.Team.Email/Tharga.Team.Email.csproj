@@ -43,12 +43,12 @@
       were built on MailKit or MimeKit 4 builds green and fails to load MimeKit at run time when they send mail. Such a
       host moves those dependencies to 5 as well, or stays on 4.16.
     -->
-    <PackageReference Include="MailKit" Version="5.1.1" />
+    <PackageReference Include="MailKit" Version="5.2.0" />
     <!--
       DKIM, which verifies an inbound sender. MailKit 5 carries only MimeKit.Core, so the cryptography half of
       MimeKit is referenced on its own; it brings BouncyCastle with it.
     -->
-    <PackageReference Include="MimeKit.Cryptography" Version="5.1.1" />
+    <PackageReference Include="MimeKit.Cryptography" Version="5.2.0" />
     <!--
       DNS TXT lookups for the DKIM keys that verify an inbound sender; the BCL resolves addresses only. Every
       host on MongoDB already carries it, because the driver takes it for SRV records.
@@ -59,7 +59,7 @@
       an HTML body names. Referenced here rather than taken through the sanitizer's dependency, because the
       transport uses it on its own account and has to keep doing so if it is lifted out.
     -->
-    <PackageReference Include="AngleSharp" Version="1.11.2" />
+    <PackageReference Include="AngleSharp" Version="1.11.3" />
     <!-- 10.x on net10.0, 11.x on net11.0: see Directory.Build.props. -->
     <PackageReference Include="System.Security.Cryptography.Pkcs" Version="$(MsRuntimeVersion)" />
     <!-- Mail to users protects its unsubscribe links with Data Protection and answers them on an ASP.NET route.

@@ -129,6 +129,7 @@ public class InvitationMailSenderTests
     [Theory]
     [InlineData(587, true, SecureSocketOptions.StartTls)]
     [InlineData(25, true, SecureSocketOptions.StartTls)]
+    [InlineData(143, true, SecureSocketOptions.StartTls)]
     [InlineData(465, true, SecureSocketOptions.SslOnConnect)]
     [InlineData(993, true, SecureSocketOptions.SslOnConnect)]
     [InlineData(587, false, SecureSocketOptions.StartTlsWhenAvailable)]
