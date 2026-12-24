@@ -41,6 +41,15 @@ internal sealed class SupportDeskPresence(IOptions<SupportCaseOptions> options, 
         }
     }
 
+    /// <summary>Whether somebody is on the desk and all of them chose <see cref="SupportStaffStatus.Hidden"/>, which <see cref="State"/> does not tell from an empty desk.</summary>
+    public bool EverybodyHidden
+    {
+        get
+        {
+            lock (_lock) return _staff.Count > 0 && _staff.Values.All(x => x.Status == SupportStaffStatus.Hidden);
+        }
+    }
+
     /// <summary>What <paramref name="identity"/> chose, or <c>null</c> when they have set nothing.</summary>
     public SupportStaffStatus? StatusOf(string identity)
     {
