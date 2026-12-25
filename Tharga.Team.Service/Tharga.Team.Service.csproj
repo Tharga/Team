@@ -52,6 +52,8 @@
       good as its parser's agreement with the browser's, and AngleSharp parses as HTML5 does.
     -->
     <PackageReference Include="HtmlSanitizer" Version="11.0.103" />
+    <!-- The sanitizer's parser, named to raise its minimum: before 1.11.4 repeated markup can exhaust the stack and end the process. -->
+    <PackageReference Include="AngleSharp" Version="1.11.4" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Tharga.Team\Tharga.Team.csproj" />
