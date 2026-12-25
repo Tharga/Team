@@ -1,6 +1,8 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Tharga.Team.Email.Users;
 using Tharga.Team.Service;
 
 namespace Tharga.Team.Email.Mailbox;
@@ -23,7 +25,8 @@ public static class TeamMailServerRegistration
 
     /// <summary>
     /// As <see cref="AddThargaTeamMailServers(IServiceCollection, Action{TeamMailServerOptions})"/>, and reads the mailbox of every
-    /// team that <typeparamref name="TProvider"/> names into the team mailbox.
+    /// team that <typeparamref name="TProvider"/> names into the team mailbox. Mail to users marked <see cref="UserMail.SendAsTeam"/> is
+    /// sent through the server it gives for the team.
     /// </summary>
     /// <remarks>
     /// Needs <see cref="TeamMailboxRegistration.AddThargaTeamMailbox"/>, with or without a catch-all mailbox, an
@@ -40,7 +43,20 @@ public static class TeamMailServerRegistration
         services.TryAddSingleton<IOwnMailboxSource, MailClientOwnMailboxSource>();
         services.TryAddScoped<TeamMailReceiver>();
         services.AddHostedService<TeamMailServerPoller>();
+        services.TryAddScoped(sp =>
+        {
+            var timeout = SendTimeout(sp.GetRequiredService<IOptions<TeamMailServerOptions>>().Value, sp.GetRequiredService<IOptions<UserMailOptions>>().Value);
+
+            return new TeamMailSending(
+                sp.GetRequiredService<ITeamMailServerProvider>(),
+                mail => new MailClient(Options.Create(mail), sp.GetService<ILogger<MailClient>>(), connector: sp.GetRequiredService<GuardedMailConnector>(), sendTimeout: timeout),
+                sp.GetService<ILogger<TeamMailSending>>());
+        });
 
         return services;
     }
+
+    /// <summary>At most half the lease, so a slow server never holds a mail until another instance may take it and send it again.</summary>
+    internal static TimeSpan SendTimeout(TeamMailServerOptions servers, UserMailOptions mail)
+        => servers.SendTimeout < mail.Lease / 2 ? servers.SendTimeout : mail.Lease / 2;
 }

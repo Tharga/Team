@@ -44,6 +44,8 @@ commands to connect it, with the team's key filled in:
 |---|---|
 | `Imap:Host` | The mail server, such as `imap.example.org`. It must be on the internet and offer TLS. |
 | `Imap:UserName`, `Imap:Password` | The mailbox's sign-in. Many providers want an app password here. |
+| `Smtp:Host`, `Smtp:UserName`, `Smtp:Password` | The server to send through, such as `smtp.example.org`. |
+| `FromAddress`, `FromName` | The sender. The address is needed to send. |
 | `Folder` | The folder to read. `INBOX` when unset. |
 | `ReadSince` | Mail received before this is not taken, such as `2026-12-01`. A day before the sample started when unset. |
 
@@ -54,6 +56,9 @@ commands to connect it, with the team's key filled in:
   `%LOCALAPPDATA%\Tharga.Team.Sample\mail`.
 - **Test a mail server** on the same page tries settings, for reading and for sending, without saving them. No mail is
   sent.
+- **Write as the team** on the same page previews a mail in the team's own look, and sends it to yourself. Without `Smtp:Host` it
+  goes through the sample's own server, `UserMail:Smtp`. Outside production a mail is withheld unless `Email:Override:Address` is set, which then
+  receives it.
 - **To disconnect it**, remove `Imap:Host`. The mail already read stays.
 
 ## Connect Slack

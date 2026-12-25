@@ -118,6 +118,13 @@ public interface IUserMailOutbox
     /// mail when this is false, rather than keep its text for the retention period. The default is false, so an outbox written earlier refuses rather than keeps it.
     /// </summary>
     bool PurgesSensitiveBody => false;
+
+    /// <summary>
+    /// Whether the outbox keeps <see cref="UserMail.SendAsTeam"/> and <see cref="UserMail.TemplateHtml"/> with the mail, and returns them from a claim; a sensitive mail's template is
+    /// removed with its text. The queue refuses a mail that uses either when this is false, since a choice that was lost would send the team's mail from the application's address, or
+    /// in the application's look. The default is false, so an outbox written earlier refuses rather than loses it.
+    /// </summary>
+    bool KeepsTeamSending => false;
 }
 
 /// <summary>The sender and reply address a mail went with.</summary>

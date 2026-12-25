@@ -80,6 +80,9 @@ public readonly record struct MailSendResult(bool Success, string Error, string 
 
     /// <summary>The server refused the sender address.</summary>
     public static MailSendResult SenderNotAccepted(string error) => new(false, error, null, true);
+
+    /// <summary>Whether it was the server that failed rather than this mail: it was not reached, or did not take the sign-in, so another mail would fare the same.</summary>
+    internal bool ServerFailed { get; init; }
 }
 
 /// <summary>

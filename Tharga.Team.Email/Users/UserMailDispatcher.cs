@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using MimeKit;
+using Tharga.Team.Email.Mailbox;
 using Tharga.Team.Service.Email;
 
 namespace Tharga.Team.Email.Users;
@@ -21,6 +22,11 @@ namespace Tharga.Team.Email.Users;
 /// be read. A user with no address, a category no longer registered or a mail the non-production policy withholds
 /// would fail the same way every time, so they fail at once with the reason. The recipient's address is never logged.
 /// </para>
+/// <para>
+/// <b>A mail sent as a team goes through the team's own server</b> (Tharga/Team#674), after the policy has decided as for any
+/// other mail, and never through the application's because the team's failed. A server that failed is not tried again in the
+/// same pass, so one team's mail does not hold up everybody else's.
+/// </para>
 /// </remarks>
 internal sealed class UserMailDispatcher(
     IUserMailOutbox outbox,
@@ -36,7 +42,8 @@ internal sealed class UserMailDispatcher(
     MailTemplate template = null,
     ContactMailSending contacts = null,
     MailOutcomeNotifier notifier = null,
-    UserNoticeFooter noticeFooter = null)
+    UserNoticeFooter noticeFooter = null,
+    TeamMailSending teams = null)
 {
     internal const string OptedOutReason = "The recipient does not receive this category.";
     internal const string WithheldReason = "Withheld by the non-production mail policy: set Email:Override to receive it.";
@@ -48,10 +55,13 @@ internal sealed class UserMailDispatcher(
 
     private readonly Dictionary<string, UserMailBatch> _batches = new(StringComparer.Ordinal);
     private readonly UserMailComposer _composer = new(footer, template);
+    private readonly Dictionary<string, string> _failedServers = new(StringComparer.Ordinal);
 
     /// <summary>Sends claimed mail until none is due or a batch is done, and returns how many were handled.</summary>
     public async Task<int> RunAsync(string claimant, CancellationToken cancellationToken)
     {
+        _failedServers.Clear();
+
         var handled = 0;
         var batch = Math.Max(1, options.Value.BatchSize);
 
@@ -132,13 +142,43 @@ internal sealed class UserMailDispatcher(
         var decision = Decide(item, recipient.EMail.Trim(), mail.Subject);
         if (!decision.ShouldSend) return await FailAsync(item, claimant, WithheldReason, cancellationToken);
 
-        var composed = _composer.Compose(mail.Subject, mail.Body, mail.BodyHtml, await FooterAsync(mail, category));
+        if (retry && mail.SendAsTeam && _failedServers.TryGetValue(mail.TeamKey, out var failure)) return await RetryAsync(item, claimant, failure, true, cancellationToken);
 
-        var from = UserMailCategorySender.Override(options.Value, category, mail.FromName);
-        var replyTo = UserMailCategorySender.ReplyTo(options.Value, category, mail.ReplyTo);
+        var team = await TeamSenderAsync(mail, cancellationToken);
+        if (team?.Error != null) return await RetryAsync(item, claimant, team.Error, retry, cancellationToken);
 
-        return await DeliverAsync(item, claimant, mailClient, Outbound(mail, composed, recipient, decision, replyTo, from), recipient.EMail, retry, cancellationToken);
+        var composed = _composer.Compose(mail.Subject, mail.Body, mail.BodyHtml, await FooterAsync(mail, category), mail.TemplateHtml);
+
+        var from = team?.From ?? UserMailCategorySender.Override(options.Value, category, mail.FromName);
+        var replyTo = team == null ? UserMailCategorySender.ReplyTo(options.Value, category, mail.ReplyTo) : mail.ReplyTo;
+        var outbound = Outbound(mail, composed, recipient, decision, replyTo, from);
+
+        return await DeliverAsync(item, claimant, team?.Client ?? mailClient, outbound, recipient.EMail, retry, cancellationToken, team == null ? null : mail.TeamKey);
     }
+
+    /// <summary>The mail as its recipient would receive it, by the rules and the renderer it is sent with; the unsubscribe link in it unsubscribes nobody.</summary>
+    /// <exception cref="ArgumentException">The category is not registered.</exception>
+    public async Task<MailPreview> PreviewAsync(UserMail mail, CancellationToken cancellationToken)
+    {
+        var category = categories.Get(mail.Category, nameof(mail));
+        var (subject, body, html) = UserMailComposer.Draft(mail.Subject, mail.Body, mail.BodyHtml);
+        var composed = _composer.Compose(subject, body, html, await _composer.FooterAsync(null, category), mail.TemplateHtml);
+        var team = await TeamSenderAsync(mail, cancellationToken);
+
+        return new MailPreview
+        {
+            From = team == null ? UserMailCategorySender.Display(options.Value, category, mail.FromName) : team.From,
+            ReplyTo = team == null ? UserMailCategorySender.ReplyTo(options.Value, category, mail.ReplyTo) : mail.ReplyTo,
+            To = mail.RecipientUserKey == null ? mail.RecipientAddress : null,
+            Subject = subject,
+            Html = composed.BodyHtml,
+            Text = composed.Body
+        };
+    }
+
+    /// <summary>The team's own sender for a mail that is sent as the team; null when the mail goes as the application's.</summary>
+    private Task<TeamMailSender> TeamSenderAsync(UserMail mail, CancellationToken cancellationToken)
+        => mail.SendAsTeam && teams != null ? teams.FindAsync(mail.TeamKey, mail.FromName, cancellationToken) : Task.FromResult<TeamMailSender>(null);
 
     /// <summary>The category's footer, or for a notice mail in a category that offers none, the notices' own.</summary>
     private async Task<UserMailFooterContent> FooterAsync(UserMail mail, UserMailCategory category)
@@ -191,9 +231,10 @@ internal sealed class UserMailDispatcher(
     }
 
     /// <summary>Sends the mail and records it sent with the address it was addressed to, or leaves it to be tried again.</summary>
-    private async Task<UserMailStatus> DeliverAsync(UserMailItem item, string claimant, IMailClient client, OutboundMail outbound, string address, bool retry, CancellationToken cancellationToken)
+    private async Task<UserMailStatus> DeliverAsync(UserMailItem item, string claimant, IMailClient client, OutboundMail outbound, string address, bool retry, CancellationToken cancellationToken, string teamKey = null)
     {
         var result = await client.SendAsync(outbound, cancellationToken);
+        if (teamKey != null && result.ServerFailed) _failedServers[teamKey] = result.Error;
         if (!result.Success) return await RetryAsync(item, claimant, result.Error, retry, cancellationToken);
 
         await RecordAsync(outbox.MarkSentAsync(item.Id, claimant, result.MessageId, UserMailAddresses.Normalize(address), RouteOf(client, outbound), Now(), cancellationToken), item);

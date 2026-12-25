@@ -92,6 +92,32 @@ public sealed record UserMail
     /// <c>List-Unsubscribe</c> headers, several (the daily summary) a footer naming the notice settings. Null for other mail.
     /// </summary>
     public string[] NoticeKeys { get; init; }
+
+    /// <summary>
+    /// Whether the mail is the team's own correspondence, sent through the mail server of the team in <see cref="TeamKey"/> and from its address when the team has one
+    /// (Tharga/Team#674). Default false: a mail that only names a team, such as an invitation to it, is the application's.
+    /// </summary>
+    /// <remarks>
+    /// The team's server comes from the host's <c>ITeamMailServerProvider</c>. When it gives none for sending, the mail goes as any other. When the team's server fails, or its
+    /// settings cannot be read, the mail is tried again and then given up with the reason; it is never sent from the application's address instead. It goes under
+    /// <see cref="FromName"/>, or the team's name; the category's sender is not used, and replies go to the team unless <see cref="ReplyTo"/> names another address.
+    /// <para>
+    /// Refused when queued without a <see cref="TeamKey"/>, or when the outbox does not keep the choice (<see cref="IUserMailOutbox.KeepsTeamSending"/>). Nothing here checks who asks:
+    /// check that the caller may write for the team first.
+    /// </para>
+    /// </remarks>
+    public bool SendAsTeam { get; init; }
+
+    /// <summary>
+    /// The HTML frame this one mail goes out in, in place of the application's mail template, with the same placeholders; <c>{{content}}</c> is required. Null uses the
+    /// application's template (Tharga/Team#674).
+    /// </summary>
+    /// <remarks>
+    /// <b>Trusted markup, not sanitized.</b> Build it on the server from your own template and the values a team may set, encoded; never pass on HTML that somebody typed.
+    /// It counts towards the longest body allowed, and is kept with the mail, or for a sensitive mail (<see cref="SensitiveBody"/>) only until it is done. Refused when queued
+    /// without <c>{{content}}</c>, or when the outbox does not keep it (<see cref="IUserMailOutbox.KeepsTeamSending"/>).
+    /// </remarks>
+    public string TemplateHtml { get; init; }
 }
 
 /// <summary>A file sent with a <see cref="UserMail"/>.</summary>

@@ -29,6 +29,8 @@ internal sealed class MongoUserMailOutbox(IUserMailCollection collection, IUserM
 
     public bool PurgesSensitiveBody => true;
 
+    public bool KeepsTeamSending => true;
+
     public async Task<UserMailQueued> AddAsync(UserMail mail, DateTime queuedAt, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(mail);
@@ -385,7 +387,7 @@ internal sealed class MongoUserMailOutbox(IUserMailCollection collection, IUserM
     private async Task<UserMailItemPage> PageAsync(FilterDefinition<UserMailEntity> filter, SortDefinition<UserMailEntity> sort, int pageSize, CancellationToken cancellationToken, bool withoutBodies = false)
     {
         var size = Math.Clamp(pageSize, 1, 500);
-        var projection = Builders<UserMailEntity>.Projection.Exclude(AttachmentContentField).Exclude(nameof(UserMailEntity.SensitiveContent));
+        var projection = Builders<UserMailEntity>.Projection.Exclude(AttachmentContentField).Exclude(nameof(UserMailEntity.SensitiveContent)).Exclude(nameof(UserMailEntity.TemplateHtml));
         if (withoutBodies) projection = projection.Exclude(nameof(UserMailEntity.Body)).Exclude(nameof(UserMailEntity.BodyHtml));
 
         var found = await collection.GetManyAsync(filter, new Options<UserMailEntity>
@@ -580,7 +582,9 @@ internal sealed class MongoUserMailOutbox(IUserMailCollection collection, IUserM
         BodyHtml = mail.SensitiveBody ? null : mail.BodyHtml,
         Body = mail.SensitiveBody ? null : mail.Body,
         SensitiveBody = mail.SensitiveBody,
-        SensitiveContent = mail.SensitiveBody ? new UserMailSensitiveContentEntity { BodyHtml = mail.BodyHtml, Body = mail.Body } : null,
+        SensitiveContent = mail.SensitiveBody ? new UserMailSensitiveContentEntity { BodyHtml = mail.BodyHtml, Body = mail.Body, TemplateHtml = mail.TemplateHtml } : null,
+        SendAsTeam = mail.SendAsTeam,
+        TemplateHtml = mail.SensitiveBody ? null : mail.TemplateHtml,
         Attachments = [.. (mail.Attachments ?? []).Select(ToAttachmentEntity)],
         ReplyTo = mail.ReplyTo,
         DeduplicationKey = mail.DeduplicationKey,
@@ -624,7 +628,9 @@ internal sealed class MongoUserMailOutbox(IUserMailCollection collection, IUserM
             FromName = entity.FromName,
             InReplyTo = entity.InReplyTo,
             References = entity.References,
-            NoticeKeys = entity.NoticeKeys
+            NoticeKeys = entity.NoticeKeys,
+            SendAsTeam = entity.SendAsTeam,
+            TemplateHtml = entity.SensitiveBody ? (withSensitiveContent ? entity.SensitiveContent?.TemplateHtml : null) : entity.TemplateHtml
         },
         BatchId = entity.BatchId,
         Refused = entity.Refused,

@@ -7,6 +7,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Tharga.Team.Email.Invitations;
+using Tharga.Team.Email.Mailbox;
 using Tharga.Team.Service;
 using Tharga.Team.Service.Audit;
 using Tharga.Team.Service.Email;
@@ -100,7 +101,8 @@ public static class UserMailRegistration
             sp.GetService<MailTemplate>(),
             sp.GetService<ContactMailSending>(),
             sp.GetRequiredService<MailOutcomeNotifier>(),
-            sp.GetService<UserNoticeFooter>()));
+            sp.GetService<UserNoticeFooter>(),
+            sp.GetService<TeamMailSending>()));
 
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IHostedService, UserMailSender>());
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IMailBounceHandler, UserMailBounceHandler>());

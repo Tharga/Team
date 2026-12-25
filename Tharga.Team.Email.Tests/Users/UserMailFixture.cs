@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.Options;
+using Tharga.Team.Email.Mailbox;
 using Tharga.Team.Email.Tests.Mailbox;
 using Tharga.Team.Email.Users;
 using Tharga.Team.Service.Audit;
@@ -50,6 +51,9 @@ internal sealed class UserMailFixture
 
     public MailTemplate Template { get; set; }
 
+    /// <summary>The mail servers teams have of their own; null, as it is by default, is a host without a provider of them.</summary>
+    public RecordingTeamServers Teams { get; set; }
+
     public UserMailFooter Footer(ITextResolver texts = null) => new(Tokens, Wrapped, new UserMailText(texts));
 
     public UserMailPreferences Preferences => new(Categories, Store, new CompositeAuditLogger([Audit], Microsoft.Extensions.Options.Options.Create(new AuditOptions())), new AuditEntryFactory(null));
@@ -76,7 +80,7 @@ internal sealed class UserMailFixture
     };
 
     public UserMailDispatcher Dispatcher(ITextResolver texts = null)
-        => new(Outbox, Categories, Preferences, Recipients, Mail, Policy, Footer(texts), Wrapped, Time, null, Template, null, Notifier);
+        => new(Outbox, Categories, Preferences, Recipients, Mail, Policy, Footer(texts), Wrapped, Time, null, Template, null, Notifier, teams: Teams?.Sending);
 
     public Task<UserMailQueued> QueueAsync(string category = News, string dedup = null, UserMailAttachment[] attachments = null)
         => Queue.QueueAsync(new UserMail
@@ -88,6 +92,38 @@ internal sealed class UserMailFixture
             DeduplicationKey = dedup,
             Attachments = attachments ?? []
         });
+}
+
+/// <summary>Mail servers of teams, in memory: what the host says of each, and a client per server that records what was sent through it.</summary>
+internal sealed class RecordingTeamServers : ITeamMailServerProvider
+{
+    private readonly Dictionary<string, MailOptions> _servers = [];
+    private readonly Dictionary<MailOptions, RecordingMailClient> _clients = [];
+
+    public TeamMailSending Sending => new(this, x => _clients[x]);
+
+    public List<string> Asked { get; } = [];
+
+    public Exception Failure { get; set; }
+
+    public RecordingMailClient Add(string teamKey, string address, string name = null, string smtpHost = "smtp.example.org")
+    {
+        var mail = new MailOptions { FromAddress = address, FromName = name };
+        mail.Smtp.Host = smtpHost;
+        _servers[teamKey] = mail;
+
+        return _clients[mail] = new RecordingMailClient();
+    }
+
+    public Task<IReadOnlyList<string>> ListReadingTeamsAsync(CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<string>>([]);
+
+    public Task<TeamMailServer> GetAsync(string teamKey, CancellationToken cancellationToken)
+    {
+        Asked.Add(teamKey);
+        if (Failure != null) throw Failure;
+
+        return Task.FromResult(_servers.TryGetValue(teamKey, out var mail) ? new TeamMailServer { Mail = mail, ReadSince = UserMailFixture.Start } : null);
+    }
 }
 
 internal sealed class InMemoryUserMailOutbox : IUserMailOutbox
@@ -112,6 +148,9 @@ internal sealed class InMemoryUserMailOutbox : IUserMailOutbox
 
     /// <summary>Whether it declares that it removes a sensitive mail's text when the mail is done, as the MongoDB outbox does; it does by default.</summary>
     public bool PurgesSensitiveBody { get; set; } = true;
+
+    /// <summary>Whether it declares that it keeps what a mail sent as a team needs, as the MongoDB outbox does; it does by default.</summary>
+    public bool KeepsTeamSending { get; set; } = true;
 
     public Task<string> AddBatchAsync(UserMailBatch batch, DateTime queuedAt, CancellationToken cancellationToken = default)
     {
@@ -430,7 +469,7 @@ internal sealed class InMemoryUserMailOutbox : IUserMailOutbox
         ClaimedBy = null,
         ClaimedUntil = null,
         Mail = item.Mail.SensitiveBody
-            ? item.Mail with { Body = null, BodyHtml = null, Attachments = [.. item.Mail.Attachments.Select(x => x with { Content = null })] }
+            ? item.Mail with { Body = null, BodyHtml = null, TemplateHtml = null, Attachments = [.. item.Mail.Attachments.Select(x => x with { Content = null })] }
             : item.Mail with { Attachments = [.. item.Mail.Attachments.Select(x => x with { Content = null })] }
     };
 

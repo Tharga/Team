@@ -133,6 +133,14 @@ public record UserMailEntity : EntityBase
     [BsonIgnoreIfNull]
     public string[] NoticeKeys { get; init; }
 
+    /// <summary>Whether the mail is sent as the team in <see cref="TeamKey"/>, through its own mail server (Tharga/Team#674).</summary>
+    [BsonIgnoreIfDefault]
+    public bool SendAsTeam { get; init; }
+
+    /// <summary>The frame the mail goes out in, or null for the host's; a sensitive mail's is in <see cref="SensitiveContent"/>.</summary>
+    [BsonIgnoreIfNull]
+    public string TemplateHtml { get; init; }
+
     /// <summary>Whether the mail was queued as sensitive (Tharga/Team#559): its text is kept in <see cref="SensitiveContent"/>, never in <see cref="Body"/> or <see cref="BodyHtml"/>.</summary>
     [BsonIgnoreIfDefault]
     public bool SensitiveBody { get; init; }
@@ -155,6 +163,10 @@ public record UserMailSensitiveContentEntity
     /// <summary>The plain-text body.</summary>
     [BsonIgnoreIfNull]
     public string Body { get; init; }
+
+    /// <summary>The frame the mail goes out in, or null for the host's.</summary>
+    [BsonIgnoreIfNull]
+    public string TemplateHtml { get; init; }
 }
 
 /// <summary>A file kept with a queued mail; its content is removed once the mail is done.</summary>

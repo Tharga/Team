@@ -44,7 +44,7 @@ builder.Services.AddScoped<IInboundMailContentStore, MyBlobContentStore>();
 - **The raw message goes to the host's `IInboundMailContentStore`**; the toolkit keeps the envelope. Storage for keys and mail comes from `Tharga.Team.MongoDB`.
 
 - **A team's own mailbox, on any IMAP server** (`AddThargaTeamMailServers<MyProvider>()`), read beside the catch-all or without one. Your `ITeamMailServerProvider` names the teams and hands out their settings; everything in the mailbox from when it was connected becomes the team's mail. Each is read on its own, so a slow or failing one delays no other, and `ITeamMailServerService.GetReadStatusAsync` tells the team how its mailbox is doing.
-- **Its settings tested before they are saved**: `ITeamMailServerService.TestReadAsync` and `TestSendAsync` say what is wrong as a `MailConnectionKind`, and which folders the mailbox has. TLS is always required and only public addresses are connected to; `ConnectTeamServer` lets the host open the connection itself. See [a team's own mail server](https://team.tharga.net/articles/team-email.html#a-teams-own-mail-server). Sending through it is not part of this version yet.
+- **Its settings tested before they are saved**: `ITeamMailServerService.TestReadAsync` and `TestSendAsync` say what is wrong as a `MailConnectionKind`, and which folders the mailbox has. TLS is always required and only public addresses are connected to; `ConnectTeamServer` lets the host open the connection itself. See [a team's own mail server](https://team.tharga.net/articles/team-email.html#a-teams-own-mail-server). Mail to users marked `SendAsTeam` goes out through its SMTP server, from the team's address and never from yours instead.
 
 ## Mail to users
 

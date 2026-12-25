@@ -12,10 +12,11 @@
 @inject ITeamMailboxService Mailbox
 @inject ITeamMailServerService MailServers
 @inject ITeamMailNotifier MailNotifier
+@inject ISampleTeamLetterService Letters
 
 @*
     The selected team's own mailbox. The page never sees the saved password: it asks the scope-checked services, which refuse
-    a reader without mailbox:read, or mailbox:manage for the tests.
+    a reader without mailbox:read, or mailbox:manage for the tests and for writing as the team.
 *@
 
 <PageTitle>Team mail</PageTitle>
@@ -68,6 +69,27 @@ else
             </Columns>
         </RadzenDataGrid>
 
+        <RadzenFieldset Text="Write as the team" AllowCollapse="true">
+            <RadzenStack Gap="0.75rem" Style="max-width: 40rem;">
+                <RadzenText TextStyle="TextStyle.Body2" class="rz-m-0">Goes to yourself, through the team's own SMTP server when it has one. Needs mailbox:manage.</RadzenText>
+                <RadzenFormField Text="Subject"><RadzenTextBox @bind-Value="_subject" /></RadzenFormField>
+                <RadzenFormField Text="Text"><RadzenTextArea @bind-Value="_body" Rows="4" /></RadzenFormField>
+                <RadzenStack Orientation="Orientation.Horizontal" Gap="0.5rem">
+                    <RadzenButton Text="Preview" Icon="visibility" ButtonStyle="ButtonStyle.Light" Click="PreviewAsync" IsBusy="_writing" Disabled="@string.IsNullOrWhiteSpace(_body)" />
+                    <RadzenButton Text="Send to me" Icon="send" Click="SendAsync" IsBusy="_writing" Disabled="@(string.IsNullOrWhiteSpace(_subject) || string.IsNullOrWhiteSpace(_body))" />
+                </RadzenStack>
+                @if (_letterResult != null)
+                {
+                    <RadzenAlert AlertStyle="@(_letterSent ? AlertStyle.Success : AlertStyle.Danger)" ShowIcon="true" Variant="Variant.Flat" AllowClose="false">@_letterResult</RadzenAlert>
+                }
+                @if (_preview != null)
+                {
+                    <RadzenText TextStyle="TextStyle.Body2" class="rz-m-0">From: @(_preview.From ?? "no address to send from")</RadzenText>
+                    <iframe sandbox="" srcdoc="@_preview.Html" title="The mail" referrerpolicy="no-referrer" style="width: 100%; height: 20rem; border: 1px solid var(--rz-base-300); background: #ffffff;"></iframe>
+                }
+            </RadzenStack>
+        </RadzenFieldset>
+
         <RadzenFieldset Text="Test a mail server" AllowCollapse="true">
             <RadzenStack Gap="0.75rem" Style="max-width: 32rem;">
                 <RadzenText TextStyle="TextStyle.Body2" class="rz-m-0">Tries the settings without saving them or sending anything. Needs mailbox:manage.</RadzenText>
@@ -97,6 +119,13 @@ else
     private string _openId;
     private string _openText;
 
+    private string _subject = "A letter from the team";
+    private string _body;
+    private bool _writing;
+    private bool _letterSent;
+    private string _letterResult;
+    private MailPreview _preview;
+
     private string _imapHost;
     private string _smtpHost;
     private string _userName;
@@ -107,7 +136,7 @@ else
     private string _testResult;
 
     private string ConnectCommands => string.Join(Environment.NewLine,
-        new[] { ("Imap:Host", "imap.example.org"), ("Imap:UserName", "registry@example.org"), ("Imap:Password", "<password>") }
+        new[] { ("Imap:Host", "imap.example.org"), ("Imap:UserName", "registry@example.org"), ("Imap:Password", "<password>"), ("Smtp:Host", "smtp.example.org"), ("Smtp:UserName", "registry@example.org"), ("Smtp:Password", "<password>"), ("FromAddress", "registry@example.org") }
             .Select(x => $"dotnet user-secrets set \"{SampleTeamMailServers.SectionName}:{_team.Key}:{x.Item1}\" \"{x.Item2}\" --project Tharga.Team.Sample"));
 
     protected override async Task OnInitializedAsync()
@@ -150,6 +179,34 @@ else
         return message.TextBody ?? HtmlText.ToPlainText(message.HtmlBody);
     }
 
+    private Task PreviewAsync() => WriteAsync(async () => _preview = await Letters.PreviewAsync(_team.Key, _subject, _body));
+
+    private Task SendAsync() => WriteAsync(async () =>
+    {
+        var delivery = await Letters.SendToMeAsync(_team.Key, _subject, _body);
+        _letterSent = delivery.Status == UserMailStatus.Sent;
+        _letterResult = _letterSent ? $"Sent from {delivery.FromAddress}." : $"{delivery.Status}: {delivery.Reason}";
+    });
+
+    private async Task WriteAsync(Func<Task> write)
+    {
+        _writing = true;
+        (_letterSent, _letterResult, _preview) = (false, null, null);
+
+        try
+        {
+            await write();
+        }
+        catch (UnauthorizedAccessException)
+        {
+            _letterResult = "You do not hold mailbox:manage in this team.";
+        }
+        finally
+        {
+            _writing = false;
+        }
+    }
+
     private async Task TestAsync(Func<string, MailOptions, CancellationToken, Task<MailConnectionResult>> test)
     {
         _testing = true;
@@ -186,6 +243,7 @@ else
     {
         _team = e.SelectedTeam;
         (_status, _mails, _openId, _testResult) = (null, [], null, null);
+        (_letterResult, _preview) = (null, null);
         await LoadAsync();
         StateHasChanged();
     });

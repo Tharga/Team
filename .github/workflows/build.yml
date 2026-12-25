@@ -118,7 +118,11 @@ env:
   # or renews or copies the link of an invitation that gives more. The link sent after inviting is the one for that address, not for its name.
   # Also: a team's own mailbox is read into its mail (Tharga/Team#674): AddThargaTeamMailServers<TProvider>, ITeamMailServerProvider, TeamMailServer,
   # GetReadStatusAsync, ITeamMailServerStateStore, MailRouteReason.OwnMailbox. Nothing is read until a host registers a provider.
-  MAJOR_MINOR: '4.24'
+  #
+  # 4.25: a team's mail is sent through the team's own server, a mail can bring its own frame, and one can be previewed
+  # (Tharga/Team#674). New public API only, nothing to do for a host: UserMail.SendAsTeam and TemplateHtml, IUserMailQueue.PreviewAsync,
+  # IUserMailOutbox.KeepsTeamSending and TeamMailServerOptions.SendTimeout. PreviewAsync is a new abstract member on IUserMailQueue.
+  MAJOR_MINOR: '4.25'
 
 permissions:
   contents: write

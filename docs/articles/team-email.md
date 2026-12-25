@@ -211,7 +211,7 @@ alone; for a team's own mailbox, ask for [its status](#its-status).
 ### A team's own mail server
 
 A team may have a mail server of its own, such as `registry@example.org` on any IMAP server. You keep its settings and
-password. The toolkit tests them, and reads the mailbox into the team's mail.
+password. The toolkit tests them, reads the mailbox into the team's mail, and sends the team's own mail through the server.
 
 #### Testing the settings
 
@@ -238,7 +238,6 @@ if (!result.Success) ShowReason(result.Kind);
   `Folders` which folders exist, also when the one asked for is not among them.
 - **`TestSendAsync`** connects and signs in, and sends nothing.
 - **Nothing is stored.** The settings and the password are yours to keep, and the password reaches neither the log nor the audit.
-- **Sending** a team's mail through its own server is not part of this version yet.
 
 | `MailConnectionKind` | What to tell the person |
 |---|---|
@@ -285,7 +284,7 @@ builder.Services.AddThargaTeamMailServers(o => o.ConnectTeamServer = async (host
 });
 ```
 
-It is used for teams' servers only, never for the host's own mailboxes, and for reading as well as testing.
+It is used for teams' servers only, never for the host's own mailboxes, and for reading, sending and testing.
 `AddThargaTeamMailServers` needs `AddThargaTeamMailbox`, which registers the scopes; without it every call is refused.
 
 #### Reading it
@@ -360,6 +359,56 @@ if (status?.IsFailing == true) ShowReason(status.LastFailure.Value);
 written every five minutes, so they can be that far behind. A mailbox that starts to fail, or works again, shows at once.
 
 Removing a team removes its positions and status with the rest of its mail.
+
+#### Sending through it
+
+New in 4.25. Mark a [mail to a user](user-mail.md#queuing-mail-from-server-code) as the team's own, and it goes out through the
+SMTP server your provider gives for the team, from the team's address:
+
+```csharp
+// In GetAsync of your ITeamMailServerProvider
+mail.Smtp.Host = saved.SmtpHost;
+mail.Smtp.UserName = saved.UserName;
+mail.Smtp.Password = saved.DecryptPassword();
+mail.FromAddress = "registry@example.org";
+mail.FromName = "The Registry";
+```
+
+```csharp
+// Server code that has checked that the caller may write for the team
+await queue.QueueAsync(new UserMail
+{
+    RecipientUserKey = userKey,
+    Category = UserMailCategories.ServiceKey,
+    Subject = "Your application is approved",
+    BodyHtml = "<p>You can collect it on Monday.</p>",
+    TeamKey = teamKey,
+    SendAsTeam = true
+}, cancellationToken);
+```
+
+- **Only mail you mark goes this way.** A mail that merely names a team, such as an invitation to it, is still the application's.
+- **The sender is the team's `FromAddress`**, under the mail's `FromName` or the team's. The category's sender is not used, and
+  there is no Reply-To unless the mail names one, so a reply reaches the team.
+- **It is never sent from your address because the team's server failed.** A server that is down, refuses the sign-in or offers no
+  TLS, settings that cannot be read, and settings without a `FromAddress` are tried again and then given up, with the reason in
+  the [mail log](user-mail.md#the-mail-log).
+- **A team without an SMTP host sends through your server**, as before. So does every team when no provider is registered.
+- **A server that is down is tried once each time the queue is gone through**, so that team's mail does not hold up everybody else's.
+- **Everything else is as for other mail**: the recipient's choices, the unsubscribe link, and outside production the
+  [outbound mail policy](implementation-guide.md#mail-outside-production).
+
+| `TeamMailServerOptions` | Default | |
+|---|---|---|
+| `SendTimeout` | 2 minutes | How long sending one mail may take in all, at most half of `UserMailOptions.Lease`. The queue waits meanwhile |
+
+- **Your own SMTP server must be set up too.** Until `UserMailOptions.Mail` has one, nothing is taken from the queue, a team's mail
+  included. `SendNowAsync` does not wait for that.
+- **Nothing is copied to a Sent folder**, and a bounce arrives in the team's own mailbox, where it is read as any mail and does not
+  mark the sent one as bounced.
+- **One mail to many** (`UserMailBatch`) and contact mail cannot be sent as a team.
+
+To send it in the team's look, and to show it before it goes, see [A frame for one mail](user-mail.md#a-frame-for-one-mail).
 
 ### What a host does with the mail
 

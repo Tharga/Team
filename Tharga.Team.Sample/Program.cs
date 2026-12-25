@@ -391,6 +391,7 @@ builder.Services.AddDataProtection()
 builder.Services.AddScoped<IInboundMailContentStore, SampleMailContentStore>();
 builder.Services.AddThargaTeamMailbox(o => o.Domain = "example.app");
 builder.Services.AddThargaTeamMailServers<SampleTeamMailServers>();
+builder.Services.AddTeamService<ISampleTeamLetterService, SampleTeamLetterService>();
 
 // Mail to users: categories each user chooses from on their profile, and a queue sent in the background by
 // whichever instance claims each mail. On the same terms as support mail: with no UserMail settings nothing is
