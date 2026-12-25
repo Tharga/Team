@@ -15,10 +15,12 @@ internal sealed class UserMailComposer(UserMailFooter footer, MailTemplate templ
     public Task<UserMailFooterContent> FooterAsync(string userKey, UserMailCategory category) => footer.ForAsync(userKey, category);
 
     /// <summary>The text with <paramref name="parts"/> under a signature line, the HTML in the template with them, and their unsubscribe address; with no footer, the bodies alone.</summary>
-    public UserMailComposed Compose(string subject, string body, string bodyHtml, UserMailFooterContent parts)
+    /// <remarks><paramref name="templateHtml"/> is the mail's own frame, used in place of the host's; null uses the host's.</remarks>
+    public UserMailComposed Compose(string subject, string body, string bodyHtml, UserMailFooterContent parts, string templateHtml = null)
     {
         var text = parts == null ? body : $"{body?.TrimEnd()}\n\n-- \n{parts.Text}";
-        var html = _template.Render(subject, body, bodyHtml, parts?.Html);
+        var frame = string.IsNullOrWhiteSpace(templateHtml) ? _template : MailTemplate.Of(templateHtml);
+        var html = frame.Render(subject, body, bodyHtml, parts?.Html);
 
         return new UserMailComposed(text, html, parts?.UnsubscribeUrl);
     }

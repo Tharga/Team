@@ -5,7 +5,7 @@ using Tharga.Team.Email.Mailbox;
 namespace Tharga.Team.Sample.Framework;
 
 /// <summary>
-/// The mailboxes teams have of their own, one configuration section per team: <c>TeamMailServers:{teamKey}</c>.
+/// The mail servers teams have of their own, to read, to send or both, one configuration section per team: <c>TeamMailServers:{teamKey}</c>.
 /// </summary>
 /// <remarks>
 /// Configuration is enough for a sample, and is read again when user secrets change, so a mailbox can be connected without a
@@ -24,7 +24,7 @@ public class SampleTeamMailServers(IConfiguration configuration) : ITeamMailServ
     public Task<TeamMailServer> GetAsync(string teamKey, CancellationToken cancellationToken)
     {
         var section = configuration.GetSection(SectionName).GetSection(teamKey);
-        if (!IsConnected(section)) return Task.FromResult<TeamMailServer>(null);
+        if (!IsConnected(section) && string.IsNullOrWhiteSpace(section["Smtp:Host"])) return Task.FromResult<TeamMailServer>(null);
 
         var mail = new MailOptions();
         section.Bind(mail);

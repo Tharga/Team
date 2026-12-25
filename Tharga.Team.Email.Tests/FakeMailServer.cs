@@ -102,10 +102,15 @@ internal sealed class FakeMailServer : IAsyncDisposable
             };
         }) { BeforeAnswering = beforeAnswering ?? ((_, _) => Task.CompletedTask) };
 
-    /// <summary>An SMTP server; <paramref name="extensions"/> is what it answers EHLO with.</summary>
+    /// <summary>An SMTP server that knows everybody but unknown@; <paramref name="extensions"/> is what it answers EHLO with.</summary>
     public static FakeMailServer Smtp(params string[] extensions) => Smtp(true, extensions);
 
-    public static FakeMailServer Smtp(bool answersGoodbye, params string[] extensions) => new("220 ready", line =>
+    public static FakeMailServer Smtp(bool answersGoodbye, params string[] extensions) => new("220 ready", SmtpAnswers(extensions)) { AnswersGoodbye = answersGoodbye };
+
+    /// <summary>An SMTP server that takes <paramref name="delay"/> over every answer.</summary>
+    public static FakeMailServer Slow(TimeSpan delay, params string[] extensions) => new("220 ready", SmtpAnswers(extensions)) { BeforeAnswering = (_, cancellationToken) => Task.Delay(delay, cancellationToken) };
+
+    private static Func<string, string[]> SmtpAnswers(string[] extensions) => line =>
     {
         var command = line.Split(' ')[0].ToUpperInvariant();
 
@@ -113,12 +118,13 @@ internal sealed class FakeMailServer : IAsyncDisposable
         {
             "EHLO" => [.. new[] { "fake" }.Concat(extensions).Select((x, i) => i == extensions.Length ? $"250 {x}" : $"250-{x}")],
             "AUTH" => [Accepts(line.Split(' ')[^1]) ? "235 signed in" : "535 5.7.8 Username and password not accepted"],
+            "RCPT" when line.Contains("unknown@", StringComparison.Ordinal) => ["550 5.1.1 no such user"],
             "MAIL" or "RCPT" => ["250 fine"],
             DataCommand => ["354 go on"],
             "QUIT" => ["221 bye"],
             _ => ["502 unknown"]
         };
-    }) { AnswersGoodbye = answersGoodbye };
+    };
 
     /// <summary>A server that takes the connection and never says a word.</summary>
     public static FakeMailServer Silent() => new(null, _ => []);

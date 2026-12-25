@@ -35,7 +35,7 @@ namespace Tharga.Team.Email;
 /// <b>With an <see cref="OwnedMailbox"/> a read is bounded</b> by it, and takes only mail its server received after a point in time.
 /// </para>
 /// </remarks>
-internal sealed class MailClient(IOptions<MailOptions> options, ILogger<MailClient> logger = null, DkimSenderVerifier senderVerifier = null, MailReadHealth health = null, GuardedMailConnector connector = null, OwnedMailbox owned = null) : IMailClient
+internal sealed class MailClient(IOptions<MailOptions> options, ILogger<MailClient> logger = null, DkimSenderVerifier senderVerifier = null, MailReadHealth health = null, GuardedMailConnector connector = null, OwnedMailbox owned = null, TimeSpan? sendTimeout = null) : IMailClient
 {
     private readonly MailReadHealth _health = health ?? MailReadHealth.Shared;
     /// <summary>How many messages one poll will take, so a large backlog cannot stall a deployment.</summary>
@@ -57,26 +57,35 @@ internal sealed class MailClient(IOptions<MailOptions> options, ILogger<MailClie
         if (!CanSend) return MailSendResult.Failed("Email is not configured for sending.");
         if (string.IsNullOrWhiteSpace(mail.To)) return MailSendResult.Failed("No recipient.");
 
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        if (sendTimeout is { } timeout) limit.CancelAfter(timeout);
+        var isConnecting = false;
+
         try
         {
             var message = MailMessageFactory.Create(mail, _options);
 
             using var client = new SmtpClient { Timeout = (int)_options.Timeout.TotalMilliseconds };
 
-            await ConnectAsync(client, _options.Smtp, cancellationToken);
-            await client.SendAsync(message, cancellationToken);
-            await SayGoodbyeAsync(client, cancellationToken);
+            isConnecting = true;
+            await ConnectAsync(client, _options.Smtp, limit.Token);
+            isConnecting = false;
+
+            await client.SendAsync(message, limit.Token);
+            await SayGoodbyeAsync(client, limit.Token);
 
             return MailSendResult.Ok(message.MessageId);
         }
         catch (Exception e)
         {
             // The recipient is deliberately not logged: an address is personal data, and logs travel further than mail.
-            logger?.LogError(e, "A mail could not be sent.");
+            logger?.Log(connector == null ? LogLevel.Error : LogLevel.Warning, e, "A mail could not be sent.");
 
-            return e is SmtpCommandException { ErrorCode: SmtpErrorCode.SenderNotAccepted }
-                ? MailSendResult.SenderNotAccepted(e.Message)
-                : MailSendResult.Failed(e.Message);
+            if (e is SmtpCommandException { ErrorCode: SmtpErrorCode.SenderNotAccepted }) return MailSendResult.SenderNotAccepted(e.Message);
+
+            var isUnreachable = MailConnectionFailure.KindOf(e) == MailConnectionKind.Unreachable;
+
+            return MailSendResult.Failed(connector != null && isUnreachable ? MailConnectionException.UnreachableMessage : e.Message) with { ServerFailed = isConnecting || isUnreachable };
         }
     }
 

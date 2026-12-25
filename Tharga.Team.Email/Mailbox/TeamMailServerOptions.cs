@@ -25,4 +25,10 @@ public class TeamMailServerOptions
 
     /// <summary>How long one read of a team's mailbox may take in all. Default two minutes. What was read by then is kept, and the next read continues after it.</summary>
     public TimeSpan ReadTimeout { get; set; } = TimeSpan.FromMinutes(2);
+
+    /// <summary>
+    /// How long sending one mail through a team's server may take in all. Default two minutes, and never longer than half of <c>UserMailOptions.Lease</c>, so that no other
+    /// instance takes the mail meanwhile and sends it again. The queue waits while a mail is sent.
+    /// </summary>
+    public TimeSpan SendTimeout { get; set; } = TimeSpan.FromMinutes(2);
 }

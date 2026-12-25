@@ -123,6 +123,8 @@ Each value falls back on its own, and what one mail names comes first:
 | From name | the mail's `FromName`, the category's `FromName`, `o.Mail.FromName` |
 | Reply-To | the mail's `ReplyTo`, the category's `ReplyTo`, `o.ReplyTo` |
 
+A mail [sent as a team](team-email.md#sending-through-it) has the team's sender instead.
+
 - **Set `ReplyTo` too when replies should reach the category's address.** With `o.ReplyTo` set and the category's
   left out, its mail is sent from its own address and answered to `o.ReplyTo`.
 - **The mail account is the same for every category**, so it must be allowed to send as the address, as it usually is
@@ -354,6 +356,9 @@ which is gated.
   without their angle brackets. **Anything that is not one message id is refused** with `ArgumentException` when the mail is
   queued, and recorded in the mail log like any refusal: a line break, another control character, a space, an unbalanced
   bracket, more than 255 characters, and more than 50 references. A value from outside therefore cannot write a header.
+- **`SendAsTeam`** sends it through the mail server of the team in `TeamKey`, from the team's address. See
+  [Sending through it](team-email.md#sending-through-it).
+- **`TemplateHtml`** is a [frame for this one mail](#a-frame-for-one-mail).
 - **`Kind`** says where the mail came from in the recipient's history; it defaults to `Mail`.
 - **`GetAsync(id)`** returns where a queued mail stands (`UserMailDelivery`).
 
@@ -364,6 +369,37 @@ Three more ways in:
 | `QueueBatchAsync(UserMailBatch)` | One mail to many users: content and files stored once, one queued mail per distinct recipient. `GetBatchAsync(id)` returns the counts and up to 100 failures; `ListBatchAsync(id, status, cursor, pageSize)` pages each mail |
 | `SendNowAsync(UserMail)` | Records the mail and makes **one attempt at once, never retried**, returning whether it went — for mail somebody is waiting on, as an invitation is. It takes no deduplication key |
 | An address alone | `RecipientAddress` (and `RecipientName`) with no user key, for somebody with no account yet. **Accepted only in a required category**, because nobody could opt out of it or unsubscribe |
+
+### A frame for one mail
+
+New in 4.25. Give a mail its own `TemplateHtml`, and it goes out in that instead of the [mail template](#the-mail-template), such
+as a team's mail in the team's look:
+
+```csharp
+var letter = new UserMail
+{
+    RecipientUserKey = userKey,
+    Category = UserMailCategories.ServiceKey,
+    Subject = "Your application is approved",
+    BodyHtml = "<p>You can collect it on Monday.</p>",
+    TeamKey = teamKey,
+    SendAsTeam = true,
+    TemplateHtml = $"<html><body><h1>{WebUtility.HtmlEncode(teamName)}</h1>{{{{content}}}}<p>{{{{footer}}}}</p></body></html>"
+};
+
+MailPreview preview = await queue.PreviewAsync(letter, cancellationToken);   // nothing is stored or sent
+await queue.QueueAsync(letter, cancellationToken);
+```
+
+- **The same placeholders** as the mail template. `{{content}}` is required, and a template without it is refused.
+- **It is trusted markup and is not sanitized.** Build it from your own HTML and the values a team may set, encoded. Never pass on
+  HTML that somebody typed.
+- **It counts towards `MaxBodyLength`**, and is stored with the mail. A [sensitive mail's](#sensitive-mail) is removed with its text.
+- **`PreviewAsync` returns the mail as it would be sent**: the sender, Reply-To, HTML and text. It uses the same rules and renderer,
+  and takes a draft without a recipient or subject. Its unsubscribe link does nothing. Show `Html` in a sandboxed frame, as
+  [`MailPreview`](xref:Tharga.Team.MailPreview) says.
+- **An outbox of your own** declares that it keeps `SendAsTeam` and `TemplateHtml` with `IUserMailOutbox.KeepsTeamSending`. One that
+  does not makes queuing a mail that uses either throw `NotSupportedException`. The MongoDB outbox keeps them.
 
 ### Sensitive mail
 

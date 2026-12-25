@@ -38,6 +38,13 @@ internal sealed partial class MailTemplate
     /// <summary>No template: each mail's own HTML, unframed.</summary>
     public static MailTemplate None { get; } = new(Options.Create(new MailTemplateOptions()));
 
+    /// <summary>The frame one mail brings with it.</summary>
+    /// <exception cref="InvalidOperationException">It has no <see cref="MailTemplateOptions.ContentPlaceholder"/>.</exception>
+    public static MailTemplate Of(string html) => new(html, nameof(MailTemplateOptions.Html));
+
+    /// <summary>Whether a mail in this frame would carry its own content.</summary>
+    internal static bool HasContent(string html) => Placeholder().Matches(html ?? string.Empty).Any(x => IsNamed(x, MailTemplateOptions.ContentPlaceholder));
+
     /// <summary>Whether a host template is set.</summary>
     public bool IsSet => _html != null;
 
@@ -95,7 +102,7 @@ internal sealed partial class MailTemplate
     /// <exception cref="InvalidOperationException">The template has no <see cref="MailTemplateOptions.ContentPlaceholder"/>.</exception>
     internal static void RequireContent(string html, string name = nameof(MailTemplateOptions.Html))
     {
-        if (!Placeholder().Matches(html ?? string.Empty).Any(x => IsNamed(x, MailTemplateOptions.ContentPlaceholder)))
+        if (!HasContent(html))
             throw new InvalidOperationException($"The mail template {nameof(MailTemplateOptions)}.{name} has no {MailTemplateOptions.ContentPlaceholder} placeholder, so no mail would carry its own content.");
     }
 

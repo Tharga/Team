@@ -56,6 +56,15 @@ internal sealed partial class UserMailQueue(
         return ToDelivery(await outbox.GetAsync(item.Id, cancellationToken) ?? item);
     }
 
+    public Task<MailPreview> PreviewAsync(UserMail mail, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(mail);
+        if (mail.Kind == UserMailKind.Contact) throw new ArgumentException(ContactRefusal, nameof(mail));
+        if (dispatcher == null) throw new InvalidOperationException("Previewing a mail needs the user mail dispatcher, which this queue was built without.");
+
+        return dispatcher.PreviewAsync(mail with { TeamKey = SendingTeam(mail), ReplyTo = ReplyAddress(mail.ReplyTo), FromName = FromName(mail.FromName), TemplateHtml = Template(mail.TemplateHtml) }, cancellationToken);
+    }
+
     public async Task<UserMailDelivery> GetAsync(string id, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(id)) return null;
@@ -248,16 +257,21 @@ internal sealed partial class UserMailQueue(
         if (mail.Kind == UserMailKind.Contact) throw new ArgumentException(ContactRefusal, nameof(mail));
         if (mail.SensitiveBody && !outbox.PurgesSensitiveBody) throw new NotSupportedException(SensitiveRefusal(outbox));
 
+        var teamKey = SendingTeam(mail);
+        var templateHtml = Template(mail.TemplateHtml);
+        if ((mail.SendAsTeam || templateHtml != null) && !outbox.KeepsTeamSending) throw new NotSupportedException(TeamSendingRefusal(outbox));
+
         var userKey = string.IsNullOrWhiteSpace(mail.RecipientUserKey) ? null : mail.RecipientUserKey.Trim();
         var address = userKey == null ? RecipientAddress(mail.RecipientAddress) : null;
 
         var content = AcceptContent(mail.Category, mail.Subject, mail.BodyHtml, mail.Body, mail.Attachments, nameof(mail));
+        var length = content.Body.Length + (content.BodyHtml?.Length ?? 0) + (templateHtml?.Length ?? 0);
+        if (length > options.Value.MaxBodyLength) throw new ArgumentException($"The mail's body and template are together longer than the {options.Value.MaxBodyLength} characters allowed.", nameof(mail));
 
         if (userKey == null && !categories.Get(content.Category, nameof(mail)).Required)
             throw new ArgumentException($"A mail to an address alone is accepted only in a required category, and '{content.Category}' can be turned off.", nameof(mail));
 
-        var replyTo = string.IsNullOrWhiteSpace(mail.ReplyTo) ? null : mail.ReplyTo.Trim();
-        if (replyTo != null && !MailboxAddress.TryParse(replyTo, out _)) throw new ArgumentException($"'{replyTo}' is not an address replies can be sent to.", nameof(mail));
+        var replyTo = ReplyAddress(mail.ReplyTo);
 
         var deduplicationKey = string.IsNullOrWhiteSpace(mail.DeduplicationKey) ? null : mail.DeduplicationKey.Trim();
         if (deduplicationKey?.Length > MaxDeduplicationKeyLength) throw new ArgumentException($"A deduplication key is at most {MaxDeduplicationKeyLength} characters.", nameof(mail));
@@ -275,7 +289,7 @@ internal sealed partial class UserMailQueue(
             ReplyTo = replyTo,
             DeduplicationKey = deduplicationKey,
             Kind = mail.Kind,
-            TeamKey = Team(mail.TeamKey),
+            TeamKey = teamKey,
             SentByUserKey = Team(mail.SentByUserKey),
             FromAddress = Team(mail.FromAddress),
             CaseId = Team(mail.CaseId),
@@ -283,9 +297,41 @@ internal sealed partial class UserMailQueue(
             InReplyTo = MessageId(mail.InReplyTo, nameof(mail.InReplyTo)),
             References = ReferenceList(mail.References),
             SensitiveBody = mail.SensitiveBody,
-            NoticeKeys = mail.Kind == UserMailKind.Notice ? NoticeKeyList(mail.NoticeKeys) : null
+            NoticeKeys = mail.Kind == UserMailKind.Notice ? NoticeKeyList(mail.NoticeKeys) : null,
+            SendAsTeam = mail.SendAsTeam,
+            TemplateHtml = templateHtml
         };
     }
+
+    /// <summary>The team the mail names, which a mail sent as a team must do.</summary>
+    private static string SendingTeam(UserMail mail)
+    {
+        var teamKey = Team(mail.TeamKey);
+        if (mail.SendAsTeam && teamKey == null) throw new ArgumentException($"A mail sent as a team names the team: set {nameof(UserMail.TeamKey)}.", nameof(mail));
+
+        return teamKey;
+    }
+
+    private static string Template(string html)
+    {
+        if (string.IsNullOrWhiteSpace(html)) return null;
+        if (!MailTemplate.HasContent(html)) throw new ArgumentException($"The mail's template has no {MailTemplateOptions.ContentPlaceholder} placeholder, so the mail would not carry its own content.", nameof(UserMail.TemplateHtml));
+
+        return html;
+    }
+
+    private static string ReplyAddress(string value)
+    {
+        var replyTo = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+        if (replyTo != null && !MailboxAddress.TryParse(replyTo, out _)) throw new ArgumentException($"'{replyTo}' is not an address replies can be sent to.", nameof(UserMail.ReplyTo));
+
+        return replyTo;
+    }
+
+    /// <summary>Why a mail sent as a team, or in a frame of its own, is refused: an outbox that lost the choice would send it as the host's. Thrown rather than recorded, since the cause is the host's outbox.</summary>
+    internal static string TeamSendingRefusal(IUserMailOutbox outbox)
+        => $"The mail outbox '{outbox.GetType().Name}' does not keep {nameof(UserMail.SendAsTeam)} and {nameof(UserMail.TemplateHtml)}, so a mail that uses either is refused rather than sent as the application's. "
+           + $"The MongoDB outbox does; another outbox declares it with {nameof(IUserMailOutbox)}.{nameof(IUserMailOutbox.KeepsTeamSending)}.";
 
     /// <summary>The notice keys trimmed, without blanks or repeats, in their order; null when none is left.</summary>
     private static string[] NoticeKeyList(string[] keys)
@@ -314,15 +360,22 @@ internal sealed partial class UserMailQueue(
     /// <exception cref="ArgumentException">The cleaned name is longer than <see cref="MaxFromNameLength"/>.</exception>
     internal static string FromName(string value)
     {
+        var name = CleanName(value);
+        if (name?.Length > MaxFromNameLength) throw new ArgumentException($"A sender's name is at most {MaxFromNameLength} characters.", nameof(UserMail.FromName));
+
+        return name;
+    }
+
+    /// <summary>The name on one line, or null when nothing readable is left of it.</summary>
+    internal static string CleanName(string value)
+    {
         if (string.IsNullOrWhiteSpace(value)) return null;
 
         // Line breaks and tabs become spaces and any run of spaces one, so what is left is a name on one line; other control characters and angle brackets are dropped.
         var kept = new string([.. value.Where(c => char.IsWhiteSpace(c) || !char.IsControl(c)).Where(c => c is not ('<' or '>'))]);
         var name = string.Join(' ', kept.Split((char[])null, StringSplitOptions.RemoveEmptyEntries));
-        if (name.Length == 0) return null;
-        if (name.Length > MaxFromNameLength) throw new ArgumentException($"A sender's name is at most {MaxFromNameLength} characters.", nameof(UserMail.FromName));
 
-        return name;
+        return name.Length == 0 ? null : name;
     }
 
     /// <summary>One <c>Message-ID</c>, without its angle brackets; null for none. Refused rather than cleaned, since a value that is not one id is a mistake the caller should hear of, and a value with a line break is an attempt to write a header.</summary>

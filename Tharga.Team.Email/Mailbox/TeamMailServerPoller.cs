@@ -41,8 +41,8 @@ internal sealed class TeamMailServerPoller : BackgroundService
         _time = time;
         _logger = logger;
 
-        if (_options.MaxParallelReads < 1 || _options.PollInterval <= TimeSpan.Zero || _options.ReadTimeout <= TimeSpan.Zero)
-            throw new InvalidOperationException($"{nameof(TeamMailServerOptions)}.{nameof(TeamMailServerOptions.MaxParallelReads)}, {nameof(TeamMailServerOptions.PollInterval)} and {nameof(TeamMailServerOptions.ReadTimeout)} must be more than zero.");
+        if (_options.MaxParallelReads < 1 || _options.PollInterval <= TimeSpan.Zero || _options.ReadTimeout <= TimeSpan.Zero || _options.SendTimeout <= TimeSpan.Zero)
+            throw new InvalidOperationException($"{nameof(TeamMailServerOptions)}.{nameof(TeamMailServerOptions.MaxParallelReads)}, {nameof(TeamMailServerOptions.PollInterval)}, {nameof(TeamMailServerOptions.ReadTimeout)} and {nameof(TeamMailServerOptions.SendTimeout)} must be more than zero.");
 
         _places = new SemaphoreSlim(_options.MaxParallelReads);
     }

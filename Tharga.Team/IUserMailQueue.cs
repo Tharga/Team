@@ -19,6 +19,14 @@ public interface IUserMailQueue
     /// <exception cref="ArgumentException">The category is not registered, the mail has no subject or body, or it exceeds the configured limits.</exception>
     Task<UserMailQueued> QueueAsync(UserMail mail, CancellationToken cancellationToken = default);
 
+    /// <summary>The mail as its recipient would receive it, rendered by the code that renders it when it is sent; nothing is queued, stored or sent, and no mail server is connected to.</summary>
+    /// <remarks>
+    /// The recipient may be left out, and a draft without a subject or a body is not refused. The unsubscribe link it shows unsubscribes nobody. For a mail with
+    /// <see cref="UserMail.SendAsTeam"/> it shows the team's own address, null when the team's settings hold none or cannot be read.
+    /// </remarks>
+    /// <exception cref="ArgumentException">The category is not registered, the template has no <c>{{content}}</c>, or the mail is to be sent as a team and names none.</exception>
+    Task<MailPreview> PreviewAsync(UserMail mail, CancellationToken cancellationToken = default);
+
     /// <summary>What became of a queued mail, or null when there is none with this id.</summary>
     Task<UserMailDelivery> GetAsync(string id, CancellationToken cancellationToken = default);
 
