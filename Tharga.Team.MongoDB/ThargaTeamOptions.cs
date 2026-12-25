@@ -50,6 +50,12 @@ public record ThargaTeamOptions
     public string TeamMailKeyCollectionName { get; set; } = "TeamMailKey";
 
     /// <summary>
+    /// Collection remembering how far each team's own mailbox has been read and how the last reads went, one document per
+    /// team and mailbox. Default <c>TeamMailServerState</c>.
+    /// </summary>
+    public string TeamMailServerStateCollectionName { get; set; } = "TeamMailServerState";
+
+    /// <summary>
     /// Collection holding each team's AI connection for the support assistant, one document per team, the key only
     /// encrypted. Default <c>SupportAiConnection</c>.
     /// </summary>

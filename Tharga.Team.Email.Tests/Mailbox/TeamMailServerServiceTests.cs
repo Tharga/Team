@@ -44,7 +44,7 @@ public class TeamMailServerServiceTests
     [Fact]
     public void EveryTest_AsksForTheScopeToManageTheMailbox_AndIsAudited()
     {
-        var methods = typeof(ITeamMailServerService).GetMethods();
+        var methods = typeof(ITeamMailServerService).GetMethods().Where(x => x.Name.StartsWith("Test", StringComparison.Ordinal)).ToArray();
 
         Assert.NotEmpty(methods);
         Assert.All(methods, x =>

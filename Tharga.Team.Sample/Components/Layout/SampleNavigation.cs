@@ -23,6 +23,7 @@ internal static class SampleNavigation
             new("Scopes", "scopes", "shield", "Which access level holds which scope in this team."),
             new("Your access", "access", "verified_user", "Who you are here: your access level, roles, and every scope you hold."),
             new("API keys", "api-keys", "key", "The team's API keys, shared and personal.", RequiresTeam: true),
+            new("Team mail", "team-mail", "inbox", "The team's own mailbox: its mail, how reading it is going, and a test of a mail server's settings.", RequiresTeam: true),
             new("Team audit", "team-audit", "receipt_long", "What happened in the team, with filters and charts.", RequiresTeam: true)
         ]),
         new("Support", "support_agent", "Asking for help, with the assistant or a person, and answering it.", SampleAudience.SignedIn,

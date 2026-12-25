@@ -1,13 +1,14 @@
 namespace Tharga.Team.Email.Mailbox;
 
 /// <summary>
-/// Removes a team's mailbox with the team: its keys, its mail, and the content the host keeps for that mail.
+/// Removes a team's mailbox with the team: its keys, its mail, the content the host keeps for that mail, and how far a
+/// mailbox of its own has been read.
 /// </summary>
 /// <remarks>
 /// The keys go too, so the team's addresses become unknown rather than retired; mail still sent to them after
 /// the team is gone reaches the postmaster, never a team that later draws the same key.
 /// </remarks>
-internal sealed class TeamMailboxPurgeParticipant(ITeamMailKeyStore keys, ITeamMailStore mail, IInboundMailContentStore content = null) : ITeamPurgeParticipant
+internal sealed class TeamMailboxPurgeParticipant(ITeamMailKeyStore keys, ITeamMailStore mail, IInboundMailContentStore content = null, ITeamMailServerStateStore serverStates = null) : ITeamPurgeParticipant
 {
     public string Name => "team mailbox";
 
@@ -21,6 +22,7 @@ internal sealed class TeamMailboxPurgeParticipant(ITeamMailKeyStore keys, ITeamM
         }
 
         await keys.DeleteForTeamAsync(teamKey, cancellationToken);
+        if (serverStates != null) await serverStates.DeleteForTeamAsync(teamKey, cancellationToken);
 
         return removed.Length;
     }

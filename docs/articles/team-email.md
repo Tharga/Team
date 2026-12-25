@@ -160,7 +160,7 @@ it retires.
 
 ### Receiving
 
-**One catch-all mailbox receives everything.** There is no mailbox per team to provision or rotate; the whole
+**One catch-all mailbox receives everything.** No team needs a mailbox to be provisioned or rotated; the whole
 domain lands in one, and each message is routed by the address it was actually **delivered** to —
 `Delivered-To`, `X-Original-To`, `Envelope-To`, most trustworthy first — never the `To` header, which a forward or
 a BCC does not reflect.
@@ -171,6 +171,9 @@ a BCC does not reflect.
 | A team's secondary key, before it retires | That team, marked | `RetiringKey` |
 | A retired key | The postmaster | `RetiredKey` |
 | A key nobody holds, or no address of ours | The postmaster | `UnknownAddress` |
+
+A team can also have [a mailbox of its own](#reading-it), read beside this one. Everything in it is the team's, with the
+reason `OwnMailbox`.
 
 **Nothing is dropped.** A mail that reached an organisation's address may already count as received by it, even at
 a retired or mistyped address, so whatever no team claims is kept by the postmaster.
@@ -202,12 +205,17 @@ Setting one up:
 
 `ITeamMailboxHealth.CheckAsync` connects to the catch-all mailbox and opens its folder read-only, and returns a
 `MailboxHealth` (`IsConfigured`, `IsReachable`, `Error`) without throwing. Put it on your health endpoint: the
-poller only logs a failed read, so a wrong password otherwise shows as mail that never arrives.
+poller only logs a failed read, so a wrong password otherwise shows as mail that never arrives. It covers the catch-all
+alone; for a team's own mailbox, ask for [its status](#its-status).
 
 ### A team's own mail server
 
-A team may have a mail server of its own. Test its settings before you save them, so whoever types them is told what is
-wrong with them:
+A team may have a mail server of its own, such as `registry@example.org` on any IMAP server. You keep its settings and
+password. The toolkit tests them, and reads the mailbox into the team's mail.
+
+#### Testing the settings
+
+Test the settings before you save them, so whoever types them is told what is wrong with them:
 
 ```csharp
 builder.Services.AddThargaTeamMailServers();
@@ -230,7 +238,7 @@ if (!result.Success) ShowReason(result.Kind);
   `Folders` which folders exist, also when the one asked for is not among them.
 - **`TestSendAsync`** connects and signs in, and sends nothing.
 - **Nothing is stored.** The settings and the password are yours to keep, and the password reaches neither the log nor the audit.
-- **This version tests the settings.** Reading and sending a team's mail through its own server is not part of it yet.
+- **Sending** a team's mail through its own server is not part of this version yet.
 
 | `MailConnectionKind` | What to tell the person |
 |---|---|
@@ -242,6 +250,8 @@ if (!result.Success) ShowReason(result.Kind);
 | `FolderNotFound` | The mailbox has no such folder |
 | `SignInNotOffered` | The server does not take a user name and password |
 | `Failed` | Anything else; see `Error` |
+
+#### How it is connected to
 
 **TLS is always required** for a team's server, and is in place before the password is sent. Ports 993 and 465 use it from
 the first byte, 143, 587 and 25 switch to it with STARTTLS. On any other port `UseSsl` chooses between the two. It never
@@ -275,8 +285,81 @@ builder.Services.AddThargaTeamMailServers(o => o.ConnectTeamServer = async (host
 });
 ```
 
-It is used for teams' servers only, never for the host's own mailboxes. `AddThargaTeamMailServers` needs
-`AddThargaTeamMailbox`, which registers the scope; without it every test is refused.
+It is used for teams' servers only, never for the host's own mailboxes, and for reading as well as testing.
+`AddThargaTeamMailServers` needs `AddThargaTeamMailbox`, which registers the scopes; without it every call is refused.
+
+#### Reading it
+
+Tell the toolkit which teams have a mailbox, and how to sign in to each:
+
+```csharp
+builder.Services.AddThargaTeamMailbox(o => o.Domain = "example.app");   // with or without a catch-all
+builder.Services.AddThargaTeamMailServers<MyMailServers>();
+```
+
+```csharp
+public class MyMailServers(IMyMailSettings settings) : ITeamMailServerProvider
+{
+    public async Task<IReadOnlyList<string>> ListReadingTeamsAsync(CancellationToken cancellationToken)
+        => await settings.TeamsWithMailboxAsync(cancellationToken);
+
+    public async Task<TeamMailServer> GetAsync(string teamKey, CancellationToken cancellationToken)
+    {
+        var saved = await settings.GetAsync(teamKey, cancellationToken);
+        if (saved == null) return null;
+
+        var mail = new MailOptions { Folder = saved.Folder };
+        mail.Imap.Host = saved.Host;
+        mail.Imap.UserName = saved.UserName;
+        mail.Imap.Password = saved.DecryptPassword();
+
+        return new TeamMailServer { Mail = mail, ReadSince = saved.ConnectedAt };   // UTC
+    }
+}
+```
+
+- **Every mail is the team's**, whatever address it was sent to: nothing is routed by key and nothing goes to the
+  postmaster. It is listed, opened and handled as the team's other mail, with `MailRouteReason.OwnMailbox`.
+- **Only mail received after `ReadSince` is taken**, by the time the server received it, so what the mailbox already held does
+  not become work. Setting an earlier time afterwards does not fetch the older mail.
+- **Your provider is asked on every poll.** A mailbox that is connected, changed or disconnected is picked up at the next one,
+  without a restart. Another server, user or folder is another mailbox, and is read from `ReadSince`. List a team only while
+  it is to be read, so leave out one you have suspended or removed.
+- **It holds credentials and checks nobody.** Never inject `ITeamMailServerProvider` into a component, a controller or an MCP
+  provider.
+- **An item address works here too.** `registry+case42@example.org` gives the `ItemKey` `case42`, when the address without the
+  item is the mailbox's own: its user name, `FromAddress`, or an alias you list in `SendAs`.
+- **The mailbox is only read.** Nothing is marked, moved or deleted on the server.
+- **Each mail is kept once for each team**, however many instances read. One mail in two teams' mailboxes is kept for both.
+
+It needs an `IInboundMailContentStore` of yours, as the catch-all does, and an `ITeamMailServerStateStore`, which
+`Tharga.Team.MongoDB` registers (collection `TeamMailServerState`). The application does not start without them.
+
+**One mailbox does not hold up another.** Each is read on its own, apart from the catch-all:
+
+| `TeamMailServerOptions` | Default | |
+|---|---|---|
+| `PollInterval` | 1 minute | How often each mailbox is read. `MailOptions.PollInterval` is not used |
+| `MaxParallelReads` | 10 | How many mailboxes one instance reads at once |
+| `ReadTimeout` | 2 minutes | How long one read may take. What was read by then is kept, and the next read goes on from there |
+
+- **After a refused sign-in** the mailbox is tried again after a minute, then after longer and longer, up to an hour. A changed
+  password is tried at the next poll.
+- **A mail over 100 MB is not taken.** It stays in the mailbox, and the log says so.
+- **A team's failing mailbox is logged as a warning**, never as an error, since it is the team's to fix.
+
+#### Its status
+
+```csharp
+// ITeamMailServerService, checked against mailbox:read in the team
+var status = await mailServers.GetReadStatusAsync(teamKey);   // null when the team has no mailbox of its own
+if (status?.IsFailing == true) ShowReason(status.LastFailure.Value);
+```
+
+`LastReadAt`, `LastFailedAt` and `LastFailure` are the same whichever instance you ask. While nothing changes they are
+written every five minutes, so they can be that far behind. A mailbox that starts to fail, or works again, shows at once.
+
+Removing a team removes its positions and status with the rest of its mail.
 
 ### What a host does with the mail
 

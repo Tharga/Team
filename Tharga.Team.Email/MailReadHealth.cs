@@ -59,8 +59,13 @@ internal sealed class MailReadHealth(TimeProvider time = null)
     private readonly TimeProvider _time = time ?? TimeProvider.System;
     private readonly ConcurrentDictionary<string, State> _states = new(StringComparer.Ordinal);
 
-    /// <summary>Which mailbox a read is of: where it is, who signs in, and which folder.</summary>
-    public static string KeyOf(MailServerOptions server, string folder) => $"{server.Host}:{server.Port}|{server.UserName}|{folder}";
+    /// <summary>Which mailbox a read is of: where it is, who signs in, and which folder; and whose it is, when it is not the host's.</summary>
+    public static string KeyOf(MailServerOptions server, string folder, string owner = null)
+    {
+        var mailbox = $"{server.Host}:{server.Port}|{server.UserName}|{folder}";
+
+        return owner == null ? mailbox : $"{owner}|{mailbox}";
+    }
 
     /// <summary>A stand-in for the password that tells a changed one from the same, without keeping it.</summary>
     public static string CredentialOf(MailServerOptions server)

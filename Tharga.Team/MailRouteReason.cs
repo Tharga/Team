@@ -18,5 +18,8 @@ public enum MailRouteReason
     UnknownAddress,
 
     /// <summary>Kept by the postmaster first, then routed to a team by hand.</summary>
-    Rerouted
+    Rerouted,
+
+    /// <summary>Read from the team's own mailbox, where every mail is the team's.</summary>
+    OwnMailbox
 }

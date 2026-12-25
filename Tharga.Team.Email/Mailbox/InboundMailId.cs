@@ -10,6 +10,9 @@ namespace Tharga.Team.Email.Mailbox;
 /// <b>Message-Id and the address it was delivered to, together.</b> A mail sent to two teams arrives twice with
 /// one Message-Id; each delivery is a mail of its own. A mail with no Message-Id — malformed, or from a sender
 /// that leaves it out — is identified by its content instead, which is just as stable on a re-read.
+/// <para>
+/// <b>In a team's own mailbox the team is part of it</b>, so one mail delivered to two teams' mailboxes is kept once for each.
+/// </para>
 /// </remarks>
 internal static class InboundMailId
 {
@@ -19,6 +22,11 @@ internal static class InboundMailId
             ? SHA256.HashData(raw ?? [])
             : Encoding.UTF8.GetBytes($"{messageId.Trim()}|{deliveredTo?.Trim().ToLowerInvariant()}");
 
-        return Convert.ToHexStringLower(SHA256.HashData(source))[..32];
+        return IdOf(source);
     }
+
+    public static string ForTeam(string teamKey, string messageId, string deliveredTo, byte[] raw)
+        => IdOf(Encoding.UTF8.GetBytes($"{teamKey}|{For(messageId, deliveredTo, raw)}"));
+
+    private static string IdOf(byte[] source) => Convert.ToHexStringLower(SHA256.HashData(source))[..32];
 }

@@ -3,9 +3,19 @@ using Microsoft.Extensions.Options;
 
 namespace Tharga.Team.Email.Mailbox;
 
-/// <summary>Tests a team's mail server settings. Enforces nothing: the scope proxy it is registered behind checks every call.</summary>
-internal sealed class TeamMailServerService(GuardedMailConnector connector, ILogger<MailClient> logger = null) : ITeamMailServerService
+/// <summary>Tests a team's mail server settings and tells how reading its mailbox is going. Enforces nothing: the scope proxy it is registered behind checks every call.</summary>
+internal sealed class TeamMailServerService(GuardedMailConnector connector, ILogger<MailClient> logger = null, ITeamMailServerProvider provider = null, ITeamMailServerStateStore states = null) : ITeamMailServerService
 {
+    public async Task<TeamMailServerReadStatus> GetReadStatusAsync(string teamKey, CancellationToken cancellationToken = default)
+    {
+        var mail = provider == null ? null : (await provider.GetAsync(teamKey, cancellationToken))?.Mail;
+        if (mail?.Imap?.IsConfigured != true) return null;
+
+        var state = states == null ? null : await states.GetAsync(teamKey, TeamMailServerMailbox.KeyOf(mail), cancellationToken);
+
+        return new TeamMailServerReadStatus { LastReadAt = state?.LastReadAt, LastFailedAt = state?.LastFailedAt, LastFailure = state?.LastFailure };
+    }
+
     public Task<MailConnectionResult> TestReadAsync(string teamKey, MailOptions mail, CancellationToken cancellationToken = default)
         => TestAsync(mail, (client, x) => client.TestReadAsync(true, x), cancellationToken);
 

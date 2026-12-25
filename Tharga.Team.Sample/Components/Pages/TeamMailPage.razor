@@ -1,0 +1,211 @@
+@page "/team-mail"
+@rendermode InteractiveServer
+@attribute [Authorize]
+@implements IDisposable
+@using Microsoft.AspNetCore.Authorization
+@using MimeKit
+@using Tharga.Team
+@using Tharga.Team.Email
+@using Tharga.Team.Email.Mailbox
+@using Tharga.Team.Sample.Framework
+@inject ITeamStateService TeamStateService
+@inject ITeamMailboxService Mailbox
+@inject ITeamMailServerService MailServers
+@inject ITeamMailNotifier MailNotifier
+
+@*
+    The selected team's own mailbox. The page never sees the saved password: it asks the scope-checked services, which refuse
+    a reader without mailbox:read, or mailbox:manage for the tests.
+*@
+
+<PageTitle>Team mail</PageTitle>
+
+@if (_team == null)
+{
+    <RadzenAlert AlertStyle="AlertStyle.Warning" ShowIcon="true" Variant="Variant.Flat" AllowClose="false">Select a team to see its mail.</RadzenAlert>
+}
+else if (!_permitted)
+{
+    <RadzenAlert AlertStyle="AlertStyle.Warning" ShowIcon="true" Variant="Variant.Flat" AllowClose="false">You do not hold mailbox:read in <strong>@_team.Name</strong>.</RadzenAlert>
+}
+else
+{
+    <RadzenStack Gap="1rem">
+        @if (_status == null)
+        {
+            <RadzenAlert AlertStyle="AlertStyle.Info" ShowIcon="true" Variant="Variant.Flat" AllowClose="false">
+                <strong>@_team.Name</strong> has no mailbox of its own. Connect one in user secrets, from the repository's root. It is read within a minute, without a restart:
+                <pre style="white-space: pre-wrap; margin: 0.5rem 0 0;">@ConnectCommands</pre>
+            </RadzenAlert>
+        }
+        else if (_status.IsFailing)
+        {
+            <RadzenAlert AlertStyle="AlertStyle.Danger" ShowIcon="true" Variant="Variant.Flat" AllowClose="false">
+                The mailbox could not be read at @Time(_status.LastFailedAt): <strong>@_status.LastFailure</strong>. Last read: @Time(_status.LastReadAt).
+            </RadzenAlert>
+        }
+        else
+        {
+            <RadzenAlert AlertStyle="AlertStyle.Success" ShowIcon="true" Variant="Variant.Flat" AllowClose="false">
+                @(_status.LastReadAt == null ? "The mailbox is connected and has not been read yet." : $"The mailbox was last read at {Time(_status.LastReadAt)}.")
+            </RadzenAlert>
+        }
+
+        <div>
+            <RadzenButton Text="Refresh" Icon="refresh" ButtonStyle="ButtonStyle.Light" Click="LoadAsync" />
+        </div>
+
+        <RadzenDataGrid TItem="InboundMailItem" Data="_mails" EmptyText="No mail." AllowPaging="false" ExpandMode="DataGridExpandMode.Single" RowExpand="OpenAsync">
+            <Template Context="mail">
+                <pre style="white-space: pre-wrap; overflow-wrap: anywhere; margin: 0;">@(_openId == mail.Id ? _openText : "Loading...")</pre>
+            </Template>
+            <Columns>
+                <RadzenDataGridColumn TItem="InboundMailItem" Title="Received" Width="11rem"><Template Context="mail">@Time(mail.ReceivedAt)</Template></RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="InboundMailItem" Title="From"><Template Context="mail">@(mail.Envelope.FromName ?? mail.Envelope.From)</Template></RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="InboundMailItem" Title="Subject"><Template Context="mail">@mail.Envelope.Subject</Template></RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="InboundMailItem" Title="Item" Width="8rem"><Template Context="mail">@mail.ItemKey</Template></RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="InboundMailItem" Title="Reason" Width="9rem"><Template Context="mail">@mail.Reason</Template></RadzenDataGridColumn>
+            </Columns>
+        </RadzenDataGrid>
+
+        <RadzenFieldset Text="Test a mail server" AllowCollapse="true">
+            <RadzenStack Gap="0.75rem" Style="max-width: 32rem;">
+                <RadzenText TextStyle="TextStyle.Body2" class="rz-m-0">Tries the settings without saving them or sending anything. Needs mailbox:manage.</RadzenText>
+                <RadzenFormField Text="IMAP server, to read"><RadzenTextBox @bind-Value="_imapHost" /></RadzenFormField>
+                <RadzenFormField Text="SMTP server, to send"><RadzenTextBox @bind-Value="_smtpHost" /></RadzenFormField>
+                <RadzenFormField Text="User name"><RadzenTextBox @bind-Value="_userName" AutoCompleteType="AutoCompleteType.Off" /></RadzenFormField>
+                <RadzenFormField Text="Password, or app password"><RadzenPassword @bind-Value="_password" AutoCompleteType="AutoCompleteType.NewPassword" /></RadzenFormField>
+                <RadzenFormField Text="Folder"><RadzenTextBox @bind-Value="_folder" /></RadzenFormField>
+                <RadzenStack Orientation="Orientation.Horizontal" Gap="0.5rem">
+                    <RadzenButton Text="Test reading" Icon="inbox" Click="@(() => TestAsync(MailServers.TestReadAsync))" IsBusy="_testing" Disabled="@string.IsNullOrWhiteSpace(_imapHost)" />
+                    <RadzenButton Text="Test sending" Icon="send" Click="@(() => TestAsync(MailServers.TestSendAsync))" IsBusy="_testing" Disabled="@string.IsNullOrWhiteSpace(_smtpHost)" />
+                </RadzenStack>
+                @if (_testResult != null)
+                {
+                    <RadzenAlert AlertStyle="@(_testSucceeded ? AlertStyle.Success : AlertStyle.Danger)" ShowIcon="true" Variant="Variant.Flat" AllowClose="false">@_testResult</RadzenAlert>
+                }
+            </RadzenStack>
+        </RadzenFieldset>
+    </RadzenStack>
+}
+
+@code {
+    private ITeam _team;
+    private bool _permitted;
+    private TeamMailServerReadStatus _status;
+    private InboundMailItem[] _mails = [];
+    private string _openId;
+    private string _openText;
+
+    private string _imapHost;
+    private string _smtpHost;
+    private string _userName;
+    private string _password;
+    private string _folder = "INBOX";
+    private bool _testing;
+    private bool _testSucceeded;
+    private string _testResult;
+
+    private string ConnectCommands => string.Join(Environment.NewLine,
+        new[] { ("Imap:Host", "imap.example.org"), ("Imap:UserName", "registry@example.org"), ("Imap:Password", "<password>") }
+            .Select(x => $"dotnet user-secrets set \"{SampleTeamMailServers.SectionName}:{_team.Key}:{x.Item1}\" \"{x.Item2}\" --project Tharga.Team.Sample"));
+
+    protected override async Task OnInitializedAsync()
+    {
+        TeamStateService.SelectedTeamChangedEvent += OnSelectedTeamChanged;
+        MailNotifier.MailUpdated += OnMailUpdated;
+
+        _team = await TeamStateService.GetSelectedTeamAsync();
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        if (_team == null) return;
+
+        try
+        {
+            _status = await MailServers.GetReadStatusAsync(_team.Key);
+            _mails = (await Mailbox.ListMailAsync(_team.Key, InboundMailFilter.All)).Items;
+            _permitted = true;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            _permitted = false;
+        }
+    }
+
+    private async Task OpenAsync(InboundMailItem mail)
+    {
+        var content = await Mailbox.GetContentAsync(_team.Key, mail.Id);
+        _openText = content == null ? "The content of this mail is not kept." : TextOf(content.Raw);
+        _openId = mail.Id;
+    }
+
+    private static string TextOf(byte[] raw)
+    {
+        using var stream = new MemoryStream(raw);
+        using var message = MimeMessage.Load(stream);
+
+        return message.TextBody ?? HtmlText.ToPlainText(message.HtmlBody);
+    }
+
+    private async Task TestAsync(Func<string, MailOptions, CancellationToken, Task<MailConnectionResult>> test)
+    {
+        _testing = true;
+        _testResult = null;
+
+        var mail = new MailOptions { Folder = _folder };
+        foreach (var (server, host) in new[] { (mail.Imap, _imapHost), (mail.Smtp, _smtpHost) })
+        {
+            server.Host = host;
+            server.UserName = _userName;
+            server.Password = _password;
+        }
+
+        try
+        {
+            var result = await test(_team.Key, mail, CancellationToken.None);
+            _testSucceeded = result.Success;
+            _testResult = result.Success
+                ? $"It works.{(result.MailCount is { } count ? $" The folder holds {count} mails. Folders: {string.Join(", ", result.Folders)}." : string.Empty)}"
+                : $"{result.Kind}: {result.Error}{(result.Folders.Length > 0 ? $" Folders: {string.Join(", ", result.Folders)}." : string.Empty)}";
+        }
+        catch (UnauthorizedAccessException)
+        {
+            _testSucceeded = false;
+            _testResult = "You do not hold mailbox:manage in this team.";
+        }
+        finally
+        {
+            _testing = false;
+        }
+    }
+
+    private void OnSelectedTeamChanged(object sender, SelectedTeamChangedEventArgs e) => _ = InvokeAsync(async () =>
+    {
+        _team = e.SelectedTeam;
+        (_status, _mails, _openId, _testResult) = (null, [], null, null);
+        await LoadAsync();
+        StateHasChanged();
+    });
+
+    private void OnMailUpdated(object sender, TeamMailUpdatedEventArgs e)
+    {
+        if (_team == null || e.TeamKey != _team.Key) return;
+
+        _ = InvokeAsync(async () =>
+        {
+            await LoadAsync();
+            StateHasChanged();
+        });
+    }
+
+    private static string Time(DateTime? utc) => utc is { } time ? time.ToLocalTime().ToString("yyyy-MM-dd HH:mm") : "never";
+
+    public void Dispose()
+    {
+        TeamStateService.SelectedTeamChangedEvent -= OnSelectedTeamChanged;
+        MailNotifier.MailUpdated -= OnMailUpdated;
+    }
+}

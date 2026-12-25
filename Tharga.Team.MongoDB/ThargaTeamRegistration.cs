@@ -171,6 +171,11 @@ public static class ThargaTeamRegistration
             services.TrackMongoCollection(typeof(ITeamMailKeysCollection), typeof(TeamMailKeysCollection));
             services.TryAddScoped<ITeamMailKeyStore, MongoTeamMailKeyStore>();
 
+            // How far each team's own mailbox has been read. TryAdd so a host keeping its own wins.
+            services.AddTransient<ITeamMailServerStateCollection, TeamMailServerStateCollection>();
+            services.TrackMongoCollection(typeof(ITeamMailServerStateCollection), typeof(TeamMailServerStateCollection));
+            services.TryAddScoped<ITeamMailServerStateStore, MongoTeamMailServerStateStore>();
+
             // Each team's AI connection for the support assistant, one document per team. TryAdd so a host keeping
             // its own wins.
             services.AddTransient<ISupportAiConnectionCollection, SupportAiConnectionCollection>();

@@ -35,6 +35,27 @@ left and the cards on the home page list every page by area.
   built-in responder estimates its tokens at about four characters each, so the line is filled; a real model reports
   its own count.
 
+## Connect a team's mailbox
+
+**Team → Team mail** shows the mail of the selected team's own mailbox. Until one is connected, the page shows the
+commands to connect it, with the team's key filled in:
+
+| Key, under `TeamMailServers:{teamKey}:` | What it is |
+|---|---|
+| `Imap:Host` | The mail server, such as `imap.example.org`. It must be on the internet and offer TLS. |
+| `Imap:UserName`, `Imap:Password` | The mailbox's sign-in. Many providers want an app password here. |
+| `Folder` | The folder to read. `INBOX` when unset. |
+| `ReadSince` | Mail received before this is not taken, such as `2026-12-01`. A day before the sample started when unset. |
+
+- **It is read within a minute, without a restart**, and then every minute. The mailbox is only read: nothing in it is
+  marked, moved or deleted.
+- **Set `ReadSince` before the first read** if you want older mail. Changing it afterwards does not fetch what was passed by.
+- **Use a mailbox you can show.** Its mail is copied to the sample's database and to
+  `%LOCALAPPDATA%\Tharga.Team.Sample\mail`.
+- **Test a mail server** on the same page tries settings, for reading and for sending, without saving them. No mail is
+  sent.
+- **To disconnect it**, remove `Imap:Host`. The mail already read stays.
+
 ## Connect Slack
 
 With Slack connected, a support case opens a thread in your support channel, and a reply typed in that thread
