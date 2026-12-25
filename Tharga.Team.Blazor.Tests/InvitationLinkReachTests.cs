@@ -147,6 +147,27 @@ public class InvitationLinkReachTests : BunitContext
         Assert.Equal(0, CopyActions(RenderView(1)));
     }
 
+    private static Member WithoutCode(Member member) => member with { Invitation = member.Invitation with { InviteKey = null } };
+
+    /// <summary>The read leaves the code out for a caller it does not know to be allowed it, and a link made without one opens nothing.</summary>
+    [Fact]
+    public void TheLink_IsNotOffered_WhenTheCodeWasLeftOut()
+    {
+        Setup(AccessLevel.Administrator, WithoutCode(Invited(Helper, AccessLevel.Custom)));
+
+        Assert.Equal(0, CopyActions(RenderView(1)));
+    }
+
+    [Fact]
+    public async Task AfterAnInvitation_NoLinkIsSent_WhenTheCodeWasLeftOut()
+    {
+        var dialogs = Setup(AccessLevel.Administrator, WithoutCode(Invited(Helper, AccessLevel.Custom)));
+
+        await InviteAsync(dialogs, 1, Helper);
+
+        Assert.Empty(_sent);
+    }
+
     private async Task InviteAsync(IRenderedComponent<RadzenDialog> dialogs, int members, string email)
     {
         var view = RenderView(members);

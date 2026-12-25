@@ -3,7 +3,18 @@ namespace Tharga.Team;
 public record Invitation
 {
     public required string EMail { get; init; }
+
+    /// <summary>
+    /// The code an invitation link carries. <b>Whoever has it joins with everything the invitation gives.</b>
+    /// </summary>
+    /// <remarks>
+    /// Null when it was read through <see cref="ITeamManagementService"/>, <see cref="ITeamDirectoryService"/> or
+    /// <see cref="ITeamOversightService"/> by a caller who may not share the invitation: one without <c>member:manage</c> in that
+    /// team, their selected one, or, below Administrator, one who does not hold everything it gives. Check for null before making
+    /// a link of it.
+    /// </remarks>
     public required string InviteKey { get; init; }
+
     public required DateTime InviteTime { get; init; }
 
     /// <summary>

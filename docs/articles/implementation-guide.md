@@ -2428,6 +2428,19 @@ and every short link resolved through it comes back as "no invitation". The same
 member on the interface — forward all of them. The toolkit's own decorators are held to this by
 `DecoratorDefaultMemberTests`; a host writing its own should carry the equivalent test.
 
+### Who gets an invitation's code
+
+**An invitation's code is given only to a caller who may share it.** The code is all it takes to join with
+everything the invitation gives, so reading a team does not include it. `ITeamManagementService`,
+`ITeamDirectoryService` and `ITeamOversightService` return the invitation with its address and dates, and with
+`Invitation.InviteKey` null unless the caller holds `member:manage` in that team, their selected one, and is
+Owner or Administrator there or holds everything the invitation gives. It is the rule for copying an invitation
+link and for `ExtendInvitationAsync`. A page of your own that makes links checks for null first.
+
+A member type of your own needs nothing for this, as long as it holds its invitation in a property. One that computes
+`Invitation` from other fields cannot be copied without the code, so its row is left out of the read for such a
+caller, and a warning in the log names the type.
+
 ### Invitations that expire
 
 Off by default — invitations have never expired, and applying a lifetime on upgrade would silently invalidate

@@ -7,7 +7,7 @@ namespace Tharga.Team.Service;
 /// path shares one implementation rather than restating the policy.
 /// </summary>
 /// <remarks>
-/// Two callers with different shapes need the same answer: <see cref="TeamAuthorizer"/> resolves the
+/// Two callers with different shapes need the same answer: <c>TeamAuthorizer</c> resolves the
 /// principal asynchronously (a Blazor circuit cannot be read synchronously) and delegates here, while the
 /// enforcement proxies already hold a resolved principal and call it directly. Restating the policy in
 /// both is how they came to disagree — the proxy checked that *a* team was selected and the scope claim

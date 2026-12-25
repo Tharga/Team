@@ -122,7 +122,11 @@ env:
   # 4.25: a team's mail is sent through the team's own server, a mail can bring its own frame, and one can be previewed
   # (Tharga/Team#674). New public API only, nothing to do for a host: UserMail.SendAsTeam and TemplateHtml, IUserMailQueue.PreviewAsync,
   # IUserMailOutbox.KeepsTeamSending and TeamMailServerOptions.SendTimeout. PreviewAsync is a new abstract member on IUserMailQueue.
-  MAJOR_MINOR: '4.25'
+  #
+  # 4.26: reading a team no longer includes the codes of its invitations. Invitation.InviteKey is null in what ITeamManagementService,
+  # ITeamDirectoryService and ITeamOversightService return, unless the caller may share that invitation: 'member:manage' in the selected
+  # team and, below Administrator, holding everything it gives. A host page that makes invitation links needs that grant, and checks for null.
+  MAJOR_MINOR: '4.26'
 
 permissions:
   contents: write

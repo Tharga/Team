@@ -15,3 +15,7 @@ using System.Runtime.CompilerServices;
 [assembly: TypeForwardedTo(typeof(Tharga.Team.Service.TeamAccess))]
 [assembly: TypeForwardedTo(typeof(Tharga.Team.Service.TeamAccessKind))]
 [assembly: TypeForwardedTo(typeof(Tharga.Team.Service.TeamAccessContext))]
+
+// Moved for the same reason. Internal, but Tharga.Team.Blazor and Tharga.Team.Mcp use them, and a host can update this package before those.
+[assembly: TypeForwardedTo(typeof(Tharga.Team.Service.GrantCeiling))]
+[assembly: TypeForwardedTo(typeof(Tharga.Team.Service.TeamScopePolicy))]

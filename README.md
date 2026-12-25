@@ -460,6 +460,13 @@ a second live code for one seat.
 await teamManagementService.ExtendInvitationAsync(teamKey, inviteKey);
 ```
 
+**An invitation's code is given only to a caller who may share it.** The code is all it takes to join with
+everything the invitation gives, so reading a team does not include it. `ITeamManagementService`,
+`ITeamDirectoryService` and `ITeamOversightService` return the invitation with its address and dates, and with
+`Invitation.InviteKey` null unless the caller holds `member:manage` in that team, their selected one, and is
+Owner or Administrator there or holds everything the invitation gives. It is the rule for copying an invitation
+link and for `ExtendInvitationAsync`. A page of your own that makes links checks for null first.
+
 A host with its own team store implements one method to resolve a token without its team, and one to move an
 expiry. Skip the first and links naming their team still work; see
 [the implementation guide](docs/articles/implementation-guide.md#what-an-invitation-link-looks-like).

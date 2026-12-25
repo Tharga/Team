@@ -17,7 +17,8 @@ namespace Tharga.Team;
 /// <para>
 /// <b>Discovery only.</b> Holding <c>teams:read</c> grants nothing <i>inside</i> a team — selecting one
 /// the caller is not a member of still yields only what that team consented to, and nothing if it has
-/// consented to nothing.
+/// consented to nothing. So an invitation comes without its code, which would join a team at the level it gives: see
+/// <see cref="Invitation.InviteKey"/>.
 /// </para>
 /// </remarks>
 public interface ITeamOversightService
