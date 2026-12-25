@@ -3,7 +3,8 @@ using Microsoft.Extensions.Logging;
 namespace Tharga.Team.Service.Audit;
 
 /// <summary>
-/// Audit logger that writes to ILogger with structured logging.
+/// Audit logger that writes to ILogger with structured logging. An entry is always one line: a line break or other control
+/// character in a value is written as an escape, such as <c>\n</c>.
 /// Query is not supported — returns empty results.
 /// </summary>
 public class LoggerAuditLogger : IAuditLogger
@@ -23,10 +24,10 @@ public class LoggerAuditLogger : IAuditLogger
             "Audit: {EventType} {Feature}:{Action} by {CallerType}:{CallerIdentity} " +
             "team:{TeamKey} scope:{ScopeChecked} result:{ScopeResult} " +
             "duration:{DurationMs}ms success:{Success} correlationId:{CorrelationId} metadata:{Metadata}",
-            entry.EventType, entry.Feature, entry.Action,
-            entry.CallerType, entry.CallerIdentity,
-            entry.TeamKey, entry.ScopeChecked, entry.ScopeResult,
-            entry.DurationMs, entry.Success, entry.CorrelationId, FormatMetadata(entry.Metadata));
+            entry.EventType, LogText.OnOneLine(entry.Feature), LogText.OnOneLine(entry.Action),
+            entry.CallerType, LogText.OnOneLine(entry.CallerIdentity),
+            LogText.OnOneLine(entry.TeamKey), LogText.OnOneLine(entry.ScopeChecked), entry.ScopeResult,
+            entry.DurationMs, entry.Success, entry.CorrelationId, LogText.OnOneLine(FormatMetadata(entry.Metadata)));
     }
 
     private static string FormatMetadata(IReadOnlyDictionary<string, string> metadata)

@@ -4491,6 +4491,10 @@ misleading blank, and it never fails the operation. Metadata shows as an expanda
 `<AuditLogView />`, in the CSV export (a JSON-encoded `Metadata` column) and JSON export, and — since the
 3.2.x line — in `LoggerAuditLogger` output.
 
+An entry is always one line in `LoggerAuditLogger` output. A line break or other control character in a value,
+such as a team name, is written as an escape (`\n`, `\u001B`), so text that somebody types cannot start a
+line that looks like an entry. MongoDB keeps the value as it was entered.
+
 > One gap: a caller changing consent on a team they are **not** a member of doesn't get the
 > `consent.accesslevel.old` value (the "before" read is scoped to the caller's own teams). The new value
 > and roles are still recorded.
