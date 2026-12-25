@@ -36,6 +36,7 @@ public class TeamManagementService<TMember> : ITeamManagementService, ITeamLifec
     private readonly ConsentOptions _consent;
     private readonly InvitationOptions _invitation;
     private readonly TeamGrantResolver _grants;
+    private readonly GrantCeiling _ceiling;
     private readonly ITeamAccessRequestObserver[] _requestObservers;
     private readonly ITeamInvitationObserver[] _invitationObservers;
     private readonly ILogger _logger;
@@ -63,7 +64,8 @@ public class TeamManagementService<TMember> : ITeamManagementService, ITeamLifec
     /// <remarks>
     /// <b>Every added dependency is optional, and each one only widens what a caller may read.</b> A host
     /// that supplies none gets the membership-and-access-level answer this service has always given, so an
-    /// upgrade cannot start refusing a read that used to succeed.
+    /// upgrade cannot start refusing a read that used to succeed. Without <paramref name="principalAccessor"/> no
+    /// invitation's code is given, as nothing says the caller may share it.
     /// </remarks>
     public TeamManagementService(
         ITeamService inner,
@@ -87,6 +89,7 @@ public class TeamManagementService<TMember> : ITeamManagementService, ITeamLifec
         _invitationObservers = [.. invitationObservers ?? []];
         _logger = logger;
         _grants = new TeamGrantResolver(inner, scopeRegistry, tenantRoleService);
+        _ceiling = new GrantCeiling(scopeRegistry, tenantRoleService);
     }
 
     public Task<ITeam> CreateTeamAsync(string name = null) => _inner.CreateTeamAsync(name);
@@ -313,10 +316,16 @@ public class TeamManagementService<TMember> : ITeamManagementService, ITeamLifec
     /// <c>AuthorizationTeamServiceDecorator</c>, like the mutations — unlike the team-bound reads below,
     /// which the decorator deliberately does not gate.
     /// </remarks>
-    public IAsyncEnumerable<ITeam> GetAllTeamsAsync() => _inner.GetAllTeamsAsync();
+    public async IAsyncEnumerable<ITeam> GetAllTeamsAsync()
+    {
+        await foreach (var team in _inner.GetAllTeamsAsync()) yield return await WithoutCodesAsync(team);
+    }
 
     /// <inheritdoc cref="GetAllTeamsAsync()"/>
-    public IAsyncEnumerable<ITeam<T>> GetAllTeamsAsync<T>() where T : ITeamMember => _inner.GetAllTeamsAsync<T>();
+    public async IAsyncEnumerable<ITeam<T>> GetAllTeamsAsync<T>() where T : ITeamMember
+    {
+        await foreach (var team in _inner.GetAllTeamsAsync<T>()) yield return await WithoutCodesAsync(team);
+    }
 
     /// <summary>
     /// The caller's own teams, filtered to those where their membership grants <c>team:read</c>.
@@ -343,7 +352,7 @@ public class TeamManagementService<TMember> : ITeamManagementService, ITeamLifec
 
         await foreach (var team in _inner.GetTeamsAsync<T>())
         {
-            if (await CanReadAsync(team, user)) yield return team;
+            if (await CanReadAsync(team, user)) yield return await WithoutCodesAsync(team);
         }
     }
 
@@ -613,13 +622,13 @@ public class TeamManagementService<TMember> : ITeamManagementService, ITeamLifec
     public async Task<ITeam<T>> GetTeamAsync<T>(string teamKey) where T : ITeamMember
     {
         await RequireTeamReadAsync(teamKey);
-        return await _inner.GetTeamAsync<T>(teamKey);
+        return await WithoutCodesAsync(await _inner.GetTeamAsync<T>(teamKey));
     }
 
     public async Task<ITeam> GetTeamByKeyAsync(string teamKey)
     {
         await RequireTeamReadAsync(teamKey);
-        return await _inner.GetTeamByKeyAsync(teamKey);
+        return await WithoutCodesAsync(await _inner.GetTeamByKeyAsync(teamKey));
     }
 
     public async IAsyncEnumerable<ITeamMember> GetMembersAsync(string teamKey)
@@ -628,14 +637,55 @@ public class TeamManagementService<TMember> : ITeamManagementService, ITeamLifec
 
         await foreach (var member in _inner.GetMembersAsync(teamKey))
         {
-            yield return member;
+            if (await WithoutCodeAsync(teamKey, member) is { } shown) yield return shown;
         }
     }
 
     public async Task<ITeamMember> GetTeamMemberAsync(string teamKey, string userKey)
     {
         await RequireTeamReadAsync(teamKey);
-        return await _inner.GetTeamMemberAsync(teamKey, userKey);
+        return await WithoutCodeAsync(teamKey, await _inner.GetTeamMemberAsync(teamKey, userKey));
+    }
+
+    /// <summary>
+    /// <paramref name="team"/> as the caller may see it: every invitation they may not share without its code. The team itself when
+    /// there is nothing to leave out.
+    /// </summary>
+    private async Task<ITeam<T>> WithoutCodesAsync<T>(ITeam<T> team) where T : ITeamMember
+    {
+        if (team?.Members == null || !team.Members.Any(x => InvitationCodes.HasCode(x))) return team;
+
+        var shown = new List<T>(team.Members.Length);
+        var leftOut = false;
+        foreach (ITeamMember member in team.Members)
+        {
+            var row = await WithoutCodeAsync(team.Key, member);
+            leftOut |= !ReferenceEquals(row, member);
+            if (row != null || member == null) shown.Add((T)row);
+        }
+
+        return leftOut ? InvitationCodes.WithMembers(team, [.. shown]) : team;
+    }
+
+    /// <summary>The same for a team read without naming its member type, which carries its roster all the same.</summary>
+    private async Task<ITeam> WithoutCodesAsync(ITeam team) => team is ITeam<TMember> withRoster ? await WithoutCodesAsync(withRoster) : team;
+
+    /// <summary>
+    /// <paramref name="member"/> as the caller may see it. Null when they may not have the code and the row's type cannot be copied
+    /// without it, so the row is left out rather than handed over with it.
+    /// </summary>
+    private async Task<ITeamMember> WithoutCodeAsync(string teamKey, ITeamMember member)
+    {
+        if (!InvitationCodes.HasCode(member)) return member;
+
+        var caller = _principalAccessor == null ? null : await _principalAccessor.GetCurrentAsync();
+        if (await _ceiling.CanShareInvitationAsync(caller, teamKey, member)) return member;
+
+        var shown = InvitationCodes.Without(member);
+        if (shown == null)
+            _logger?.LogWarning("An invited member of team {TeamKey} is left out of a read: {MemberType}.Invitation is computed, so its code cannot be left out for a caller who may not share the invitation. Store the invitation in a property.", teamKey, member.GetType().Name);
+
+        return shown;
     }
 
     public async Task<IReadOnlyList<TenantRoleDefinition>> GetTeamCustomRolesAsync(string teamKey)

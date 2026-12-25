@@ -246,6 +246,7 @@ public interface ITeamManagementService
     Task<AddMemberResult> AddUserAsMemberAsync(string teamKey, string userKey, AccessLevel accessLevel, string[] tenantRoles = null);
 
     /// <summary>One team and its members. Requires <c>team:read</c> on that team.</summary>
+    /// <remarks>An invitation the caller may not share comes without its code: see <see cref="Invitation.InviteKey"/>.</remarks>
     [RequireScope(TeamScopes.Read)]
     Task<ITeam<TMember>> GetTeamAsync<TMember>(string teamKey) where TMember : ITeamMember;
 
@@ -254,6 +255,7 @@ public interface ITeamManagementService
     Task<ITeam> GetTeamByKeyAsync(string teamKey);
 
     /// <summary>The team's members. Requires <c>team:read</c> on that team.</summary>
+    /// <remarks>An invitation the caller may not share comes without its code: see <see cref="Invitation.InviteKey"/>.</remarks>
     [RequireScope(TeamScopes.Read)]
     IAsyncEnumerable<ITeamMember> GetMembersAsync(string teamKey);
 

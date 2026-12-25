@@ -48,10 +48,12 @@
     <!--
       TeamGrantResolver is internal and lives here because this package gates team reads and has to
       reach it. Its existing callers sit above: the claims builder and access simulation in .Blazor,
-      the team-context resolver in .Service.
+      the team-context resolver in .Service. GrantCeiling and TeamScopePolicy are here for the same
+      reason: the reads leave out an invitation's code by the rule the mutations refuse by.
     -->
     <InternalsVisibleTo Include="Tharga.Team.Service" />
     <InternalsVisibleTo Include="Tharga.Team.Blazor" />
+    <InternalsVisibleTo Include="Tharga.Team.Mcp" />
     <InternalsVisibleTo Include="Tharga.Team.MongoDB" />
     <InternalsVisibleTo Include="Tharga.Team.Service.Tests" />
     <InternalsVisibleTo Include="Tharga.Team.Blazor.Tests" />

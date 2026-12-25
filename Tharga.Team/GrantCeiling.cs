@@ -1,5 +1,4 @@
 using System.Security.Claims;
-using Tharga.Team;
 
 namespace Tharga.Team.Service;
 
@@ -7,8 +6,8 @@ namespace Tharga.Team.Service;
 /// What a caller may hand out: nothing beyond what they hold themselves (Tharga/Team#409).
 /// </summary>
 /// <remarks>
-/// <b>One rule, one place, for every surface that grants</b> — API keys (<see cref="ApiKeyManagementService"/>), and
-/// members, consent and custom roles (<see cref="AuthorizationTeamServiceDecorator"/>). Holding <c>apikey:manage</c> or <c>member:manage</c>
+/// <b>One rule, one place, for every surface that grants</b> — API keys (<c>ApiKeyManagementService</c>), and
+/// members, consent and custom roles (<c>AuthorizationTeamServiceDecorator</c>). Holding <c>apikey:manage</c> or <c>member:manage</c>
 /// says a caller may <i>administer</i>; it did not say how much they may give. Latent while only Administrators
 /// held those scopes, an escalation as soon as a host handed either to a lower level, role or override: mint an
 /// Administrator key, or raise your own row.
@@ -170,6 +169,16 @@ internal sealed class GrantCeiling
             return false;
         }
     }
+
+    /// <summary>
+    /// Whether <paramref name="caller"/> may hand on <paramref name="member"/>'s invitation in <paramref name="teamKey"/>. Whoever has its code
+    /// joins with everything it gives, so it takes <c>member:manage</c> there and, below Administrator, holding as much (Tharga/Team#673).
+    /// </summary>
+    /// <remarks>What the pages offer, what the reads give a code by, and what <c>ExtendInvitationAsync</c> refuses by.</remarks>
+    public async Task<bool> CanShareInvitationAsync(ClaimsPrincipal caller, string teamKey, ITeamMember member)
+        => member?.Invitation != null
+           && TeamScopePolicy.HasTeamScope(caller, TeamScopes.MemberManage, teamKey)
+           && await CanChangeAsync(caller, teamKey, member.AccessLevel, member.TenantRoles, member.ScopeOverrides, oversightExempts: false);
 
     private async Task<string[]> MissingAsync(ClaimsPrincipal caller, string teamKey, AccessLevel? level, IEnumerable<string> roles, IEnumerable<string> overrides)
         => Missing(caller, teamKey, await _resolver.ResolveScopesAsync(teamKey, level, roles ?? [], overrides ?? [], _kind));

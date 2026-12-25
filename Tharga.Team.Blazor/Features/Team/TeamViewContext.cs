@@ -209,12 +209,12 @@ public sealed class TeamViewContext
 
     /// <summary>
     /// Whether the caller may hand on the link of <paramref name="member"/>'s invitation. Whoever has it joins with everything the
-    /// invitation gives, so nobody below Administrator gets one that gives more than they hold (Tharga/Team#673).
+    /// invitation gives, so nobody below Administrator gets one that gives more than they hold (Tharga/Team#673). False too when the
+    /// read left the code out, as there is then no link to make.
     /// </summary>
     internal async Task<bool> CanShareInvitationAsync(ITeam team, ITeamMember member)
-        => member?.Invitation != null && CanManageMembersOn(team)
-           && await new GrantCeiling(ScopeRegistry, TenantRoleService)
-               .CanChangeAsync(_caller, team.Key, member.AccessLevel, member.TenantRoles, member.ScopeOverrides, oversightExempts: false);
+        => InvitationCodes.HasCode(member) && CanManageMembersOn(team)
+           && await new GrantCeiling(ScopeRegistry, TenantRoleService).CanShareInvitationAsync(_caller, team.Key, member);
 
     internal bool CanReadMemberAudit(ITeam team) => TeamActionGate.CanReadMemberAudit(HasSystemAuditRead, HasTeamAuditRead, SelectedTeam?.Key, team.Key);
 

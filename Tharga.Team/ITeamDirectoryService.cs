@@ -26,6 +26,7 @@ public interface ITeamDirectoryService
     /// omitted whole rather than returned without its roster: the scope covers "team details and members"
     /// together, so a half-visible team would be a state nothing else in the model has.
     /// </summary>
+    /// <remarks>An invitation the caller may not share comes without its code: see <see cref="Invitation.InviteKey"/>.</remarks>
     IAsyncEnumerable<ITeam<TMember>> GetTeamsAsync<TMember>() where TMember : ITeamMember;
 
     /// <summary>
