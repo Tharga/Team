@@ -23,6 +23,7 @@ using Tharga.Team.Support.Anthropic;
 using Tharga.Team.Support.Cases;
 using Tharga.Team.Support.OpenAI;
 using Tharga.Team.Email;
+using Tharga.Team.Email.Mailbox;
 using Tharga.Team.Email.Users;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -384,6 +385,12 @@ builder.Services.AddThargaSupportOpenAIProviders();
 builder.Services.AddDataProtection()
     .SetApplicationName("Tharga.Team.Sample")
     .PersistKeysToThargaMongo();
+
+// A team's mail, on the "Team mail" page. No catch-all mailbox is configured, so the domain is only a placeholder here; a team
+// gets mail by connecting a mailbox of its own, under TeamMailServers:{teamKey} in user secrets. With none, nothing is read.
+builder.Services.AddScoped<IInboundMailContentStore, SampleMailContentStore>();
+builder.Services.AddThargaTeamMailbox(o => o.Domain = "example.app");
+builder.Services.AddThargaTeamMailServers<SampleTeamMailServers>();
 
 // Mail to users: categories each user chooses from on their profile, and a queue sent in the background by
 // whichever instance claims each mail. On the same terms as support mail: with no UserMail settings nothing is

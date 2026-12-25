@@ -8,7 +8,8 @@
 - [x] 5. Status service and purge
 - [x] 6. MongoDB state store
 - [x] 7. Docs, version note
-- [~] 8. Full suite (21,432 passed) and clean build (no warnings) done; push for testing
+- [x] 8. A team mailbox in the sample, connected from user secrets, with a page for its mail, its status and a settings test
+- [~] 9. Full suite (21,432 passed) and clean build (no warnings) done; push for testing
 
 ## Decisions made on the way
 
@@ -31,4 +32,5 @@ refuse one without TLS on the guarded path.
 
 ## Last session
 
-Steps 0 to 7 done. Next: the user tests, then the pull request ("Part of #674"). Part 3 (sending and the frame) after that.
+Steps 0 to 8 done and the branch pushed for testing. The sample was run against a server that does not exist: it picked the
+mailbox up without a restart and recorded why it failed. Next: the user tries it on a real mailbox, then the pull request ("Part of #674"). Part 3 (sending and the frame) after that.
