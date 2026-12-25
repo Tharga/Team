@@ -639,10 +639,10 @@ public partial class AuditLogView : ComponentBase
         }
     }
 
-    private static string Escape(string value)
+    internal static string Escape(string value)
     {
         if (string.IsNullOrEmpty(value)) return "";
-        if (value.Contains(',') || value.Contains('"') || value.Contains('\n'))
+        if (value.AsSpan().IndexOfAny(",\"\r\n") >= 0)
             return $"\"{value.Replace("\"", "\"\"")}\"";
         return value;
     }
