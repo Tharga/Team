@@ -117,6 +117,10 @@ does not.
 **If a host relies on a consented caller changing consent, that stops working in 3.23.** The fix is to have
 a member do it, which is what the operation always meant.
 
+**Approving opens no more than the approver holds** (since 4.24, Tharga/Team#673). A member below Administrator who holds
+`team:manage` can approve a request only for a level whose scopes they hold themselves, and never one for Administrator.
+The refusal says which scopes they lack. Owners and Administrators approve as before.
+
 ## Where the two services live
 
 Read the split in *Service layering and authorization* terms: one interface is **gated**, the other is
@@ -157,14 +161,18 @@ effect at the next claims issuance or revalidation — which is the same mechani
 removed membership or a revoked consent. `ClaimRevalidation.Interval` therefore bounds how long an expired
 window can still be in use, exactly as it bounds every other access change.
 
-An architecture test fails the build if anything reads `ConsentAccessLevel` or `ConsentedRoles` directly
-instead of resolving through it. That test is the only thing keeping "expired" from meaning different things
+An architecture test fails the build if anything reads `ConsentAccessLevel`, `ConsentedRoles` or
+`ConsentedTenantRoles` directly instead of resolving through it. That test is the only thing keeping "expired" from meaning different things
 in the claims path, the API-key team context, the consented-team lookup, the team badges and the MCP team
 resource.
 
 **A direct consent change clears the expiry.** When a manager sets consent by hand, the result is standing
 consent — they have made a decision that supersedes the window, and a temporary grant quietly surviving
 underneath it would be a surprise later.
+
+**Tenant roles the team consents to are replaced for the window too** (since 4.24). A request asks for a level, so
+approving it grants that level and nothing else until it ends, and then the team's own level *and* tenant roles are
+back. See [Consent to tenant roles](implementation-guide.md#consent-to-tenant-roles-for-access-narrower-than-a-level).
 
 ## What is recorded
 
@@ -193,7 +201,8 @@ gets a `NotSupportedException` naming the method rather than a silent no-op.
 
 `Tharga.Team.MongoDB` implements all three. **Approval is one conditional document update**: it sets the
 consent, records the previous consent and marks the request approved together, so there is no window in
-which a team is consented-to by a request that is still pending.
+which a team is consented-to by a request that is still pending. If your team entity declares `ConsentedTenantRoles`, that
+update removes them as well: they are remembered in `TemporaryConsent.PreviousConsentedTenantRoles`.
 
 > **If you decorate `ITeamService` yourself, forward the new members.** They are default interface members,
 > so a decorator that does not forward them compiles and then resolves to the throwing default at runtime.

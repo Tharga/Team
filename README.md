@@ -407,6 +407,16 @@ other access change.
 however it arrived — including through consent — which with a time limit would have let a grant remove its
 own expiry. See [Team access requests](docs/articles/access-requests.md).
 
+**Consent can be narrower than a level.** Give a consent tenant roles, and the role it lets in gets exactly their scopes:
+support staff can change a team's settings, manage members and create API keys without reading its content.
+
+```csharp
+o.Blazor.Consent.ShowTenantRoles = true;   // offer them in the consent picker
+await teams.SetTeamConsentAsync(teamKey, ["Support"], AccessLevel.Custom, ["Helpdesk"]);
+```
+
+See [Consent to tenant roles](docs/articles/implementation-guide.md#consent-to-tenant-roles-for-access-narrower-than-a-level).
+
 ## Invitations
 
 An invitation link carries a short opaque token and nothing else:

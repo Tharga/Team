@@ -46,6 +46,12 @@ public static class AccessLevelVisibility
         [AccessLevel.Viewer, AccessLevel.User, AccessLevel.Administrator];
 
     /// <summary>
+    /// <see cref="Consent"/> where tenant roles can be consented to as well: <see cref="AccessLevel.Custom"/> comes first,
+    /// since with roles beside it a level without scopes of its own means exactly those roles.
+    /// </summary>
+    internal static readonly AccessLevel[] ConsentWithTenantRoles = [AccessLevel.Custom, .. Consent];
+
+    /// <summary>
     /// Levels <c>ScopeView</c> lets a reader pick to see what they grant. Administrator stands for Owner too,
     /// because the two grant identical scopes.
     /// </summary>

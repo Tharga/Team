@@ -51,7 +51,7 @@ public class TeamRepositoryAccessRequestTests
     [Fact]
     public async Task Approving_SetsConsentAndStatus_InOneUpdate()
     {
-        var temporary = new TemporaryConsentEntity { ExpiresAt = At.AddHours(8), PreviousConsentedRoles = ["Developer"], PreviousConsentAccessLevel = AccessLevel.Viewer };
+        var temporary = new TemporaryConsentEntity { ExpiresAt = At.AddHours(8), PreviousConsentedRoles = ["Developer"], PreviousConsentAccessLevel = AccessLevel.Viewer, PreviousConsentedTenantRoles = ["Support"] };
 
         await Sut().ApproveAccessRequestAsync("T1", "r1", "owner", At, At.AddHours(8), ["Developer"], AccessLevel.Administrator, temporary);
 
@@ -63,7 +63,8 @@ public class TeamRepositoryAccessRequestTests
         Assert.Equal("Administrator", set["ConsentAccessLevel"].AsString);
         Assert.Equal("Developer", set["ConsentedRoles"][0].AsString);
         Assert.Equal("Viewer", set["TemporaryConsent"]["PreviousConsentAccessLevel"].AsString);
-        Assert.False(update.Contains("$unset"));
+        Assert.Equal("Support", set["TemporaryConsent"]["PreviousConsentedTenantRoles"][0].AsString);
+        Assert.Equal(["ConsentedTenantRoles"], update["$unset"].AsBsonDocument.Names);
     }
 
     /// <summary>No end asked for: the consent becomes standing, so any stored window is removed in the same update.</summary>

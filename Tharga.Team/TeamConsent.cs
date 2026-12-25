@@ -6,6 +6,9 @@ namespace Tharga.Team;
 /// <param name="ExpiresAt">When this consent runs out, or null when it is standing.</param>
 public sealed record ConsentInForce(string[] Roles, AccessLevel? AccessLevel, DateTime? ExpiresAt)
 {
+    /// <summary>The tenant roles whose scopes are granted besides the level's. Never null; empty means the level only.</summary>
+    public string[] TenantRoles { get; init; } = [];
+
     /// <summary>Whether any role is consented to.</summary>
     public bool HasConsent => Roles.Length > 0;
 
@@ -18,8 +21,8 @@ public sealed record ConsentInForce(string[] Roles, AccessLevel? AccessLevel, Da
 /// </summary>
 /// <remarks>
 /// A team's stored consent can be temporary — set by an approved access request and due to return to what it was.
-/// Reading <see cref="ITeam.ConsentedRoles"/> or <see cref="ITeam.ConsentAccessLevel"/> directly would keep honouring
-/// it after it ran out. Resolving here instead is what makes expiry take effect without a background job: the claims
+/// Reading <see cref="ITeam.ConsentedRoles"/>, <see cref="ITeam.ConsentAccessLevel"/> or
+/// <see cref="ITeam.ConsentedTenantRoles"/> directly would keep honouring it after it ran out. Resolving here instead is what makes expiry take effect without a background job: the claims
 /// builder, the API-key team context and every badge ask this, so the next read after expiry sees the previous
 /// consent.
 /// </remarks>
@@ -33,8 +36,8 @@ public static class TeamConsent
         var temporary = team.TemporaryConsent;
 
         if (temporary != null && utcNow >= temporary.ExpiresAt)
-            return new ConsentInForce(temporary.PreviousConsentedRoles ?? [], temporary.PreviousConsentAccessLevel, null);
+            return new ConsentInForce(temporary.PreviousConsentedRoles ?? [], temporary.PreviousConsentAccessLevel, null) { TenantRoles = temporary.PreviousConsentedTenantRoles ?? [] };
 
-        return new ConsentInForce(team.ConsentedRoles ?? [], team.ConsentAccessLevel, temporary?.ExpiresAt);
+        return new ConsentInForce(team.ConsentedRoles ?? [], team.ConsentAccessLevel, temporary?.ExpiresAt) { TenantRoles = team.ConsentedTenantRoles ?? [] };
     }
 }

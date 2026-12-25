@@ -22,7 +22,8 @@ public class TeamEntityAccessRequestSerializationTests
             Key = "team-1",
             Name = "Team",
             Members = [],
-            TemporaryConsent = new TemporaryConsentEntity { ExpiresAt = At.AddHours(8), PreviousConsentedRoles = ["Developer"], PreviousConsentAccessLevel = AccessLevel.Viewer },
+            TemporaryConsent = new TemporaryConsentEntity { ExpiresAt = At.AddHours(8), PreviousConsentedRoles = ["Developer"], PreviousConsentAccessLevel = AccessLevel.Viewer, PreviousConsentedTenantRoles = ["Support"] },
+            ConsentedTenantRoles = ["Reader"],
             AccessRequests =
             [
                 new TeamAccessRequestEntity
@@ -53,6 +54,9 @@ public class TeamEntityAccessRequestSerializationTests
 
         Assert.Equal(At.AddHours(8), restored.TemporaryConsent.ExpiresAt);
         Assert.Equal(AccessLevel.Viewer, restored.TemporaryConsent.PreviousConsentAccessLevel);
+        Assert.Equal(["Support"], restored.TemporaryConsent.PreviousConsentedTenantRoles);
+        Assert.Equal(["Support"], TemporaryConsentEntity.FromContract(restored.TemporaryConsent).PreviousConsentedTenantRoles);
+        Assert.Equal(["Reader"], restored.ConsentedTenantRoles);
     }
 
     [Fact]
@@ -62,5 +66,6 @@ public class TeamEntityAccessRequestSerializationTests
 
         Assert.False(doc.Contains(nameof(TeamEntityBase<TestMember>.AccessRequests)));
         Assert.False(doc.Contains(nameof(TeamEntityBase<TestMember>.TemporaryConsent)));
+        Assert.False(doc.Contains(nameof(TeamEntityBase<TestMember>.ConsentedTenantRoles)));
     }
 }

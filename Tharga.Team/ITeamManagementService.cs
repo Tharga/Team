@@ -136,14 +136,43 @@ public interface ITeamManagementService
     /// </remarks>
     Task SetInvitationResponseAsync(string teamKey, string userKey, string inviteCode, bool accept);
 
-    /// <summary>What the team exposes to an oversight caller. Requires <c>team:manage</c> on that team.</summary>
+    /// <summary>
+    /// What the team exposes to the holders of <paramref name="consentedRoles"/>: the scopes of <paramref name="accessLevel"/>
+    /// and nothing more. Requires <c>team:manage</c> on that team, held as a member or a key of the team.
+    /// </summary>
     /// <remarks>
     /// Consent is a team's own statement about what it exposes inbound, so it is deliberately gated by
     /// the in-team manage scope rather than by any system grant — an operator overriding it would be a
     /// much larger claim than fixing a typo in a name.
+    /// <para>
+    /// <b>Tenant roles consented to before are removed</b>, so a call that does not know of them never leaves access behind.
+    /// Use the overload taking tenant roles to keep them.
+    /// </para>
+    /// <para>
+    /// Below Administrator, a caller can consent only to what they hold themselves in the team, as when they give a member
+    /// or a key access. Taking consent away is always allowed.
+    /// </para>
     /// </remarks>
     [RequireScope(TeamScopes.Manage)]
     Task SetTeamConsentAsync(string teamKey, string[] consentedRoles, AccessLevel? accessLevel = null);
+
+    /// <summary>
+    /// <see cref="SetTeamConsentAsync(string, string[], AccessLevel?)"/>, granting also the scopes of
+    /// <paramref name="consentedTenantRoles"/>. Requires <c>team:manage</c> on that team, held as a member or a key of the team.
+    /// </summary>
+    /// <remarks>
+    /// <b>For access narrower than a level.</b> With <see cref="AccessLevel.Custom"/>, which has no scopes of its own, a
+    /// consented caller gets exactly the scopes of the tenant roles.
+    /// </remarks>
+    /// <param name="teamKey">The team.</param>
+    /// <param name="consentedRoles">The global roles let in. None or empty takes the consent away, tenant roles included.</param>
+    /// <param name="accessLevel">The level they get, or null for the configured default.</param>
+    /// <param name="consentedTenantRoles">
+    /// Tenant roles of the team, registered in code or its own custom ones. All of them, not only the ones to add; null or
+    /// empty for none. One that does not exist is refused, unless the consent already names it.
+    /// </param>
+    [RequireScope(TeamScopes.Manage)]
+    Task SetTeamConsentAsync(string teamKey, string[] consentedRoles, AccessLevel? accessLevel, string[] consentedTenantRoles);
 
     /// <summary>
     /// The team's access requests, pending and recently decided. Requires <c>team:manage</c> held as a member.

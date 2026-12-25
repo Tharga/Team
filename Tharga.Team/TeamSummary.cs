@@ -20,6 +20,9 @@ public sealed record TeamSummary : ITeam
     /// <inheritdoc cref="ITeam.ConsentAccessLevel"/>
     public AccessLevel? ConsentAccessLevel { get; init; }
 
+    /// <inheritdoc cref="ITeam.ConsentedTenantRoles"/>
+    public string[] ConsentedTenantRoles { get; init; }
+
     /// <inheritdoc cref="ITeam.TemporaryConsent"/>
     public TemporaryConsent TemporaryConsent { get; init; }
 
@@ -31,6 +34,7 @@ public sealed record TeamSummary : ITeam
         Icon = team.Icon,
         ConsentedRoles = team.ConsentedRoles,
         ConsentAccessLevel = team.ConsentAccessLevel,
+        ConsentedTenantRoles = team.ConsentedTenantRoles,
         TemporaryConsent = team.TemporaryConsent
     };
 }

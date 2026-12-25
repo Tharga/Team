@@ -106,6 +106,7 @@ public class TeamResourceProviderTests
         team.Name.Returns("Acme");
         team.Icon.Returns((string)null);
         team.ConsentedRoles.Returns(new[] { "viewer" });
+        team.ConsentedTenantRoles.Returns(new[] { "Support" });
         _teamService.GetTeamByKeyAsync("T-1").Returns(team);
 
         var sut = new TeamResourceProvider(_teamService, _apiKeyService);
@@ -113,6 +114,7 @@ public class TeamResourceProviderTests
 
         using var doc = JsonDocument.Parse(content.Text);
         var root = doc.RootElement;
+        Assert.Equal("Support", root.GetProperty("consentedTenantRoles")[0].GetString());
         Assert.Equal("T-1", root.GetProperty("key").GetString());
         Assert.Equal("Acme", root.GetProperty("name").GetString());
         Assert.Equal(1, root.GetProperty("consentedRoles").GetArrayLength());

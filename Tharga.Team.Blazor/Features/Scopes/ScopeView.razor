@@ -420,6 +420,10 @@
                         _overrides = new HashSet<string>(member.ScopeOverrides ?? Array.Empty<string>());
                         _loadedFromMember = true;
                     }
+                    else if (Tharga.Team.Service.TeamScopePolicy.HasConsentedAccess(principal, team.Key))
+                    {
+                        _selectedRolesValue = ScopeReference.PreselectedRoles(TeamConsent.Resolve(team, DateTime.UtcNow).TenantRoles, _resolvedRoles);
+                    }
                 }
             }
         }

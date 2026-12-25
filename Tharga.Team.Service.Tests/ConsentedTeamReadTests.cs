@@ -366,6 +366,7 @@ public class ConsentedTeamReadTests
         public Task<SetOwnerResult> SetOwnerAsync<T>(string teamKey, string newOwnerUserKey) where T : ITeamMember => NotUsed<Task<SetOwnerResult>>();
         public Task<AddMemberResult> AddUserAsMemberAsync(string teamKey, string userKey, AccessLevel accessLevel, string[] tenantRoles = null) => NotUsed<Task<AddMemberResult>>();
         public Task SetTeamConsentAsync(string teamKey, string[] consented, AccessLevel? accessLevel = null) => NotUsed<Task>();
+        public Task SetTeamConsentAsync(string teamKey, string[] consented, AccessLevel? accessLevel, string[] consentedTenantRoles) => NotUsed<Task>();
         public Task SetTeamCustomRolesAsync(string teamKey, IReadOnlyList<TenantRoleDefinition> customRoles) => NotUsed<Task>();
         public Task<int> RemoveUserFromAllTeamsAsync(string userKey) => NotUsed<Task<int>>();
         public Task<IReadOnlyList<ITeam>> GetTeamsForUserWithAccessLevelAsync(string userKey, AccessLevel accessLevel) => NotUsed<Task<IReadOnlyList<ITeam>>>();

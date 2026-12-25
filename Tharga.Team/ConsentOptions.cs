@@ -26,6 +26,15 @@ public class ConsentOptions
     public bool ShowToggle { get; set; } = false;
 
     /// <summary>
+    /// Offer tenant roles beside the level in the consent toggle, and <see cref="Tharga.Team.AccessLevel.Custom"/> among
+    /// its levels, so a team can consent to exactly what a role allows. Default false.
+    /// </summary>
+    /// <remarks>
+    /// Decides only what is offered. A consent that has tenant roles grants them, and shows them, whatever this says.
+    /// </remarks>
+    public bool ShowTenantRoles { get; set; } = false;
+
+    /// <summary>
     /// Also grant the roles in <see cref="Roles"/> the <see cref="SystemTeamScopes.Read"/> system scope,
     /// so they can enumerate every team rather than only the ones they belong to. Default false.
     /// </summary>

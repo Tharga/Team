@@ -61,7 +61,7 @@ public sealed class TeamResourceProvider : IMcpResourceProvider
             {
                 Uri = TeamUri,
                 Name = "Current Team",
-                Description = "Metadata for the caller's current team (Key, Name, Icon, ConsentedRoles).",
+                Description = "Metadata for the caller's current team (Key, Name, Icon, ConsentedRoles, ConsentedTenantRoles).",
                 MimeType = "application/json",
             },
             new()
@@ -122,12 +122,14 @@ public sealed class TeamResourceProvider : IMcpResourceProvider
         var team = await _teamService.GetTeamByKeyAsync(teamKey);
         if (team == null) throw new InvalidOperationException($"Team '{teamKey}' not found.");
 
+        var consent = TeamConsent.Resolve(team, DateTime.UtcNow);
         var payload = new
         {
             key = team.Key,
             name = team.Name,
             icon = team.Icon,
-            consentedRoles = TeamConsent.Resolve(team, DateTime.UtcNow).Roles,
+            consentedRoles = consent.Roles,
+            consentedTenantRoles = consent.TenantRoles,
         };
 
         return new McpResourceContent

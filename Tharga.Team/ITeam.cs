@@ -18,12 +18,19 @@ public interface ITeam
     AccessLevel? ConsentAccessLevel => null;
 
     /// <summary>
+    /// Tenant roles whose scopes the consented roles get in this team, besides those of <see cref="ConsentAccessLevel"/>.
+    /// With <see cref="AccessLevel.Custom"/> they are the whole grant. Null or empty means the level only.
+    /// </summary>
+    string[] ConsentedTenantRoles => null;
+
+    /// <summary>
     /// Set while the consent above is temporary — granted by an approved access request and due to return to the
     /// previous consent. Null when the consent is standing.
     /// </summary>
     /// <remarks>
-    /// <b>Read consent through <see cref="TeamConsent.Resolve"/>, never from <see cref="ConsentedRoles"/> and
-    /// <see cref="ConsentAccessLevel"/> directly</b> — those still hold the temporary consent after it has run out.
+    /// <b>Read consent through <see cref="TeamConsent.Resolve"/>, never from <see cref="ConsentedRoles"/>,
+    /// <see cref="ConsentAccessLevel"/> and <see cref="ConsentedTenantRoles"/> directly</b> — those still hold the
+    /// temporary consent after it has run out.
     /// </remarks>
     TemporaryConsent TemporaryConsent => null;
 

@@ -249,7 +249,24 @@ public abstract class TeamServiceBase : ITeamService
             $"'{GetType().Name}' does not implement {nameof(AddAcceptedTeamMemberAsync)}. Implement it to support adding " +
             $"an existing user to a team directly (the '{SystemTeamScopes.AddMember}' system scope).");
 
+    /// <summary>
+    /// Stores the team's consent as a standing one: any <see cref="ITeam.TemporaryConsent"/> is removed, and so are any
+    /// <see cref="ITeam.ConsentedTenantRoles"/>.
+    /// </summary>
     protected abstract Task SetTeamConsentInternalAsync(string teamKey, string[] consentedRoles, AccessLevel? accessLevel);
+
+    /// <summary>
+    /// <see cref="SetTeamConsentInternalAsync(string, string[], AccessLevel?)"/>, storing also
+    /// <paramref name="consentedTenantRoles"/>. Called only when there are any.
+    /// </summary>
+    /// <remarks>
+    /// Virtual with a throwing body rather than abstract, so a host deriving from this class keeps compiling — the
+    /// <see cref="SetTeamMemberSuspendedAsync"/> pattern. Override to support consenting to tenant roles.
+    /// </remarks>
+    protected virtual Task SetTeamConsentInternalAsync(string teamKey, string[] consentedRoles, AccessLevel? accessLevel, string[] consentedTenantRoles)
+        => throw new NotSupportedException(
+            $"'{GetType().Name}' does not implement {nameof(SetTeamConsentInternalAsync)} with tenant roles. Implement it, and " +
+            "declare ConsentedTenantRoles on your team entity, to support consenting to tenant roles.");
 
     /// <summary>
     /// Stores a new access request on the team. Marks any other request pending from the same requester
@@ -273,8 +290,9 @@ public abstract class TeamServiceBase : ITeamService
     /// <summary>
     /// Approves a request <b>in one write</b>, only if it is still pending: marks it approved with
     /// <paramref name="grantedUntil"/>, sets the team's consent to <paramref name="consentedRoles"/> at
-    /// <paramref name="accessLevel"/>, and stores <paramref name="temporaryConsent"/> — removing any stored one when it
-    /// is null. Returns false when the request was no longer pending.
+    /// <paramref name="accessLevel"/>, removes any <see cref="ITeam.ConsentedTenantRoles"/>, and stores
+    /// <paramref name="temporaryConsent"/> — removing any stored one when it is null. Returns false when the request was no
+    /// longer pending.
     /// </summary>
     /// <remarks>
     /// One write because the consent and the request's status are one fact: a store that set consent and then failed
@@ -1215,9 +1233,18 @@ public abstract class TeamServiceBase : ITeamService
         TeamsListChangedEvent?.Invoke(this, new TeamsListChangedEventArgs());
     }
 
-    public async Task SetTeamConsentAsync(string teamKey, string[] consentedRoles, AccessLevel? accessLevel = null)
+    /// <inheritdoc />
+    public Task SetTeamConsentAsync(string teamKey, string[] consentedRoles, AccessLevel? accessLevel = null)
+        => SetTeamConsentAsync(teamKey, consentedRoles, accessLevel, null);
+
+    /// <inheritdoc />
+    public async Task SetTeamConsentAsync(string teamKey, string[] consentedRoles, AccessLevel? accessLevel, string[] consentedTenantRoles)
     {
-        await SetTeamConsentInternalAsync(teamKey, consentedRoles, accessLevel);
+        if (consentedRoles is { Length: > 0 } && consentedTenantRoles is { Length: > 0 })
+            await SetTeamConsentInternalAsync(teamKey, consentedRoles, accessLevel, [.. consentedTenantRoles.Distinct(StringComparer.Ordinal)]);
+        else
+            await SetTeamConsentInternalAsync(teamKey, consentedRoles, accessLevel);
+
         TeamsListChangedEvent?.Invoke(this, new TeamsListChangedEventArgs());
     }
 

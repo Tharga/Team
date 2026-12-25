@@ -80,6 +80,7 @@ public class ConsentAuditWiringTests
             [
                 new Claim(TeamClaimTypes.TeamKey, TeamKey),
                 new Claim(TeamClaimTypes.MemberKey, "member-1"),
+                new Claim(TeamClaimTypes.AccessLevel, nameof(AccessLevel.Administrator)),
                 new Claim(TeamClaimTypes.Scope, TeamScopes.Manage)
             ], authenticationType: "Test");
             return Task.FromResult(new AuthenticationState(new ClaimsPrincipal(identity)));
@@ -100,7 +101,7 @@ public class ConsentAuditWiringTests
         protected override Task SetTeamCustomRolesInternalAsync(string teamKey, IReadOnlyList<TenantRoleDefinition> customRoles) => Task.CompletedTask;
 
         protected override IAsyncEnumerable<ITeam> GetTeamsAsync(IUser user) => throw new NotImplementedException();
-        protected override Task<ITeam> GetTeamAsync(string teamKey) => throw new NotImplementedException();
+        protected override Task<ITeam> GetTeamAsync(string teamKey) => Task.FromResult<ITeam>(null);
         protected override Task<ITeam> CreateTeamAsync(string teamKey, string name, IUser user, string displayName = null) => throw new NotImplementedException();
         protected override Task SetTeamNameAsync(string teamKey, string name) => throw new NotImplementedException();
         protected override Task DeleteTeamAsync(string teamKey) => throw new NotImplementedException();

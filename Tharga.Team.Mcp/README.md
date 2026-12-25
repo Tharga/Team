@@ -106,7 +106,7 @@ Listed when the principal carries a `NameIdentifier` (or equivalent) claim. Read
 
 | URI | Contents |
 |-----|----------|
-| `team://team` | Metadata for the team the call addresses — the one named in `X-Team-Key`, else the `TeamKey` claim: `key`, `name`, `icon`, `consentedRoles`. |
+| `team://team` | Metadata for the team the call addresses — the one named in `X-Team-Key`, else the `TeamKey` claim: `key`, `name`, `icon`, `consentedRoles`, `consentedTenantRoles`. |
 | `team://team/members` | Members of that team: `key`, `name`, `accessLevel`, `state`, `tenantRoles`, `scopeOverrides`, and an `invited` flag. |
 | `team://team/apikeys` | API keys for that team, **with the rules of `IApiKeyManagementService.GetKeysAsync`**: it needs `apikey:manage` on the team, lists the team's shared keys plus the caller's own private ones, and every private key only for an `apikeys:oversee` holder. Raw key values are redacted (the `apiKey` property is omitted entirely). Listed only to a caller who holds `apikey:manage`, and only when `IApiKeyManagementService` is registered; a caller without the scope is refused on read. |
 
@@ -138,16 +138,16 @@ session to hold a selection in — and over HTTP, per-request *is* per-call. The
 | Caller | Gets |
 |---|---|
 | **A person**, member of the named team | Their membership scopes in it |
-| **A person**, not a member but holding a role the team consented to | The team's consented level |
-| **A system API key**, naming a team that has consented | The team's consented level |
+| **A person**, not a member but holding a role the team consented to | What the team consented to: its level, and any tenant roles |
+| **A system API key**, naming a team that has consented | The same |
 | **A team API key**, naming any team but its own | **Refused** — a contradiction, not a preference |
 | Neither, or the team does not exist | **Refused** |
 | A suspended member | **Refused** — suspension means no access, by any door |
 
 A person is matched against the team's *consented roles*; a key holds no roles at all, so for a key the
-question is simply whether the team consented, and the **consented level is the grant**.
+question is simply whether the team consented, and **what it consented to is the grant**.
 
-> A team enabling consent so its support staff can help thereby admits system keys at that same level.
+> A team enabling consent so its support staff can help thereby admits system keys with that same access.
 > Consent is one statement about who may enter, and it does not distinguish people from machines.
 
 **A team API key needs no header.** Its team cannot be anything other than its own, so there is nothing

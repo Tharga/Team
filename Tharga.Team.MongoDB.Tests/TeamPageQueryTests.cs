@@ -68,7 +68,7 @@ public class TeamPageQueryTests
     {
         var projection = BsonDocument.Parse(TeamRepository<TeamEntity, Member>.PageProjection("u-1").Render(Args).ToString());
 
-        foreach (var field in new[] { "Key", "Name", "Icon", "ConsentedRoles", "ConsentAccessLevel", "TemporaryConsent" })
+        foreach (var field in new[] { "Key", "Name", "Icon", "ConsentedRoles", "ConsentAccessLevel", "ConsentedTenantRoles", "TemporaryConsent" })
             Assert.Equal(1, projection[field].ToInt32());
         Assert.True(projection["Members"].IsBsonDocument);
         Assert.False(projection.Contains("AccessRequests"));

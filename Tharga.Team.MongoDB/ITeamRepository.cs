@@ -181,7 +181,12 @@ public interface ITeamRepository<TTeamEntity, TMember> : IRepository
     /// <c>InvitationRepositoryCheck</c> reports a repository left at the default (Tharga/Team#642).
     /// </remarks>
     Task<TTeamEntity[]> GetByInvitedEMailAsync(string email) => Task.FromResult<TTeamEntity[]>([]);
+
+    /// <summary>Stores the team's consent as a standing one without tenant roles: any temporary consent and any consented tenant roles are removed.</summary>
     Task SetConsentAsync(string teamKey, string[] consentedRoles, AccessLevel? accessLevel = null);
+
+    /// <summary>Stores the team's consent as a standing one, with <paramref name="consentedTenantRoles"/>; null or empty removes any stored before.</summary>
+    Task SetConsentAsync(string teamKey, string[] consentedRoles, AccessLevel? accessLevel, string[] consentedTenantRoles);
     Task SetCustomRolesAsync(string teamKey, IReadOnlyList<TenantRoleDefinition> customRoles);
     IAsyncEnumerable<TTeamEntity> GetTeamsByConsentAsync(string[] roles);
 

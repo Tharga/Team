@@ -230,6 +230,7 @@ public class InvitationRepositoryCheckTests
         public Task SetMemberNameAsync(string teamKey, string userKey, string name) => throw new NotImplementedException();
         public Task<ITeam> SetInvitationResponseAsync(string teamKey, string userKey, string inviteKey, bool accept) => throw new NotImplementedException();
         public Task SetConsentAsync(string teamKey, string[] consentedRoles, AccessLevel? accessLevel = null) => throw new NotImplementedException();
+        public Task SetConsentAsync(string teamKey, string[] consentedRoles, AccessLevel? accessLevel, string[] consentedTenantRoles) => throw new NotImplementedException();
         public Task SetCustomRolesAsync(string teamKey, IReadOnlyList<TenantRoleDefinition> customRoles) => throw new NotImplementedException();
         public IAsyncEnumerable<DefaultTeamEntity> GetTeamsByConsentAsync(string[] roles) => throw new NotImplementedException();
     }

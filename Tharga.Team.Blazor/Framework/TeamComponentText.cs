@@ -140,6 +140,9 @@ public static class TeamComponentText
     /// </remarks>
     public static readonly TextKey ConsentAccessFor = new("team.component.consentAccessFor", "Consent access for {0}");
 
+    /// <summary>Label above the tenant roles the consent grants besides its level.</summary>
+    public static readonly TextKey ConsentTenantRoles = new("team.component.consentTenantRoles", "And the access of these roles");
+
     /// <summary><c>{0}</c> is the team name.</summary>
     public static readonly TextKey ConfirmDeleteTeam = new("team.component.confirmDeleteTeam", "Team '{0}' will be deleted.");
 
@@ -216,7 +219,7 @@ public static class TeamComponentText
         Cancel, OwnershipTransferred, ColumnEmail, ColumnName, ClearNameOverride, NameOverrideTooltip,
         EditDisplayName, ColumnAccessLevel, ColumnRoles, ColumnScopeOverrides, ColumnScopes, ColumnStatus,
         InvitedAt, Suspended, ColumnLastSeen, NotAMember, NotAMemberTooltip, ConsentTooltip, NoAccess, NoAccessLevel,
-        ConsentAccessFor, ConfirmDeleteTeam, ConfirmDeleteTeamTitle, ConfirmDeleteTeamAccept, CouldNotDeleteTeam, ConfirmSuspendTitle, ConfirmSuspendDetail,
+        ConsentAccessFor, ConsentTenantRoles, ConfirmDeleteTeam, ConfirmDeleteTeamTitle, ConfirmDeleteTeamAccept, CouldNotDeleteTeam, ConfirmSuspendTitle, ConfirmSuspendDetail,
         ConfirmSuspendAccept, CouldNotSuspend,
         CouldNotRestore, SuspendedTooltip, SuspendedByTooltip, ActionCopyInviteLink, ActionAuditLog, ActionAuditSubject,
         ActionRestoreAccess, ActionSuspendAccess, ActionRemoveMember, ActionInviteUser, ActionSetIcon,

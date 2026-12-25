@@ -464,7 +464,13 @@ public class AuditingTeamServiceDecorator : ITeamService
         }
     }
 
-    public async Task SetTeamConsentAsync(string teamKey, string[] consentedRoles, AccessLevel? accessLevel = null)
+    public Task SetTeamConsentAsync(string teamKey, string[] consentedRoles, AccessLevel? accessLevel = null)
+        => AuditConsentAsync(teamKey, consentedRoles, accessLevel, [], () => _inner.SetTeamConsentAsync(teamKey, consentedRoles, accessLevel));
+
+    public Task SetTeamConsentAsync(string teamKey, string[] consentedRoles, AccessLevel? accessLevel, string[] consentedTenantRoles)
+        => AuditConsentAsync(teamKey, consentedRoles, accessLevel, consentedTenantRoles, () => _inner.SetTeamConsentAsync(teamKey, consentedRoles, accessLevel, consentedTenantRoles));
+
+    private async Task AuditConsentAsync(string teamKey, string[] consentedRoles, AccessLevel? accessLevel, string[] consentedTenantRoles, Func<Task> operation)
     {
         // "none" rather than an omitted key: consent being cleared is a fact worth recording, and is
         // distinct from a read that failed.
@@ -472,12 +478,13 @@ public class AuditingTeamServiceDecorator : ITeamService
         var metadata = await WithTeamNameAsync(teamKey, Meta(
             (AuditMetadataKeys.ConsentAccessLevelOld, previous == null ? null : TeamConsent.Resolve(previous, DateTime.UtcNow).AccessLevel?.ToString() ?? ConsentNone),
             (AuditMetadataKeys.ConsentAccessLevelNew, accessLevel?.ToString() ?? ConsentNone),
-            (AuditMetadataKeys.ConsentRoles, Join(consentedRoles))));
+            (AuditMetadataKeys.ConsentRoles, Join(consentedRoles)),
+            (AuditMetadataKeys.ConsentTenantRoles, TenantRolesText(previous, consentedRoles is { Length: > 0 } ? consentedTenantRoles : null))));
 
         var sw = Stopwatch.StartNew();
         try
         {
-            await _inner.SetTeamConsentAsync(teamKey, consentedRoles, accessLevel);
+            await operation();
             sw.Stop();
             Log("set-consent", nameof(SetTeamConsentAsync), sw.ElapsedMilliseconds, true, teamKey: teamKey, metadata: metadata);
         }
@@ -487,6 +494,14 @@ public class AuditingTeamServiceDecorator : ITeamService
             Log("set-consent", nameof(SetTeamConsentAsync), sw.ElapsedMilliseconds, false, ex.Message, teamKey, metadata);
             throw;
         }
+    }
+
+    /// <summary>The tenant roles a consent grants, <c>none</c> when it takes away those there were, or null when there were and are none.</summary>
+    private static string TenantRolesText(ITeam previous, string[] granted)
+    {
+        if (granted is { Length: > 0 }) return Join(granted);
+
+        return TeamConsent.Resolve(previous, DateTime.UtcNow).TenantRoles.Length > 0 ? ConsentNone : null;
     }
 
     public Task<TeamAccessRequest> RequestTeamAccessAsync(string teamKey, AccessLevel accessLevel, TimeSpan? duration, string message)
@@ -549,7 +564,8 @@ public class AuditingTeamServiceDecorator : ITeamService
             (AuditMetadataKeys.AccessRequestAccessLevel, request?.AccessLevel.ToString()),
             (AuditMetadataKeys.AccessRequestDuration, request == null ? null : DurationText(request.Duration)),
             (AuditMetadataKeys.ConsentRoles, approving ? Join(consentedRoles) : null),
-            (AuditMetadataKeys.ConsentAccessLevelOld, approving && before != null ? TeamConsent.Resolve(before, DateTime.UtcNow).AccessLevel?.ToString() ?? ConsentNone : null));
+            (AuditMetadataKeys.ConsentAccessLevelOld, approving && before != null ? TeamConsent.Resolve(before, DateTime.UtcNow).AccessLevel?.ToString() ?? ConsentNone : null),
+            (AuditMetadataKeys.ConsentTenantRoles, approving ? TenantRolesText(before, null) : null));
 
         var sw = Stopwatch.StartNew();
         try

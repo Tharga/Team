@@ -41,7 +41,7 @@ public class AuthorizationTeamServiceDecoratorCustomRolesTests
     public async Task TeamManage_ValidScopes_Delegates()
     {
         var inner = Substitute.For<ITeamService>();
-        var sut = Build(Principal("T1", TeamScopes.Manage), inner, Scopes("case:read", "case:write"));
+        var sut = Build(Principal("T1", TeamScopes.Manage, "case:read", "case:write"), inner, Scopes("case:read", "case:write"));
 
         await sut.SetTeamCustomRolesAsync("T1", ValidRoles);
 
@@ -130,7 +130,7 @@ public class AuthorizationTeamServiceDecoratorCustomRolesTests
     public async Task CustomManageScope_ConfiguredScope_Delegates()
     {
         var inner = Substitute.For<ITeamService>();
-        var sut = Build(Principal("T1", "access:manage"), inner, Scopes("case:read", "case:write"), manageScope: "access:manage");
+        var sut = Build(Principal("T1", "access:manage", "case:read", "case:write"), inner, Scopes("case:read", "case:write"), manageScope: "access:manage");
 
         await sut.SetTeamCustomRolesAsync("T1", ValidRoles);
 
@@ -200,7 +200,7 @@ public class AuthorizationTeamServiceDecoratorCustomRolesTests
         scopes.RegisterGrantOnly("case:read");
 
         var inner = Substitute.For<ITeamService>();
-        var sut = Build(Principal("T1", TeamScopes.Manage), inner, scopes);
+        var sut = Build(Principal("T1", TeamScopes.Manage, "case:write"), inner, scopes);
         IReadOnlyList<TenantRoleDefinition> roles = [new TenantRoleDefinition("Registrar", ["case:write"])];
 
         await sut.SetTeamCustomRolesAsync("T1", roles);

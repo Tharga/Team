@@ -93,9 +93,10 @@ internal sealed class TeamGrantResolver
 
         // Checked again rather than trusted from the lookup, because a host implementing ITeamService directly
         // may return a team on its stored roles alone.
-        if (ConsentLevel(consented, roles, defaultConsentLevel, DateTime.UtcNow) is not { } level) return null;
+        if (ConsentCovering(consented, roles, DateTime.UtcNow) is not { } consent) return null;
 
-        var consentScopes = _scopeRegistry?.GetEffectiveScopes(level, [], []) ?? [];
+        var level = consent.AccessLevel ?? defaultConsentLevel;
+        var consentScopes = await ResolveScopesAsync(teamKey, level, consent.TenantRoles, []);
 
         return new TeamGrant(level, [.. consentScopes], MemberKey: null, IsMember: false);
     }
@@ -110,13 +111,12 @@ internal sealed class TeamGrantResolver
     /// stops counting when it runs out.
     /// </remarks>
     public static AccessLevel? ConsentLevel(ITeam team, IEnumerable<string> roles, AccessLevel defaultConsentLevel, DateTime utcNow)
+        => ConsentCovering(team, roles, utcNow) is { } consent ? consent.AccessLevel ?? defaultConsentLevel : null;
+
+    private static ConsentInForce ConsentCovering(ITeam team, IEnumerable<string> roles, DateTime utcNow)
     {
-        if (team == null) return null;
-
         var inForce = TeamConsent.Resolve(team, utcNow);
-        if (!inForce.Covers(roles)) return null;
-
-        return inForce.AccessLevel ?? defaultConsentLevel;
+        return inForce.Covers(roles) ? inForce : null;
     }
 
     /// <summary>
