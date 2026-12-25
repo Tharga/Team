@@ -31,8 +31,11 @@ namespace Tharga.Team.Email;
 /// <b>With a <see cref="GuardedMailConnector"/> the server is one a team named</b>: it is connected to only over the
 /// connector's socket, and nobody signs in before the connection is encrypted.
 /// </para>
+/// <para>
+/// <b>With an <see cref="OwnedMailbox"/> a read is bounded</b> by it, and takes only mail its server received after a point in time.
+/// </para>
 /// </remarks>
-internal sealed class MailClient(IOptions<MailOptions> options, ILogger<MailClient> logger = null, DkimSenderVerifier senderVerifier = null, MailReadHealth health = null, GuardedMailConnector connector = null) : IMailClient
+internal sealed class MailClient(IOptions<MailOptions> options, ILogger<MailClient> logger = null, DkimSenderVerifier senderVerifier = null, MailReadHealth health = null, GuardedMailConnector connector = null, OwnedMailbox owned = null) : IMailClient
 {
     private readonly MailReadHealth _health = health ?? MailReadHealth.Shared;
     /// <summary>How many messages one poll will take, so a large backlog cannot stall a deployment.</summary>
@@ -85,11 +88,10 @@ internal sealed class MailClient(IOptions<MailOptions> options, ILogger<MailClie
         if (!CanRead) return MailFetchResult.Empty(position);
 
         var folderName = _options.Folder ?? "INBOX";
-        var key = MailReadHealth.KeyOf(_options.Imap, folderName);
+        var key = MailReadHealth.KeyOf(_options.Imap, folderName, owned?.Owner);
         var credential = MailReadHealth.CredentialOf(_options.Imap);
 
-        // Every row from a read names the mailbox. The user is the mailbox's own sign-in, which is what tells two mailboxes on one host apart.
-        using var scope = logger?.BeginScope(new Dictionary<string, object> { ["MailHost"] = _options.Imap.Host, ["MailUser"] = _options.Imap.UserName, ["MailFolder"] = folderName });
+        using var scope = logger?.BeginScope(LoggedAs(folderName));
 
         if (_health.DeferredUntil(key, credential) is { } until)
         {
@@ -98,36 +100,30 @@ internal sealed class MailClient(IOptions<MailOptions> options, ILogger<MailClie
             return MailFetchResult.NotTried(position, $"Not tried until {until:u}: the server refused the sign-in, and the wait before the next attempt is not over.");
         }
 
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        if (owned != null) limit.CancelAfter(owned.ReadTimeout);
+
         try
         {
             using var client = new ImapClient { Timeout = (int)_options.Timeout.TotalMilliseconds };
 
-            await ConnectAsync(client, _options.Imap, cancellationToken);
+            await ConnectAsync(client, _options.Imap, limit.Token);
 
-            var folder = await client.GetFolderAsync(folderName, cancellationToken);
+            var folder = await client.GetFolderAsync(folderName, limit.Token);
 
             // ReadOnly is the guarantee, not merely the intent: opening read-write is what lets a fetch set
             // \Seen as a side effect, which would hide the mail from the other application reading this
             // mailbox for its own domain.
-            await folder.OpenAsync(FolderAccess.ReadOnly, cancellationToken);
+            await folder.OpenAsync(FolderAccess.ReadOnly, limit.Token);
 
             var rescanned = position.IsInvalidatedBy(folder.UidValidity);
             var from = rescanned ? 0 : position.LastUid;
 
-            var uids = Newer(await folder.SearchAsync(SearchFor(from, _options.FirstReadSince), cancellationToken), from);
+            var (mails, highest) = owned == null
+                ? await ReadNewerAsync(folder, from, includeRaw, limit.Token)
+                : await ReadReceivedSinceAsync(folder, from, includeRaw, limit.Token, cancellationToken);
 
-            var mails = new List<InboundMail>();
-            var highest = from;
-
-            foreach (var uid in uids.Take(MaxMessagesPerFetch))
-            {
-                var message = await folder.GetMessageAsync(uid, cancellationToken);
-
-                mails.Add(await InboundMailReader.ReadAsync(message, senderVerifier ?? DkimSenderVerifier.Shared, uid.Id, includeRaw ? await RawAsync(message, cancellationToken) : null, cancellationToken));
-                highest = uid.Id;
-            }
-
-            await SayGoodbyeAsync(client, cancellationToken);
+            await SayGoodbyeAsync(client, limit.Token);
 
             if (_health.Succeeded(key, out var failedBefore))
                 logger?.LogInformation("The mailbox could be read again, after {Failures} failed reads in a row.", failedBefore);
@@ -147,25 +143,132 @@ internal sealed class MailClient(IOptions<MailOptions> options, ILogger<MailClie
             }
 
             var outcome = _health.Failed(key, credential, kind);
+            var level = LevelOf(outcome);
 
             switch (kind)
             {
                 case MailReadFailureKind.Refused:
-                    logger?.Log(outcome.Level, e, "The mailbox refused the sign-in ({Failures} in a row). It is not tried again until {RetryNotBefore:u}.", outcome.Consecutive, outcome.RetryNotBefore);
+                    logger?.Log(level, e, "The mailbox refused the sign-in ({Failures} in a row). It is not tried again until {RetryNotBefore:u}.", outcome.Consecutive, outcome.RetryNotBefore);
                     break;
                 case MailReadFailureKind.Transient when outcome.Level == LogLevel.Error:
-                    logger?.Log(outcome.Level, e, "The mailbox could not be read {Failures} times in a row.", outcome.Consecutive);
+                    logger?.Log(level, e, "The mailbox could not be read {Failures} times in a row.", outcome.Consecutive);
                     break;
                 case MailReadFailureKind.Transient:
-                    logger?.Log(outcome.Level, e, "The mailbox could not be read ({Failures} in a row), and is read again at the next poll.", outcome.Consecutive);
+                    logger?.Log(level, e, "The mailbox could not be read ({Failures} in a row), and is read again at the next poll.", outcome.Consecutive);
                     break;
                 default:
-                    logger?.Log(outcome.Level, e, "The mailbox could not be read.");
+                    logger?.Log(level, e, "The mailbox could not be read.");
                     break;
             }
 
-            return MailFetchResult.Failed(position, e.Message);
+            return MailFetchResult.Failed(position, e.Message) with { FailureKind = MailConnectionFailure.KindOf(e) };
         }
+    }
+
+    /// <summary>
+    /// What every row from a read says of the mailbox. The host's own is named by its sign-in, which is what tells two mailboxes on
+    /// one host apart; somebody else's is not, since that is often a person's address.
+    /// </summary>
+    private Dictionary<string, object> LoggedAs(string folder)
+    {
+        var names = new Dictionary<string, object> { ["MailHost"] = _options.Imap.Host, ["MailFolder"] = folder };
+        if (owned == null) names["MailUser"] = _options.Imap.UserName;
+
+        return names;
+    }
+
+    /// <summary>How loudly a failed read is logged: somebody else's mailbox warns when it starts to fail and now and then after that.</summary>
+    private LogLevel LevelOf(MailReadFailureOutcome outcome)
+    {
+        if (owned == null) return outcome.Level;
+
+        return outcome.Consecutive % MailReadHealth.ErrorEvery == 1 ? LogLevel.Warning : LogLevel.Debug;
+    }
+
+    private async Task<(List<InboundMail> Mails, uint Highest)> ReadNewerAsync(IMailFolder folder, uint from, bool includeRaw, CancellationToken cancellationToken)
+    {
+        var uids = Newer(await folder.SearchAsync(SearchFor(from, _options.FirstReadSince), cancellationToken), from);
+        var mails = new List<InboundMail>();
+        var highest = from;
+
+        foreach (var uid in uids.Take(MaxMessagesPerFetch))
+        {
+            mails.Add(await ReadAsync(folder, uid, includeRaw, null, cancellationToken));
+            highest = uid.Id;
+        }
+
+        return (mails, highest);
+    }
+
+    /// <remarks>
+    /// Stops with what it has when the time or the memory for one read is used up, or when the server fails part-way, so every
+    /// read that gets anywhere moves the position. A mail deleted by its owner since the search is passed by.
+    /// </remarks>
+    private async Task<(List<InboundMail> Mails, uint Highest)> ReadReceivedSinceAsync(IMailFolder folder, uint from, bool includeRaw, CancellationToken limit, CancellationToken stop)
+    {
+        // Every mail below this was there when the folder was opened, so the search has seen it.
+        var firstUnseen = folder.UidNext?.Id ?? 0;
+        var since = WholeSecond(owned.ReceivedSince);
+        var found = Newer(await folder.SearchAsync(SearchReceivedSince(from, since), limit), from);
+        var batch = found.Take(MaxMessagesPerFetch).ToArray();
+        var stated = await StatedAsync(folder, batch, limit);
+
+        var mails = new List<InboundMail>();
+        var highest = from;
+        var read = new MailReadSize(owned.MaxMailBytes);
+
+        foreach (var uid in batch)
+        {
+            if (stated.TryGetValue(uid.Id, out var mail) && IsTaken(mail, since))
+            {
+                if (mails.Count > 0 && read.Bytes + (mail.Size ?? 0) > owned.MaxReadBytes) return (mails, highest);
+
+                try
+                {
+                    mails.Add(await ReadAsync(folder, uid, includeRaw, read.NextMail(), limit));
+                }
+                catch (MessageNotFoundException e)
+                {
+                    logger?.LogDebug(e, "A mail was gone from the mailbox before it was read.");
+                }
+                catch (Exception e) when (mails.Count > 0 && !stop.IsCancellationRequested)
+                {
+                    logger?.LogDebug(e, "The read of the mailbox ended after {Mails} mails. The next one continues from there.", mails.Count);
+                    return (mails, highest);
+                }
+            }
+
+            highest = uid.Id;
+        }
+
+        return (mails, found.Count == batch.Length && firstUnseen > 0 ? Math.Max(highest, firstUnseen - 1) : highest);
+    }
+
+    private bool IsTaken(IMessageSummary mail, DateTimeOffset since)
+    {
+        if (mail.InternalDate < since) return false;
+        if ((mail.Size ?? 0) <= owned.MaxMailBytes) return true;
+
+        logger?.LogWarning("A mail of {Bytes} bytes is larger than what is taken, and is left in the mailbox.", mail.Size);
+
+        return false;
+    }
+
+    /// <summary>When the server received each mail and how large it says it is.</summary>
+    private static async Task<Dictionary<uint, IMessageSummary>> StatedAsync(IMailFolder folder, UniqueId[] uids, CancellationToken cancellationToken)
+    {
+        if (uids.Length == 0) return [];
+
+        var stated = await folder.FetchAsync(uids, MessageSummaryItems.UniqueId | MessageSummaryItems.InternalDate | MessageSummaryItems.Size, cancellationToken);
+
+        return stated.ToDictionary(x => x.UniqueId.Id);
+    }
+
+    private async Task<InboundMail> ReadAsync(IMailFolder folder, UniqueId uid, bool includeRaw, ITransferProgress progress, CancellationToken cancellationToken)
+    {
+        var message = await folder.GetMessageAsync(uid, cancellationToken, progress);
+
+        return await InboundMailReader.ReadAsync(message, senderVerifier ?? DkimSenderVerifier.Shared, uid.Id, includeRaw ? await RawAsync(message, cancellationToken) : null, cancellationToken);
     }
 
     private async Task ConnectAsync(IMailService client, MailServerOptions server, CancellationToken cancellationToken)
@@ -276,6 +379,20 @@ internal sealed class MailClient(IOptions<MailOptions> options, ILogger<MailClie
 
         return from == 0 && firstReadSince.HasValue ? newer.And(SearchQuery.DeliveredAfter(firstReadSince.Value.Date)) : newer;
     }
+
+    /// <summary>
+    /// The UIDs above the read position that the server may have received since <paramref name="since"/>. The day before is asked for,
+    /// because the server compares dates in a time zone of its own; the time is compared on each mail.
+    /// </summary>
+    internal static SearchQuery SearchReceivedSince(uint from, DateTimeOffset since)
+    {
+        var newer = SearchFor(from, null);
+
+        return since > DateTimeOffset.UnixEpoch ? newer.And(SearchQuery.DeliveredAfter(since.UtcDateTime.Date.AddDays(-1))) : newer;
+    }
+
+    /// <summary>A server states when it received a mail in whole seconds, so one received in the same second is not before it.</summary>
+    private static DateTimeOffset WholeSecond(DateTimeOffset time) => time.AddTicks(-(time.Ticks % TimeSpan.TicksPerSecond));
 
     internal static IReadOnlyList<UniqueId> Newer(IEnumerable<UniqueId> uids, uint lastUid) => [.. uids.Where(x => x.Id > lastUid).OrderBy(x => x.Id)];
 

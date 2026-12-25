@@ -136,11 +136,17 @@ public class PostmasterTests
         await KeepAsync("mail-a", "team-a", Now);
         await KeepAsync("mail-b", "team-b", Now);
 
-        var removed = await new TeamMailboxPurgeParticipant(_keys, _mail, _content).PurgeTeamDataAsync("team-a");
+        var states = new InMemoryTeamMailServerStates();
+        await states.RecordReadAsync("team-a", "old", SupportMailPosition.Start, Now);
+        await states.RecordFailureAsync("team-a", "new", MailConnectionKind.SignInRefused, Now);
+        await states.RecordReadAsync("team-b", "own", SupportMailPosition.Start, Now);
+
+        var removed = await new TeamMailboxPurgeParticipant(_keys, _mail, _content, states).PurgeTeamDataAsync("team-a");
 
         Assert.Equal(1, removed);
         Assert.Equal(["mail-b"], _mail.All.Select(x => x.Id));
         Assert.Null(await _content.GetAsync("mail-a"));
         Assert.Equal(["team-b"], _keys.All.Select(x => x.TeamKey));
+        Assert.Equal(["team-b"], states.All.Select(x => x.TeamKey));
     }
 }

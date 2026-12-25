@@ -86,22 +86,7 @@ internal sealed class TeamMailboxPoller(IServiceScopeFactory scopeFactory, IOpti
         }
 
         var result = await source.FetchAsync(new MailFetchPosition(_position.UidValidity, _position.LastUid), cancellationToken);
-        var reached = new SupportMailPosition(result.Position.UidValidity, result.Position.LastUid);
-        var kept = 0;
-
-        foreach (var mail in result.Mails)
-        {
-            try
-            {
-                if (await receiver.ReceiveAsync(mail, cancellationToken)) kept++;
-            }
-            catch (Exception e) when (e is not OperationCanceledException)
-            {
-                logger?.LogError(e, "A received mail could not be kept; the mailbox will be read again from it.");
-                reached = new SupportMailPosition(result.Position.UidValidity, mail.Uid == 0 ? _position.LastUid : mail.Uid - 1);
-                break;
-            }
-        }
+        var (reached, kept) = await FetchedMail.KeepAsync(result, _position, mail => receiver.ReceiveAsync(mail, cancellationToken), logger);
 
         var moved = reached != _position;
         _position = reached;

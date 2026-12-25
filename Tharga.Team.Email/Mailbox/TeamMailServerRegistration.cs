@@ -20,4 +20,27 @@ public static class TeamMailServerRegistration
 
         return services;
     }
+
+    /// <summary>
+    /// As <see cref="AddThargaTeamMailServers(IServiceCollection, Action{TeamMailServerOptions})"/>, and reads the mailbox of every
+    /// team that <typeparamref name="TProvider"/> names into the team mailbox.
+    /// </summary>
+    /// <remarks>
+    /// Needs <see cref="TeamMailboxRegistration.AddThargaTeamMailbox"/>, with or without a catch-all mailbox, an
+    /// <see cref="IInboundMailContentStore"/> of the host's, and an <see cref="ITeamMailServerStateStore"/>, which
+    /// <c>Tharga.Team.MongoDB</c> registers. The application does not start without them.
+    /// </remarks>
+    /// <typeparam name="TProvider">The host's own, registered per scope.</typeparam>
+    public static IServiceCollection AddThargaTeamMailServers<TProvider>(this IServiceCollection services, Action<TeamMailServerOptions> configure = null)
+        where TProvider : class, ITeamMailServerProvider
+    {
+        services.AddThargaTeamMailServers(configure);
+        services.TryAddSingleton(TimeProvider.System);
+        services.TryAddScoped<ITeamMailServerProvider, TProvider>();
+        services.TryAddSingleton<IOwnMailboxSource, MailClientOwnMailboxSource>();
+        services.TryAddScoped<TeamMailReceiver>();
+        services.AddHostedService<TeamMailServerPoller>();
+
+        return services;
+    }
 }

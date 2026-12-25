@@ -35,6 +35,9 @@ internal sealed class FakeMailServer : IAsyncDisposable
     /// <summary>Whether the server answers a goodbye and closes the connection, as servers do.</summary>
     public bool AnswersGoodbye { get; init; } = true;
 
+    /// <summary>Awaited before a line is answered, for a server that is slow at something.</summary>
+    public Func<string, CancellationToken, Task> BeforeAnswering { get; init; } = (_, _) => Task.CompletedTask;
+
     /// <summary>What the server encrypts with from the first byte; null for a server without TLS.</summary>
     public X509Certificate2 Certificate { get; init; }
 
@@ -76,6 +79,28 @@ internal sealed class FakeMailServer : IAsyncDisposable
             };
         }) { AnswersGoodbye = answersGoodbye, Certificate = certificate };
     }
+
+    /// <summary>An IMAP server whose INBOX holds <paramref name="mails"/>, which the test may add to and take from.</summary>
+    public static FakeMailServer Mailbox(IReadOnlyCollection<FakeMail> mails, uint uidValidity = 1, Func<string, CancellationToken, Task> beforeAnswering = null)
+        => new("* OK [CAPABILITY IMAP4rev1 SASL-IR AUTH=PLAIN] ready", line =>
+        {
+            var parts = line.Split(' ', 3);
+            var tag = parts[0];
+            var command = parts[1].ToUpperInvariant();
+            var argument = parts.Length > 2 ? parts[2] : string.Empty;
+
+            return command switch
+            {
+                "AUTHENTICATE" => [Accepts(argument.Split(' ')[^1]) ? $"{tag} OK signed in" : $"{tag} NO [AUTHENTICATIONFAILED] Invalid credentials"],
+                "CAPABILITY" => ["* CAPABILITY IMAP4rev1 SASL-IR AUTH=PLAIN", $"{tag} OK done"],
+                "LIST" => [.. Listed(argument, ["INBOX"]), $"{tag} OK done"],
+                "EXAMINE" => [$"* {mails.Count} EXISTS", "* 0 RECENT", "* FLAGS (\\Seen)", $"* OK [UIDVALIDITY {uidValidity}] valid", $"* OK [UIDNEXT {mails.Select(x => x.Uid).DefaultIfEmpty(0u).Max() + 1}] next", $"{tag} OK [READ-ONLY] done"],
+                "UID" when argument.StartsWith("SEARCH", StringComparison.Ordinal) => [.. FakeMail.Searched(mails, argument), $"{tag} OK done"],
+                "UID" => [.. FakeMail.Fetched(mails, argument), $"{tag} OK done"],
+                "LOGOUT" => ["* BYE", $"{tag} OK done"],
+                _ => [$"{tag} BAD unknown"]
+            };
+        }) { BeforeAnswering = beforeAnswering ?? ((_, _) => Task.CompletedTask) };
 
     /// <summary>An SMTP server; <paramref name="extensions"/> is what it answers EHLO with.</summary>
     public static FakeMailServer Smtp(params string[] extensions) => Smtp(true, extensions);
@@ -183,6 +208,7 @@ internal sealed class FakeMailServer : IAsyncDisposable
                     var goodbye = line == "QUIT" || line.EndsWith(" LOGOUT", StringComparison.Ordinal);
                     if (goodbye && !AnswersGoodbye) continue;
 
+                    await BeforeAnswering(line, _stop.Token);
                     foreach (var answer in _answer(line)) await writer.WriteLineAsync(answer);
                     if (goodbye) return;
                     if (line != DataCommand) continue;

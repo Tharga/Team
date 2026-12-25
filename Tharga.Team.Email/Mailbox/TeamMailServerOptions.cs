@@ -16,4 +16,13 @@ public class TeamMailServerOptions
     /// reported as <see cref="MailConnectionKind.Unreachable"/>, with the reason in the log alone.
     /// </remarks>
     public Func<string, int, CancellationToken, Task<Socket>> ConnectTeamServer { get; set; }
+
+    /// <summary>How often each team's own mailbox is read. Default one minute. <see cref="MailOptions.PollInterval"/> on a team's own settings is not used.</summary>
+    public TimeSpan PollInterval { get; set; } = TimeSpan.FromMinutes(1);
+
+    /// <summary>How many teams' mailboxes one instance reads at the same time. Default 10. One that is slow holds one of these places until <see cref="ReadTimeout"/>.</summary>
+    public int MaxParallelReads { get; set; } = 10;
+
+    /// <summary>How long one read of a team's mailbox may take in all. Default two minutes. What was read by then is kept, and the next read continues after it.</summary>
+    public TimeSpan ReadTimeout { get; set; } = TimeSpan.FromMinutes(2);
 }
