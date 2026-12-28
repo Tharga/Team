@@ -5,6 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
     <IsPackable>false</IsPackable>
+    <Version>1.3.0</Version>
     <RootNamespace>Tharga.Team.Sample</RootNamespace>
     <UserSecretsId>1a7983d6-af1a-451e-8272-0986f7ae5272</UserSecretsId>
   </PropertyGroup>

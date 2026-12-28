@@ -1,0 +1,41 @@
+@implements IDisposable
+@inject ReleaseNews ReleaseNews
+
+@* In the title bar: how many releases the user has not seen. Nothing when there are none, or when the user turned it off. *@
+@if (_count > 0)
+{
+    <a href="about/releases" title="@Title" aria-label="@Title" style="display: flex; align-items: center; color: inherit;">
+        <RadzenIcon Icon="new_releases" />
+        <RadzenBadge BadgeStyle="BadgeStyle.Info" IsPill="true" Text="@Text" />
+    </a>
+}
+
+@code {
+    private int _count;
+    private bool _more;
+
+    private string Text => _more ? $"{_count}+" : $"{_count}";
+
+    private string Title => _count == 1 ? "1 new release" : $"{Text} new releases";
+
+    protected override async Task OnInitializedAsync()
+    {
+        ReleaseNews.Changed += OnChanged;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var news = await ReleaseNews.GetShowBadgeAsync() ? await ReleaseNews.GetUnseenAsync() : null;
+        _count = news?.Notes.Count ?? 0;
+        _more = news?.Truncated ?? false;
+    }
+
+    private void OnChanged(object sender, EventArgs e) => InvokeAsync(async () =>
+    {
+        await LoadAsync();
+        StateHasChanged();
+    });
+
+    public void Dispose() => ReleaseNews.Changed -= OnChanged;
+}

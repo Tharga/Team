@@ -1,0 +1,14 @@
+@page "/about"
+
+<PageTitle>About</PageTitle>
+
+<RadzenCard>
+    <RadzenStack Gap="0.75rem">
+        <RadzenText TextStyle="TextStyle.Body1" class="rz-m-0">Tharga Team Sample, version @ReleaseNews.CurrentVersion</RadzenText>
+        <AuthorizeView>
+            <Authorized>
+                <RadzenLink Path="about/releases" Text="What is new" Icon="new_releases" />
+            </Authorized>
+        </AuthorizeView>
+    </RadzenStack>
+</RadzenCard>

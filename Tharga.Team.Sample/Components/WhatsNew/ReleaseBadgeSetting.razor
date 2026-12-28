@@ -1,0 +1,29 @@
+@inject ReleaseNews ReleaseNews
+
+@* The user's own choice, on the profile page. The releases page stays open to them either way. *@
+<RadzenCard>
+    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Start" Gap="0.75rem">
+        <RadzenSwitch Value="@_show" Disabled="@(!_loaded)" Change="@SetAsync" aria-label="Show new releases in the title bar" />
+        <RadzenStack Gap="0.25rem">
+            <RadzenText TextStyle="TextStyle.Body1" class="rz-m-0"><strong>Show new releases in the title bar</strong></RadzenText>
+            <RadzenText TextStyle="TextStyle.Caption" class="rz-m-0">You can always read them from the <RadzenLink Path="about" Text="About" /> page.</RadzenText>
+        </RadzenStack>
+    </RadzenStack>
+</RadzenCard>
+
+@code {
+    private bool _show;
+    private bool _loaded;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _show = await ReleaseNews.GetShowBadgeAsync();
+        _loaded = true;
+    }
+
+    private async Task SetAsync(bool show)
+    {
+        await ReleaseNews.SetShowBadgeAsync(show);
+        _show = show;
+    }
+}

@@ -1,6 +1,7 @@
 ﻿using Radzen;
 using Quilt4Net.Toolkit;
 using Quilt4Net.Toolkit.Blazor;
+using Quilt4Net.Toolkit.Features.ReleaseNotes;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Serilog;
 using Serilog.Events;
@@ -507,6 +508,12 @@ if (!string.IsNullOrEmpty(builder.Configuration["Quilt4Net:ApiKey"]))
     builder.AddQuilt4NetHeartbeatReporting();
     builder.AddQuilt4NetNotifications();
 }
+else
+{
+    builder.Services.AddSingleton<IReleaseNoteService, SampleReleaseNoteService>();
+}
+
+builder.Services.AddScoped<ReleaseNews>();
 
 var app = builder.Build();
 

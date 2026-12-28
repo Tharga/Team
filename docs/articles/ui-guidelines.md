@@ -17,6 +17,7 @@ is the sample's.
 6. [Instructions are filled in](#instructions-are-filled-in), and never ask for a key.
 7. [What the user may not use is not shown](#what-the-user-may-not-use-is-not-shown).
 8. [Quilt4Net has a page under Developer](#quilt4net-under-developer), to watch and control the application from.
+9. [Tell users what is new](#tell-users-what-is-new), with a badge they can turn off.
 
 ## The menu
 
@@ -29,6 +30,8 @@ Group the pages by whom they concern. A section that holds nothing the user may 
 | Support | Everyone signed in | Support cases, contact form |
 | System | System administrators | Users, support desk, system audit, system API keys, icon settings |
 | Developer | The `Developer` role | [Quilt4Net](#quilt4net-under-developer) |
+
+**About** is the last item in the menu, outside the sections: the version, and [what is new](#tell-users-what-is-new).
 
 The application's own subjects come first, above these. Small applications can merge **System** and **Developer**.
 
@@ -279,3 +282,50 @@ if (!string.IsNullOrEmpty(builder.Configuration["Quilt4Net:ApiKey"]))
 
 **Its tabs have no address yet.** `SelectedTab` chooses the tab that opens first, but the panel does not report a change
 of tab, so the address cannot follow it.
+
+## Tell users what is new
+
+A user who comes back after an update sees that there is something new, and can read what. Four parts do it:
+
+| Part | Where | Shows |
+|---|---|---|
+| Badge | The title bar | The number of releases the user has not seen. Nothing when there are none |
+| What is new | `/about/releases` | Those releases, newest first. When there are none, the notes of the running version |
+| About | `/about`, last in the menu | The running version, and a link to What is new |
+| Setting | The profile page | Turns the badge off. The page can still be opened from About |
+
+- **Keep the badge apart from `TeamNotificationMenu`.** That one counts what waits for the user's decision. News waits for
+  nobody.
+- **A release is seen when the user opens the page**, not when they sign in. Otherwise the badge is gone before they looked.
+- **A new user starts at the running version**, so nobody is met by the whole history.
+- **Count up to the running version.** Notes may be posted before the version is deployed.
+
+### Read the notes from Quilt4Net
+
+The build posts the notes to [Quilt4Net](https://quilt4net.com), and the application reads them with `IReleaseNoteService`,
+which `AddQuilt4NetBlazorContent` registers. The key needs the scope `release:read`. The package's
+[README](https://www.nuget.org/packages/Quilt4Net.Toolkit) says how to post them. The Tharga.Team packages do not depend on
+Quilt4Net, so the notes can come from elsewhere too.
+
+```csharp
+var news = await releaseNotes.GetRangeAsync(lastSeen, CurrentVersion, new ReleaseNoteQuery { Environment = environment.EnvironmentName });
+```
+
+With `Environment` set, only versions recorded as released there are counted. The versions must be SemVer, such as `1.4.0`.
+
+### Remember what the user has seen
+
+Quilt4Net does not keep this. Put it on your user entity, where it is deleted together with the user:
+
+```csharp
+public string LastSeenRelease { get; init; }
+public bool HideReleaseBadge { get; init; }
+```
+
+Save `news.LatestVersion` once the page has the notes, and only when `news.HasNews`. An empty answer can also mean that
+Quilt4Net did not answer, and the user would then miss the news.
+
+The sample has all of it:
+[`ReleaseNews.cs`](https://github.com/Tharga/Team/blob/master/Tharga.Team.Sample/Framework/ReleaseNews.cs) reads the notes and
+remembers what was seen, and the parts are in
+[`Components/WhatsNew`](https://github.com/Tharga/Team/tree/master/Tharga.Team.Sample/Components/WhatsNew).

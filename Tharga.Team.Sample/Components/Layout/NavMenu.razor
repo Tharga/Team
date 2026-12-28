@@ -25,6 +25,8 @@
             <AccessSimulationIndicator />
             @* Access requests waiting for this user's decision, and their own waiting requests. *@
             <TeamNotificationMenu />
+            @* Releases this user has not seen. *@
+            <ReleaseBadge />
             @* Create team stays at the end of the list once the user has teams, not only while they have none. *@
             <TeamSelector CreateTeamLink="CreateTeamLinkMode.Always" />
             <LoginDisplay />
@@ -58,6 +60,7 @@
             </AuthorizeView>
 
         </CascadingAuthenticationState>
+        <RadzenPanelMenuItem Text="About" Path="about" Icon="info" />
     </RadzenPanelMenu>
 </RadzenSidebar>
 
