@@ -45,8 +45,8 @@ namespace Tharga.Team.Blazor.Features.Team;
 /// </para>
 /// <para>
 /// <b>Each tab keeps its own team</b> (Tharga/Team#652). The selection is written to the tab's session storage whenever it settles or is chosen, before
-/// any reload, and every connection the tab makes names it (<see cref="RequestTeam"/>); the cookie and local storage only say which team a new tab starts
-/// in. <b>A link</b> naming a team in <see cref="ThargaBlazorOptions.TeamLinkParameter"/> is read when the tab arrives, resolved as a choice would be,
+/// any reload, and every connection the tab makes names it (<see cref="RequestTeam"/>); the cookie carries the team of the tab in use, for plain requests
+/// and for a new tab (Tharga/Team#685), and local storage the team chosen last, for a new visit. <b>A link</b> naming a team in <see cref="ThargaBlazorOptions.TeamLinkParameter"/> is read when the tab arrives, resolved as a choice would be,
 /// and taken out of the address once applied.
 /// </para>
 /// </remarks>
@@ -534,7 +534,7 @@ internal class TeamStateService : ITeamStateService, IDisposable
 
     /// <summary>
     /// Keeps <paramref name="teamKey"/> as this tab's team, in the tab's own session storage, which every connection the tab makes from now on names
-    /// (Tharga/Team#652). The cookie and local storage are shared by every tab, so they only say which team a new tab starts in.
+    /// (Tharga/Team#652). The cookie and local storage are shared by every tab: the cookie carries the team of the tab in use (Tharga/Team#685).
     /// </summary>
     private async Task RememberForTabAsync(string teamKey)
     {

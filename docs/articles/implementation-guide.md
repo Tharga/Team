@@ -1349,16 +1349,21 @@ reconnect, whatever another tab chose in the meantime.
   itself, adds it to the connection's address (`/_blazor?tharga-team=…`), for the first connection and for every
   reconnect, and the server issues that connection's claims for it. Your markup does not change. A `configureSignalR`
   you pass to `Blazor.start` yourself runs first and is kept.
-- **The `selected_team_id` cookie and local storage stay**, shared by every tab as before. They now only say which team
-  a new tab starts in: the one chosen last in any tab.
+- **The `selected_team_id` cookie carries the team of the tab in use.** Every tab shares it, so a tab puts its own team
+  there when it opens in front, becomes visible or gets focus. Plain requests from that tab then go to the team it
+  shows, and a new tab starts in the same team.
+- **Local storage keeps the team chosen last**, which is where the next visit starts.
 - **Choosing a team still reloads the page**, so every page is built again for the new team, as before.
 - **The tab's team chooses, it grants nothing.** The claims are issued from membership, consent and your
   `ITeamEntryGuard`, exactly as for the cookie, which any browser can set by hand as well.
 
-What still follows the cookie, because no tab names its team there:
+What follows the cookie, and so the tab in use, because no tab names its team there:
 
 - **Plain HTTP requests**: your controllers, file downloads, statically rendered pages, and the first render of a
-  prerendered page, which is built from the cookie's claims before the circuit takes over with the tab's.
+  prerendered page, which is built from the cookie's claims before the circuit takes over with the tab's. With two
+  windows side by side, a plain request made by the one *not* in use, such as a timer that fetches, goes to the team of
+  the other. Have the endpoint take the team in its address, and
+  [check that team](#checking-a-team-other-than-the-selected-one-hubs), where that matters.
 - **Your own SignalR hubs**, whose connections your own script makes. Authorise a join with `ITeamGrantService`, as in
   [Checking a team other than the selected one](#checking-a-team-other-than-the-selected-one-hubs).
 - **A Blazor hub mapped at another path than `/_blazor`.** The server reads the tab's team on `/_blazor` only.
@@ -1400,7 +1405,7 @@ administrator following such a link would switch team as well.
 A request is given team claims for **one** team: the one its tab names on the Blazor connection, otherwise the one the
 `selected_team_id` cookie names. `TeamScopeGate.HasTeamScope(user, scope, teamKey)` answers `false` for any other team,
 because no claims were issued for it. A SignalR hub of your own authorising a join is where this shows: its connection
-is not the Blazor one, so its claims follow the cookie, and a tab working in another team is refused on every page
+is not the Blazor one, so its claims follow the cookie, and a tab working in another team can be refused on every page
 load and reconnect, although its user may use that team.
 
 Ask `ITeamGrantService` instead (as of 4.13). It takes the arguments `TeamScopeGate.HasTeamScope` takes, so the hub's
