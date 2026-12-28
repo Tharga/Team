@@ -30,6 +30,10 @@ builder.Services.AddThargaMcp(mcp =>
 app.UseThargaMcp();
 ```
 
+`AddTeam()` also tells `ApiView` and `ApiMcpView` in Tharga.Team.Blazor where the server is and which tools it offers,
+through `IApiToolCatalog`. Tools for system administrators, and tools with an authorization requirement of their own, are
+left out of that list.
+
 ## Granting `mcp:discover`
 
 `AddTeam()` registers the built-in `mcp:*` scopes in both the **team** and the **system** registry,

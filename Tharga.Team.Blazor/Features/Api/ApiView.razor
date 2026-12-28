@@ -1,0 +1,112 @@
+@using System.Security.Claims
+@using Microsoft.Extensions.DependencyInjection
+@using Tharga.Blazor.Features.Tabs
+@using Tharga.Team.Blazor.Features.Team
+@using Tharga.Team.Blazor.Framework
+@using Tharga.Team.Service
+@implements IDisposable
+@inject IServiceProvider ServiceProvider
+@inject AuthenticationStateProvider AuthStateProvider
+@inject ITeamStateService TeamStateService
+@inject IThargaTextProvider TextProvider
+@inject NavigationManager Navigation
+
+@* Everything about calling the application from code, in tabs: the team's API keys, the REST API and the MCP server. *@
+@if (_ready)
+{
+    <AddressTabs>
+        <AddressTab Name="keys" Text="@_text[ApiViewText.Keys]" Icon="key" Visible="@KeysVisible">
+            @if (Keys != null)
+            {
+                @Keys
+            }
+            else
+            {
+                <ApiKeyView />
+            }
+        </AddressTab>
+        <AddressTab Name="rest" Text="@_text[ApiViewText.Rest]" Icon="terminal" Visible="@(ShowRest ?? _hasRest)">
+            @if (Rest != null)
+            {
+                @Rest
+            }
+            else
+            {
+                <ApiRestView />
+            }
+        </AddressTab>
+        <AddressTab Name="mcp" Text="@_text[ApiViewText.Mcp]" Icon="smart_toy" Visible="@(ShowMcp ?? _hasMcp)">
+            @if (Mcp != null)
+            {
+                @Mcp
+            }
+            else
+            {
+                <ApiMcpView KeysPath="@(KeysVisible ? ThisPage : null)" />
+            }
+        </AddressTab>
+    </AddressTabs>
+}
+
+@code {
+    private TextSet _text = TextSet.Empty;
+    private CallerFollower _caller;
+    private ClaimsPrincipal _user;
+    private ITeam _team;
+    private bool _hasKeys;
+    private bool _hasRest;
+    private bool _hasMcp;
+    private bool _ready;
+
+    /// <summary>Whether there is a tab with the team's API keys. When not set, there is one if the application has API keys. Only a user who holds <c>apikey:manage</c> on the selected team sees it, whatever is set here.</summary>
+    [Parameter] public bool? ShowKeys { get; set; }
+
+    /// <summary>Whether there is a tab about the REST API. When not set, there is one if <c>AddThargaControllers</c> is registered.</summary>
+    [Parameter] public bool? ShowRest { get; set; }
+
+    /// <summary>Whether there is a tab about the MCP server. When not set, there is one if <c>AddTeam</c> of Tharga.Team.Mcp is registered.</summary>
+    [Parameter] public bool? ShowMcp { get; set; }
+
+    /// <summary>What the tab with the keys holds, in place of a plain <see cref="ApiKeyView"/>. Put an <see cref="ApiKeyView"/> here to set its parameters or to add to it.</summary>
+    [Parameter] public RenderFragment Keys { get; set; }
+
+    /// <summary>What the tab about the REST API holds, in place of a plain <see cref="ApiRestView"/>. Put an <see cref="ApiRestView"/> here to set its parameters or to add to it.</summary>
+    [Parameter] public RenderFragment Rest { get; set; }
+
+    /// <summary>What the tab about the MCP server holds, in place of a plain <see cref="ApiMcpView"/>. Put an <see cref="ApiMcpView"/> here to set its parameters or to add to it.</summary>
+    [Parameter] public RenderFragment Mcp { get; set; }
+
+    private bool KeysVisible => (ShowKeys ?? _hasKeys) && _team != null && TeamScopeGate.HasTeamScope(_user, ApiKeyScopes.Manage, _team.Key);
+
+    private string ThisPage => Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0];
+
+    protected override async Task OnInitializedAsync()
+    {
+        TeamStateService.SelectedTeamChangedEvent += OnSelectedTeamChanged;
+        _hasKeys = ServiceProvider.GetService<IApiKeyManagementService>() != null;
+        _hasRest = ServiceProvider.GetService<ThargaControllerOptions>() != null;
+        _hasMcp = ServiceProvider.GetService<IApiToolCatalog>() != null;
+        _text = await TextProvider.ResolveAsync(ApiViewText.All);
+        _team = await TeamStateService.GetSelectedTeamAsync();
+
+        _caller = new CallerFollower(AuthStateProvider, user => InvokeAsync(() =>
+        {
+            _user = user;
+            StateHasChanged();
+        }));
+        _user = await _caller.StartAsync();
+        _ready = true;
+    }
+
+    private void OnSelectedTeamChanged(object sender, SelectedTeamChangedEventArgs e) => InvokeAsync(() =>
+    {
+        _team = e.SelectedTeam;
+        StateHasChanged();
+    });
+
+    public void Dispose()
+    {
+        TeamStateService.SelectedTeamChangedEvent -= OnSelectedTeamChanged;
+        _caller?.Dispose();
+    }
+}

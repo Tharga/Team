@@ -1,0 +1,120 @@
+@using System.Security.Claims
+@using Microsoft.Extensions.DependencyInjection
+@using Microsoft.Extensions.Options
+@using Tharga.Team.Blazor.Features.Team
+@using Tharga.Team.Blazor.Framework
+@using Tharga.Team.Service
+@implements IDisposable
+@inject IServiceProvider ServiceProvider
+@inject AuthenticationStateProvider AuthStateProvider
+@inject ITeamStateService TeamStateService
+@inject IThargaTextProvider TextProvider
+@inject IOptions<ThargaBlazorOptions> BlazorOptions
+@inject NavigationManager Navigation
+
+@* How an AI agent reaches the selected team over MCP: a prompt to paste to it, the configuration to add by hand, and the tools it gets. *@
+@if (_ready && _team == null)
+{
+    <RadzenAlert AlertStyle="AlertStyle.Info" ShowIcon="true" Variant="Variant.Flat" AllowClose="false">@_text[ApiInstructionsText.McpNoTeam]</RadzenAlert>
+}
+else if (_ready)
+{
+    <RadzenStack Gap="1rem" Style="max-width: 50rem;">
+        <RadzenText TextStyle="TextStyle.Body1" class="rz-m-0">@_text.Format(ApiInstructionsText.McpIntroduction, _team.Name, Variable)</RadzenText>
+
+        <RadzenText TextStyle="TextStyle.Subtitle1" class="rz-m-0">@_text[ApiInstructionsText.McpPromptTitle]</RadzenText>
+        <ApiCopyBlock Text="@_text.Format(ApiInstructionsText.McpPrompt, _team.Name, Application, Server, Address, ApiKeyConstants.HeaderName, Variable, ApiInstructions.Address(Navigation.BaseUri, KeysPath))" />
+
+        <RadzenText TextStyle="TextStyle.Subtitle1" class="rz-m-0">@_text.Format(ApiInstructionsText.McpConfigurationTitle, ConfigurationFile)</RadzenText>
+        <ApiCopyBlock Text="@ApiInstructions.McpConfiguration(Server, Address, Variable)" />
+
+        @if (ShowTools && _catalog != null)
+        {
+            <RadzenText TextStyle="TextStyle.Subtitle1" class="rz-m-0">@_text[ApiInstructionsText.McpToolsTitle]</RadzenText>
+            <RadzenDataGrid Data="@_tools" TItem="ApiToolDescription" EmptyText="@_text[ApiInstructionsText.McpNoTools]">
+                <Columns>
+                    <RadzenDataGridColumn Title="@_text[ApiInstructionsText.McpTool]" Property="@nameof(ApiToolDescription.Name)" Width="18rem" />
+                    <RadzenDataGridColumn Title="@_text[ApiInstructionsText.McpToolDescription]" Property="@nameof(ApiToolDescription.Description)">
+                        <Template Context="tool"><span style="white-space: normal;">@tool.Description</span></Template>
+                    </RadzenDataGridColumn>
+                </Columns>
+            </RadzenDataGrid>
+        }
+        @ChildContent
+    </RadzenStack>
+}
+
+@code {
+    private const string DefaultMcpPath = "mcp";
+    private const string ConfigurationFile = ".mcp.json";
+
+    private TextSet _text = TextSet.Empty;
+    private IApiToolCatalog _catalog;
+    private ApiToolDescription[] _tools = [];
+    private CallerFollower _caller;
+    private ClaimsPrincipal _user;
+    private ITeam _team;
+    private bool _ready;
+
+    /// <summary>What the prompt calls the application. Its title when not set.</summary>
+    [Parameter] public string ApplicationName { get; set; }
+
+    /// <summary>What the agent calls the server. From the application's name when not set, such as <c>my-site</c>.</summary>
+    [Parameter] public string ServerName { get; set; }
+
+    /// <summary>The environment variable the instructions keep the key in. From the application's title when not set, such as <c>MY_SITE_API_KEY</c>.</summary>
+    [Parameter] public string KeyVariable { get; set; }
+
+    /// <summary>Where the MCP server is. As registered with <c>AddThargaMcp</c> when not set.</summary>
+    [Parameter] public string McpPath { get; set; }
+
+    /// <summary>The page where the user creates a key, which the prompt sends them to. The application's start page when not set.</summary>
+    [Parameter] public string KeysPath { get; set; }
+
+    /// <summary>Whether the server's tools are listed. They are known when <c>AddTeam</c> of Tharga.Team.Mcp is registered. Default true.</summary>
+    [Parameter] public bool ShowTools { get; set; } = true;
+
+    /// <summary>The host's own content, shown last, such as a link to an agent skill.</summary>
+    [Parameter] public RenderFragment ChildContent { get; set; }
+
+    private string Application => string.IsNullOrEmpty(ApplicationName) ? BlazorOptions.Value.Title : ApplicationName;
+
+    private string Server => string.IsNullOrEmpty(ServerName) ? ApiInstructions.ServerName(Application) : ServerName;
+
+    private string Variable => string.IsNullOrEmpty(KeyVariable) ? ApiInstructions.KeyVariable(BlazorOptions.Value.Title) : KeyVariable;
+
+    private string Address => ApiInstructions.Address(Navigation.BaseUri, McpPath ?? _catalog?.EndpointPath ?? DefaultMcpPath);
+
+    protected override async Task OnInitializedAsync()
+    {
+        TeamStateService.SelectedTeamChangedEvent += OnSelectedTeamChanged;
+        _catalog = ServiceProvider.GetService<IApiToolCatalog>();
+        _text = await TextProvider.ResolveAsync(ApiInstructionsText.All);
+        _team = await TeamStateService.GetSelectedTeamAsync();
+
+        _caller = new CallerFollower(AuthStateProvider, user => InvokeAsync(async () =>
+        {
+            _user = user;
+            await LoadToolsAsync();
+            StateHasChanged();
+        }));
+        _user = await _caller.StartAsync();
+        await LoadToolsAsync();
+        _ready = true;
+    }
+
+    private async Task LoadToolsAsync() => _tools = _catalog == null || _team == null ? [] : await _catalog.GetToolsAsync(_user, _team.Key);
+
+    private void OnSelectedTeamChanged(object sender, SelectedTeamChangedEventArgs e) => InvokeAsync(async () =>
+    {
+        _team = e.SelectedTeam;
+        await LoadToolsAsync();
+        StateHasChanged();
+    });
+
+    public void Dispose()
+    {
+        TeamStateService.SelectedTeamChangedEvent -= OnSelectedTeamChanged;
+        _caller?.Dispose();
+    }
+}

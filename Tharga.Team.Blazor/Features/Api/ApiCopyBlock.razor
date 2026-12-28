@@ -1,0 +1,36 @@
+@using Microsoft.JSInterop
+@using Tharga.Team.Blazor.Framework
+@inject IJSRuntime Js
+@inject NotificationService NotificationService
+@inject IThargaTextProvider TextProvider
+
+@* Text to copy, in a block of its own with a copy button. *@
+<RadzenCard Variant="Variant.Outlined" class="rz-p-3">
+    <RadzenStack Orientation="Orientation.Horizontal" JustifyContent="JustifyContent.SpaceBetween" AlignItems="AlignItems.Start" Gap="0.5rem">
+        <pre style="white-space: pre-wrap; overflow-wrap: anywhere; margin: 0;">@Text</pre>
+        <RadzenButton Icon="content_copy" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Light" title="@_text[ApiInstructionsText.Copy]" aria-label="@_text[ApiInstructionsText.Copy]" Click="CopyAsync" />
+    </RadzenStack>
+</RadzenCard>
+
+@code {
+    private TextSet _text = TextSet.Empty;
+
+    /// <summary>What is shown, and what is copied.</summary>
+    [Parameter, EditorRequired] public string Text { get; set; }
+
+    protected override async Task OnInitializedAsync()
+        => _text = await TextProvider.ResolveAsync([ApiInstructionsText.Copy, ApiInstructionsText.Copied, ApiInstructionsText.CopyRefused]);
+
+    private async Task CopyAsync()
+    {
+        try
+        {
+            await Js.InvokeVoidAsync("navigator.clipboard.writeText", Text);
+            NotificationService.Notify(NotificationSeverity.Success, _text[ApiInstructionsText.Copied]);
+        }
+        catch (JSException)
+        {
+            NotificationService.Notify(NotificationSeverity.Warning, _text[ApiInstructionsText.CopyRefused]);
+        }
+    }
+}
