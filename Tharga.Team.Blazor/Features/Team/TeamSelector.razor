@@ -15,8 +15,9 @@
 <style>
     /* The open list as wide as its widest team, so a name never wraps onto a second line. Radzen pins the
        popup to the input's width with an inline style, which only !important outranks; it already moves a
-       popup left when it would run off the right edge, and max-width keeps it on a narrow screen. */
-    .tharga-team-selector .rz-dropdown-panel {
+       popup left when it would run off the right edge, and max-width keeps it on a narrow screen. The list is
+       reached by its id, since Radzen moves an open one out of the selector to the end of the body (Tharga/Team#684). */
+    #popup-@_pickerId {
         width: max-content !important;
         max-width: calc(100vw - 2rem);
     }
@@ -68,7 +69,7 @@
         }
         else if (TeamSelectorGate.ShowPicker(_teams.Length, SelectedTeam != null, OffersCreateEntry))
         {
-            <RadzenDropDown TValue="ITeam" @ref="_picker" @bind-Value=@SelectedTeam Data="@(_teams.OrderBy(f => f.Name))" TextProperty="Name"
+            <RadzenDropDown TValue="ITeam" @ref="_picker" id="@_pickerId" @bind-Value=@SelectedTeam Data="@(_teams.OrderBy(f => f.Name))" TextProperty="Name"
                             Placeholder="@_selectTeamText" class="tharga-team-selector"
                             FooterTemplate="@(OffersCreateEntry ? CreateTeamEntry : null)"
                             AllowFiltering="@TeamSelectorGate.ShowFilter(_teams.Length, FilterThreshold, AllowFiltering)"
@@ -416,6 +417,7 @@
         if (CreateTeamRequested.HasDelegate) await CreateTeamRequested.InvokeAsync();
     }
 
+    private readonly string _pickerId = $"tharga-team-selector-{Guid.NewGuid():N}";
     private RadzenDropDown<ITeam> _picker;
 
     private CreateTeamLinkMode Mode => TeamSelectorGate.EffectiveMode(CreateTeamLink, ShowCreateTeamLink);
