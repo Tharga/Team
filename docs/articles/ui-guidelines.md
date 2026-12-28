@@ -73,30 +73,28 @@ A page has no heading that repeats its name, since the menu and the breadcrumb a
 ## A tab has an address
 
 Keep the selected tab in the query, such as `/api?tab=mcp`. A tab can then be linked to, and survives a reload.
-
-- **Replace the history entry** when the tab changes, so Back leaves the page rather than stepping through its tabs.
-- **Leave the first tab out**, so the page has one address: `/api`.
-- **An unknown name opens the first tab.** That covers an old link, and a tab the user may not see.
+[`AddressTabs`](https://blazor.tharga.net/articles/tabs.html), from Tharga.Blazor, does this:
 
 ```razor
 @page "/api"
+@using Tharga.Blazor.Features.Tabs
 
-<RadzenTabs @key="_tabs.Length" SelectedIndex="@SelectedIndex" SelectedIndexChanged="@Select">
-    ...
-</RadzenTabs>
-
-@code {
-    [SupplyParameterFromQuery(Name = "tab")] private string Tab { get; set; }
-
-    private int SelectedIndex => Math.Max(0, Array.FindIndex(_tabs, x => string.Equals(x.Name, Tab, StringComparison.OrdinalIgnoreCase)));
-
-    private void Select(int index)
-        => Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("tab", index == 0 ? null : _tabs[index].Name), replace: true);
-}
+<AddressTabs>
+    <AddressTab Name="keys" Text="Keys" Icon="key" Visible="@_canManageKeys">...</AddressTab>
+    <AddressTab Name="rest" Text="REST" Icon="terminal">...</AddressTab>
+    <AddressTab Name="mcp" Text="MCP" Icon="smart_toy">...</AddressTab>
+</AddressTabs>
 ```
 
-`_tabs` holds the tabs this user sees, so the index always matches what is on the page. The `@key` builds the row again
-when a tab comes or goes.
+- **Back leaves the page** rather than stepping through its tabs, since a change of tab replaces the history entry.
+- **The first tab is left out**, so the page has one address: `/api`.
+- **An unknown name opens the first tab.** That covers an old link, and a tab the user may not see.
+- **Tabs can come and go**, for example with the selected team. The one the user chose stays open.
+
+Show the row once you know which tabs the user may see. Otherwise the second tab is open for a moment before the first
+one appears.
+
+Tharga.Blazor comes with Tharga.Team.Blazor. Keep `Name` when the text changes or is translated, since links hold it.
 
 ## Old addresses redirect
 
