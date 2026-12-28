@@ -1,0 +1,281 @@
+# UI guidelines — arranging the pages of an application
+
+How to arrange an application on Tharga.Team, so that applications built on it look and work alike. The
+[Implementation guide](implementation-guide.md) says how to register and place each component. This article says which
+pages to make, what goes in the menu, and how the parts of a page behave.
+
+The [sample application](https://github.com/Tharga/Team/tree/master/Tharga.Team.Sample) follows it, and the code below
+is the sample's.
+
+## In short
+
+1. [One page per subject](#one-page-per-subject), with tabs for its parts.
+2. [A tab has an address](#a-tab-has-an-address).
+3. [Old addresses redirect](#old-addresses-redirect).
+4. [A link that leaves the application looks like it](#a-link-that-leaves-the-application-looks-like-it).
+5. [Text to copy is a block of its own](#text-to-copy-is-a-block-of-its-own), with a copy button.
+6. [Instructions are filled in](#instructions-are-filled-in), and never ask for a key.
+7. [What the user may not use is not shown](#what-the-user-may-not-use-is-not-shown).
+8. [Quilt4Net has a page under Developer](#quilt4net-under-developer), to watch and control the application from.
+
+## The menu
+
+Group the pages by whom they concern. A section that holds nothing the user may open is not shown.
+
+| Section | For | Pages |
+|---|---|---|
+| My account | The user | Profile, invitations |
+| Team | Members of the selected team | Team, roles, scopes, [API](#example-the-api-page), team audit |
+| Support | Everyone signed in | Support cases, contact form |
+| System | System administrators | Users, support desk, system audit, system API keys, icon settings |
+| Developer | The `Developer` role | [Quilt4Net](#quilt4net-under-developer) |
+
+The application's own subjects come first, above these. Small applications can merge **System** and **Developer**.
+
+`TeamSelector` and `LoginDisplay` belong in the title bar, not in the menu. The profile menu in `LoginDisplay` links to
+the profile and team pages; see
+[Where the profile menu navigates](implementation-guide.md#where-the-profile-menu-navigates) if yours have other addresses.
+
+### Whole pages and parts
+
+Some components fill a page. Others are made to be placed in one.
+
+| Whole page | Shows |
+|---|---|
+| `TeamComponent` | The team, its members and invitations |
+| `UsersView` | Every user and team, in tabs of its own |
+| `AuditLogView` | The audit log, in tabs of its own |
+| `SupportCasesView` | The user's support cases, in tabs of its own |
+| `UserProfileView` | The user's profile |
+| `SystemApiKeyView` | Keys that belong to no team |
+
+| Part | Place it |
+|---|---|
+| `ApiKeyView` | In a tab on the [API page](#example-the-api-page) |
+| `ScopeView`, `TenantRoleManager` | In a tab or a page about the team's access |
+| `TeamIconSettingsView`, `UserNoticeTeamDefaultsView` | Below `TeamComponent` |
+| `UserMailPreferencesView`, `UserNoticePreferencesView` | Below `UserProfileView` |
+| `TeamSelector`, `LoginDisplay`, `TeamNotificationMenu` | In the title bar |
+
+Do not put a component that has tabs of its own inside another tab. Two rows of tabs are hard to follow.
+
+## One page per subject
+
+The menu names subjects, not components. A page that holds only a few links, or only one small component, is usually a
+tab on the page about its subject.
+
+A page has no heading that repeats its name, since the menu and the breadcrumb already say where the user is. Keep
+`<PageTitle>`: it names the browser tab.
+
+## A tab has an address
+
+Keep the selected tab in the query, such as `/api?tab=mcp`. A tab can then be linked to, and survives a reload.
+
+- **Replace the history entry** when the tab changes, so Back leaves the page rather than stepping through its tabs.
+- **Leave the first tab out**, so the page has one address: `/api`.
+- **An unknown name opens the first tab.** That covers an old link, and a tab the user may not see.
+
+```razor
+@page "/api"
+
+<RadzenTabs @key="_tabs.Length" SelectedIndex="@SelectedIndex" SelectedIndexChanged="@Select">
+    ...
+</RadzenTabs>
+
+@code {
+    [SupplyParameterFromQuery(Name = "tab")] private string Tab { get; set; }
+
+    private int SelectedIndex => Math.Max(0, Array.FindIndex(_tabs, x => string.Equals(x.Name, Tab, StringComparison.OrdinalIgnoreCase)));
+
+    private void Select(int index)
+        => Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("tab", index == 0 ? null : _tabs[index].Name), replace: true);
+}
+```
+
+`_tabs` holds the tabs this user sees, so the index always matches what is on the page. The `@key` builds the row again
+when a tab comes or goes.
+
+## Old addresses redirect
+
+When a page moves into another, its old address leads to the page or tab that took over. People have it bookmarked, and
+mail links to it.
+
+```razor
+@page "/api-keys"
+@inject NavigationManager Navigation
+
+@code {
+    protected override void OnInitialized() => Navigation.NavigateTo("api", replace: true);
+}
+```
+
+Use a page rather than an endpoint, so that a link inside the application is redirected as well.
+
+**Every level of an address needs a page.** The breadcrumb makes a link of each one, so with a page at
+`/developer/quilt4net`, `/developer` must lead somewhere too. Redirect it to the section's first page.
+
+## A link that leaves the application looks like it
+
+Give it the `open_in_new` icon, open it in a new tab, and say in one line what is behind it. Swagger counts: it is on the
+same address, but the menu and the selected team are gone.
+
+```razor
+<RadzenStack Gap="0">
+    <RadzenLink Path="swagger" Text="Swagger" Icon="open_in_new" Target="_blank" rel="noopener" />
+    <RadzenText TextStyle="TextStyle.Caption" class="rz-m-0">Every operation, which you can try with a key.</RadzenText>
+</RadzenStack>
+```
+
+## Text to copy is a block of its own
+
+Give a command, a prompt or a piece of configuration its own block with a copy button, and say what happened. The browser
+may refuse: there is no clipboard outside a secure page, and a user can deny the permission. Catch that, or the exception
+ends the Blazor circuit.
+
+```csharp
+private async Task CopyAsync()
+{
+    try
+    {
+        await Js.InvokeVoidAsync("navigator.clipboard.writeText", Text);
+        NotificationService.Notify(NotificationSeverity.Success, "Copied.");
+    }
+    catch (JSException)
+    {
+        NotificationService.Notify(NotificationSeverity.Warning, "The browser refused to copy. Select the text and copy it yourself.");
+    }
+}
+```
+
+The sample has this as a component,
+[`CopyBlock.razor`](https://github.com/Tharga/Team/blob/master/Tharga.Team.Sample/Components/Api/CopyBlock.razor).
+
+## Instructions are filled in
+
+Instructions can be used as they stand:
+
+- **The address is the application's own**, from `NavigationManager.BaseUri`, so it is right in every environment.
+- **The team is named**, so that someone with several teams sees which one the instructions are for.
+- **The key is not there.** Name the environment variable it is kept in. Never ask the user to paste a key into the page,
+  a prompt or a file, and tell an agent not to ask for it either.
+
+```csharp
+public static string McpPrompt(string baseUri, string teamName) => $"""
+    Connect to the MCP server of the team "{teamName}" in Tharga Team Sample.
+    Name it {ServerName}. It is at {baseUri}mcp, over HTTP.
+    Send the API key in the header {ApiKeyConstants.HeaderName}, read from the environment variable {KeyVariable}.
+    Do not ask me for the key, and do not write it in a file. If the variable is not set, tell me to create a key at {baseUri}api and set it myself.
+    Then list the tools the server offers, and say what you can do for the team.
+    """;
+```
+
+## What the user may not use is not shown
+
+Leave it out of the menu and out of the tabs, rather than showing it and refusing. For a scope on the selected team, ask
+`TeamScopeGate`:
+
+```csharp
+var user = (await AuthenticationState).User;
+var keys = _team != null && TeamScopeGate.HasTeamScope(user, ApiKeyScopes.Manage, _team.Key);
+```
+
+For a role, use `AuthorizeView` in the menu and `[Authorize]` on the page:
+
+```razor
+<AuthorizeView Roles="@Tharga.Team.Blazor.Framework.Roles.Developer">
+    <Authorized>
+        ...
+    </Authorized>
+</AuthorizeView>
+```
+
+**Hiding is not protection.** The page needs its own `[Authorize]`, and the services check the scope whatever the page
+shows.
+
+## Example: the API page
+
+Everything about calling the application from code is one menu item, `/api`, with three tabs:
+
+| Tab | Holds |
+|---|---|
+| Keys | `ApiKeyView`. Shown to a user who holds `apikey:manage` on the team |
+| REST | How a call is authenticated, with one command to copy. Then links to Swagger and the OpenAPI document, and to Scalar if you have it |
+| MCP | A prompt to paste to an agent, the same configuration to add by hand, and the tools the server offers. An agent skill too, if you publish one |
+
+See
+[`ApiPage.razor`](https://github.com/Tharga/Team/blob/master/Tharga.Team.Sample/Components/Pages/ApiPage.razor) and the
+tabs in [`Components/Api`](https://github.com/Tharga/Team/tree/master/Tharga.Team.Sample/Components/Api).
+
+> [!WARNING]
+> **A page at `/api` shares its path with the controllers**, since routing ignores case. If your rate limiting or error
+> handling treats API calls differently, count only the paths *below* `/api`. Otherwise the page itself is answered with
+> JSON errors.
+
+```csharp
+static bool IsApiCall(PathString path)
+    => path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase, out var rest) && rest.HasValue && rest != "/";
+```
+
+## Quilt4Net under Developer
+
+An application that uses [Quilt4Net](https://quilt4net.com) has one page for it, under **Developer** in the menu. There a
+developer sees whether the application is connected and what it reports, and changes its content and configuration,
+without leaving it.
+
+`Quilt4NetPanel`, from the package
+[Quilt4Net.Toolkit.Blazor](https://www.nuget.org/packages/Quilt4Net.Toolkit.Blazor), is the whole page:
+
+```razor
+@page "/developer/quilt4net"
+@attribute [Authorize(Roles = Tharga.Team.Blazor.Framework.Roles.Developer)]
+@using Microsoft.AspNetCore.Authorization
+@using Quilt4Net.Toolkit.Blazor.Features.Panel
+
+<PageTitle>Quilt4Net</PageTitle>
+
+<Quilt4NetPanel />
+```
+
+**The role is needed.** The panel can change content and send notifications, and leaves it to the application to decide
+who may open it.
+
+Each tab appears when the application registers its feature:
+
+| Tab | Registered with |
+|---|---|
+| Connection | Always shown |
+| Content | `AddQuilt4NetBlazorContent` |
+| Configuration | `AddQuilt4NetRemoteConfiguration` |
+| Heartbeat | `AddQuilt4NetHeartbeatReporting` |
+| Send notification | `AddQuilt4NetNotifications` |
+| Health | `AddQuilt4NetHealth`, from the package Quilt4Net.Toolkit.Health |
+
+A tab also stays hidden while its area is off for the team in Quilt4Net, or when the key is known to lack its scope. So
+place the page first, and add features as you need them. The key is read from `Quilt4Net:ApiKey`; keep it in user secrets
+or the environment.
+
+```csharp
+if (!string.IsNullOrEmpty(builder.Configuration["Quilt4Net:ApiKey"]))
+{
+    builder.AddQuilt4NetBlazorContent();
+    builder.AddQuilt4NetRemoteConfiguration();
+    builder.AddQuilt4NetHeartbeatReporting();
+    builder.AddQuilt4NetNotifications();
+}
+```
+
+**Use the Quilt4Net icon** in the menu, so the page is recognised in every application. Keep a copy of
+[the picture](https://thargelion.net/assets/product-quilt4net.png) in `wwwroot`, and give it as `Image` in place of `Icon`:
+
+```razor
+<AuthorizeView Roles="@Tharga.Team.Blazor.Framework.Roles.Developer">
+    <Authorized>
+        <RadzenPanelMenuItem Text="Developer" Icon="code">
+            <RadzenPanelMenuItem Text="Quilt4Net" Path="developer/quilt4net" Image="images/quilt4net.png" />
+        </RadzenPanelMenuItem>
+    </Authorized>
+</AuthorizeView>
+```
+
+**Its tabs have no address yet.** `SelectedTab` chooses the tab that opens first, but the panel does not report a change
+of tab, so the address cannot follow it.

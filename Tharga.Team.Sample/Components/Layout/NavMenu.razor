@@ -73,7 +73,7 @@
                                                                         ExpandedChanged="@(open => SetOpen(group.Text, open))">
         @foreach (var item in group.Items.Where(x => _hasTeam || !x.RequiresTeam))
         {
-            <RadzenPanelMenuItem Text="@item.Text" Path="@item.Path" Icon="@item.Icon" />
+            <RadzenPanelMenuItem Text="@item.Text" Path="@item.Path" Icon="@(item.Image == null ? item.Icon : null)" Image="@item.Image" />
         }
     </RadzenPanelMenuItem>;
 

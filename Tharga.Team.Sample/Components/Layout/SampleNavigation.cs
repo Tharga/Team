@@ -22,7 +22,7 @@ internal static class SampleNavigation
             new("Custom roles", "roles", "admin_panel_settings", "Roles the team defines, and the scopes each one grants."),
             new("Scopes", "scopes", "shield", "Which access level holds which scope in this team."),
             new("Your access", "access", "verified_user", "Who you are here: your access level, roles, and every scope you hold."),
-            new("API keys", "api-keys", "key", "The team's API keys, shared and personal.", RequiresTeam: true),
+            new("API", "api", "api", "Calling the team from code: its API keys, the REST API, and MCP for AI agents.", RequiresTeam: true),
             new("Team mail", "team-mail", "inbox", "The team's own mailbox: its mail, how reading it is going, and a test of a mail server's settings.", RequiresTeam: true),
             new("Team audit", "team-audit", "receipt_long", "What happened in the team, with filters and charts.", RequiresTeam: true)
         ]),
@@ -45,22 +45,26 @@ internal static class SampleNavigation
             new("System audit", "audit", "receipt_long", "Everything audited, across every team."),
             new("System API keys", "system-api-keys", "vpn_key", "Keys that act across teams rather than in one."),
             new("Icon settings", "icon-settings", "image", "How the site shows team and user icons.")
+        ]),
+        new("Developer", "code", "What watches and controls the running application.", SampleAudience.Developer,
+        [
+            new("Quilt4Net", "developer/quilt4net", "monitor_heart", "The application's Quilt4Net features in one place: connection, content, configuration, heartbeat and notifications.", Image: "images/quilt4net.png")
         ])
     ];
 
     /// <summary>The group holding the page at <paramref name="relativePath"/>, or null for the home page or an unlisted one.</summary>
     public static SampleNavigationGroup GroupOf(string relativePath)
     {
-        var first = (relativePath ?? string.Empty).Split('?', '#')[0].Split('/', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
-        return first == null ? null : Groups.FirstOrDefault(g => g.Items.Any(i => string.Equals(i.Path, first, StringComparison.OrdinalIgnoreCase)));
+        var path = (relativePath ?? string.Empty).Split('?', '#')[0].Trim('/') + "/";
+        return Groups.FirstOrDefault(g => g.Items.Any(i => path.StartsWith(i.Path + "/", StringComparison.OrdinalIgnoreCase)));
     }
 }
 
 /// <summary>One area of the sample, as a menu section and a dashboard card.</summary>
 internal sealed record SampleNavigationGroup(string Text, string Icon, string Description, SampleAudience Audience, SampleNavigationItem[] Items);
 
-/// <summary>One page. <paramref name="RequiresTeam"/> marks a page that needs a selected team.</summary>
-internal sealed record SampleNavigationItem(string Text, string Path, string Icon, string Description, bool RequiresTeam = false);
+/// <summary>One page. <paramref name="RequiresTeam"/> marks a page that needs a selected team, and <paramref name="Image"/> is shown in place of the icon.</summary>
+internal sealed record SampleNavigationItem(string Text, string Path, string Icon, string Description, bool RequiresTeam = false, string Image = null);
 
 /// <summary>Who a group is for.</summary>
 internal enum SampleAudience

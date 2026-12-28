@@ -1,4 +1,6 @@
 ﻿using Radzen;
+using Quilt4Net.Toolkit;
+using Quilt4Net.Toolkit.Blazor;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Serilog;
 using Serilog.Events;
@@ -247,7 +249,8 @@ builder.Services.AddThargaMcp(mcp =>
 {
     // RequireAuth is on by default and now accepts an API key: AddTeam() contributes the API-key scheme,
     // so the endpoint no longer falls back to the application's default (OIDC) and reject agents.
-    mcp.AddTeam();
+    // The support AI tools are off by default; the API page lists the tools, so the sample turns them on.
+    mcp.AddTeam(o => o.ExposeSupportAiConnection = true);
 });
 
 // TeamAccessInterceptor (which refuses an unscoped call) is deliberately NOT registered: claim construction,
@@ -494,6 +497,16 @@ builder.Services.AddThargaUserNotices(o =>
         Placeholders = ["days"]
     });
 });
+
+// The Quilt4Net features the page /developer/quilt4net shows, a tab for each one registered. Only with a key, from user secrets, so the sample
+// starts without one and sends nothing; the page then shows the Connection tab alone.
+if (!string.IsNullOrEmpty(builder.Configuration["Quilt4Net:ApiKey"]))
+{
+    builder.AddQuilt4NetBlazorContent();
+    builder.AddQuilt4NetRemoteConfiguration();
+    builder.AddQuilt4NetHeartbeatReporting();
+    builder.AddQuilt4NetNotifications();
+}
 
 var app = builder.Build();
 

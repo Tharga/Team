@@ -1,14 +1,8 @@
-@page "/api-keys"
-@rendermode InteractiveServer
-@attribute [Authorize]
-@using Microsoft.AspNetCore.Authorization
 @using Microsoft.Extensions.DependencyInjection
 @using Tharga.Team
 @inject ITeamStateService TeamStateService
 @inject IServiceProvider ServiceProvider
 @inject NotificationService NotificationService
-
-<PageTitle>API Keys</PageTitle>
 
 <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="1.5rem" class="rz-mb-3">
     <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem">

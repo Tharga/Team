@@ -1,6 +1,7 @@
 ﻿# Tharga Team — Implementation Guide
 
-Step-by-step instructions for adding Tharga Team features to a Blazor application.
+Step-by-step instructions for adding Tharga Team features to a Blazor application. For which pages to make of them, and
+what goes in the menu, see [UI guidelines](ui-guidelines.md).
 
 ## Recommended: Single-call setup
 

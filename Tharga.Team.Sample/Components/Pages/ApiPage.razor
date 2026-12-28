@@ -1,0 +1,87 @@
+@page "/api"
+@rendermode InteractiveServer
+@attribute [Authorize]
+@implements IDisposable
+@using Microsoft.AspNetCore.Authorization
+@using Tharga.Team
+@using Tharga.Team.Blazor.Framework
+@using Tharga.Team.Sample.Components.Api
+@inject ITeamStateService TeamStateService
+@inject NavigationManager Navigation
+
+<PageTitle>API</PageTitle>
+
+@if (_tabs.Length > 0)
+{
+    <RadzenTabs @key="_tabs.Length" SelectedIndex="@SelectedIndex" SelectedIndexChanged="@Select">
+        <Tabs>
+            @foreach (var tab in _tabs)
+            {
+                <RadzenTabsItem @key="tab.Name" Text="@tab.Text" Icon="@tab.Icon">
+                    @switch (tab.Name)
+                    {
+                        case KeysTab:
+                            <ApiKeysTab />
+                            break;
+                        case RestTab:
+                            <ApiRestTab />
+                            break;
+                        case McpTab:
+                            <ApiMcpTab Team="@_team" />
+                            break;
+                    }
+                </RadzenTabsItem>
+            }
+        </Tabs>
+    </RadzenTabs>
+}
+
+@code {
+    private const string KeysTab = "keys";
+    private const string RestTab = "rest";
+    private const string McpTab = "mcp";
+
+    private ITeam _team;
+    private ApiTab[] _tabs = [];
+
+    [CascadingParameter] private Task<AuthenticationState> AuthenticationState { get; set; }
+
+    [SupplyParameterFromQuery(Name = "tab")] private string Tab { get; set; }
+
+    private int SelectedIndex => Math.Max(0, Array.FindIndex(_tabs, x => string.Equals(x.Name, Tab, StringComparison.OrdinalIgnoreCase)));
+
+    protected override async Task OnInitializedAsync()
+    {
+        TeamStateService.SelectedTeamChangedEvent += OnSelectedTeamChanged;
+        _team = await TeamStateService.GetSelectedTeamAsync();
+    }
+
+    protected override async Task OnParametersSetAsync() => await LoadTabsAsync();
+
+    private void Select(int index)
+        => Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("tab", index == 0 ? null : _tabs[index].Name), replace: true);
+
+    private async Task LoadTabsAsync()
+    {
+        var user = (await AuthenticationState).User;
+        var keys = _team != null && TeamScopeGate.HasTeamScope(user, ApiKeyScopes.Manage, _team.Key);
+
+        _tabs =
+        [
+            .. keys ? [new ApiTab(KeysTab, "Keys", "key")] : Array.Empty<ApiTab>(),
+            new ApiTab(RestTab, "REST", "terminal"),
+            new ApiTab(McpTab, "MCP", "smart_toy")
+        ];
+    }
+
+    private void OnSelectedTeamChanged(object sender, SelectedTeamChangedEventArgs e) => InvokeAsync(async () =>
+    {
+        _team = e.SelectedTeam;
+        await LoadTabsAsync();
+        StateHasChanged();
+    });
+
+    public void Dispose() => TeamStateService.SelectedTeamChangedEvent -= OnSelectedTeamChanged;
+
+    private sealed record ApiTab(string Name, string Text, string Icon);
+}

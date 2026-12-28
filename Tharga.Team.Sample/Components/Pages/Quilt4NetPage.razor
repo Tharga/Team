@@ -1,0 +1,9 @@
+@page "/developer/quilt4net"
+@rendermode InteractiveServer
+@attribute [Authorize(Roles = Tharga.Team.Blazor.Framework.Roles.Developer)]
+@using Microsoft.AspNetCore.Authorization
+@using Quilt4Net.Toolkit.Blazor.Features.Panel
+
+<PageTitle>Quilt4Net</PageTitle>
+
+<Quilt4NetPanel />

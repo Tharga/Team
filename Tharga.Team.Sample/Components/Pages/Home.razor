@@ -34,7 +34,7 @@
                             {
                                 <RadzenStack Gap="0">
                                     <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem">
-                                        <RadzenLink Path="@item.Path" Icon="@item.Icon" Text="@item.Text" />
+                                        <RadzenLink Path="@item.Path" Icon="@(item.Image == null ? item.Icon : null)" Image="@item.Image" Text="@item.Text" />
                                         @if (item.RequiresTeam)
                                         {
                                             <RadzenBadge Text="Needs a team" BadgeStyle="BadgeStyle.Info" Variant="Variant.Outlined" />
