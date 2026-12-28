@@ -437,7 +437,8 @@ still rendering English.
 `SuspendedTeamNotice`, `AccessSimulationCard`, **`AccessSimulationBar`**, **`AccessSimulationDialog`**,
 **`AccessSimulationIndicator`**, `RoleEditor`, `ScopeOverrideEditor`, and, as of 4.1, **`ApiKeyView`**,
 **`SystemApiKeyView`** and `ApiKeyRevealDialog` (`team.apiKeys.*`, `team.systemApiKeys.*`,
-`team.apiKeyReveal.*`; the system view reuses the team view's keys wherever the two say the same thing).
+`team.apiKeyReveal.*`; the system view reuses the team view's keys wherever the two say the same thing). `ApiView`, `ApiRestView`,
+`ApiMcpView` and `ApiCopyBlock` do too (`team.api.*`, `team.apiInstructions.*`).
 
 > **`UsersView` now means the whole page.** It is a wrapper around a tab strip, and an earlier version of
 > this note said it "resolves every string it renders" while `UsersListView` and `TeamsListView` held 80
@@ -1290,6 +1291,9 @@ public class MyTeamService : TeamServiceRepositoryBase<TeamEntity, TeamMember>
 | `<TeamInviteView />` | Pending invitation view. **Works standalone on its own route** — see [Where invitations are redeemed](#where-invitations-are-redeemed) |
 | `<UsersView />` | Admin user list: last seen, directory verification, user deletion, and a directory-only tab when a directory service is registered. Highlights your own row, shows record keys with copy, and cross-links users to teams. Its **Teams** tab shows owner, last used, invited-count split and an empty-team badge, and offers deleting any team to a holder of the `teams:delete` system scope, which no consent option grants. Opt-in `ShowAuditLogButton` adds a per-row audit log. Viewing and acting require the `users:manage` system scope — enforced in the service layer (see [User management & directory](user-management.md)) |
 | `<ApiKeyView />` | API key management (requires Step 5). Shows **Created** and **Last used** columns per key, and a **Tags** column (chips for keys in `ChipTagKeys`, plus an `(i)` tooltip of all tags). Opt-in `[Parameter]` flags: `ShowAuditLogButton`, `ShowScopeOverrides` (Scopes column + create-card multi-select + **Edit roles & scopes** in each row's menu), `ChipTagKeys`. The create card **never scrolls sideways**: it follows its own width, not the window's, and when too narrow it first leaves out the Scopes editor, then the Roles editor, with a hint that both can be set from the row's menu once the key exists; narrower still, the fields wrap with **Create** last |
+| `<ApiView />` | Calling the application from code, in tabs: the team's API keys, the REST API and the MCP server. See [the example page](ui-guidelines.md#example-the-api-page) |
+| `<ApiRestView />` | How a REST call is authenticated, a command to copy, and links to Swagger and the OpenAPI document. On its own, or in `<ApiView />` |
+| `<ApiMcpView />` | How an AI agent reaches the selected team over MCP: a prompt, the configuration, and the tools the server offers. On its own, or in `<ApiView />` |
 | `<AuditLogView />` | Audit log viewer (requires Step 8). `PinnedFilter` scopes it and hides the pinned controls; `InitialFilter` sets opening values the reader can change, including `ExcludedScopes` for hiding access-trace noise behind a **Show hidden** toggle |
 | `Roles.TeamMember` | Role claim added to authenticated team members |
 | `Roles.Developer` | Role for developer-only UI sections |
@@ -3949,6 +3953,10 @@ the built-ins. This is only about the two the toolkit renders.
 | `<TeamMembersView>` | One team's members, consent and actions: `TeamKey` (default: the selected team), `ShowHeader` (default true), `ShowConsentControl` (default true; also Request access), `ShowTeamActions` (default true; false keeps Invite user), and the member parameters of `TeamComponent` |
 | `<CreateTeamButton>` | The "Create new Team" button on its own: `CreateTeamRequested`, `Created`, `Text`, `Disabled`; honours `CreateTeamPath` and `AllowTeamCreation` |
 | `<ApiKeyView>` | `ShowScopeTooltip` (true), `ShowScopeOverrides`, `ShowRoles`, `ShowLastUsed` (true), `ShowExpiry` (an Expiry column, sortable), `ShowCreatedBy` (a Created by column, sortable), `ShowExpiryDatePicker`, `ShowTags` (`bool?`, null=auto), `ChipTagKeys`, `ShowAuditLogButton`, `ShowPrivateKeys` (`Mine`), `AllowPrivilegedAccess` |
+| `<ApiView>` | `ShowKeys`, `ShowRest`, `ShowMcp` (`bool?`, null=shown when the application has it; Keys always needs `apikey:manage`), `Keys`, `Rest`, `Mcp` (content in place of the part) |
+| `<ApiRestView>` | `KeyVariable`, `ExampleRequest`, `ExampleDescription`, `SwaggerPath`, `OpenApiPath` (empty leaves the example or link out), and content of your own, shown last |
+| `<ApiMcpView>` | `ApplicationName`, `ServerName`, `KeyVariable`, `McpPath`, `KeysPath` (the page where a key is created), `ShowTools` (true), and content of your own, shown last |
+| `<ApiCopyBlock>` | `Text` (required) — text with a copy button |
 | `<SystemApiKeyView>` | `ShowScopeTooltip` (true), `ShowScopeOverrides` (true), `ShowLastUsed` (true), `ShowCreatedBy` (a Created by column, sortable), `ShowExpiryDatePicker`, `ShowAuditLogButton`, `ShowPrivateKeys` (`Mine`) |
 
 ### Extending the member grid

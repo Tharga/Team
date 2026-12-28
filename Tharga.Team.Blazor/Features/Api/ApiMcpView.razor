@@ -52,6 +52,7 @@ else if (_ready)
     private IApiToolCatalog _catalog;
     private ApiToolDescription[] _tools = [];
     private CallerFollower _caller;
+    private ClaimsPrincipal _user;
     private ITeam _team;
     private bool _ready;
 
@@ -93,18 +94,21 @@ else if (_ready)
 
         _caller = new CallerFollower(AuthStateProvider, user => InvokeAsync(async () =>
         {
-            await LoadToolsAsync(user);
+            _user = user;
+            await LoadToolsAsync();
             StateHasChanged();
         }));
-        await LoadToolsAsync(await _caller.StartAsync());
+        _user = await _caller.StartAsync();
+        await LoadToolsAsync();
         _ready = true;
     }
 
-    private async Task LoadToolsAsync(ClaimsPrincipal user) => _tools = _catalog == null ? [] : await _catalog.GetToolsAsync(user);
+    private async Task LoadToolsAsync() => _tools = _catalog == null || _team == null ? [] : await _catalog.GetToolsAsync(_user, _team.Key);
 
-    private void OnSelectedTeamChanged(object sender, SelectedTeamChangedEventArgs e) => InvokeAsync(() =>
+    private void OnSelectedTeamChanged(object sender, SelectedTeamChangedEventArgs e) => InvokeAsync(async () =>
     {
         _team = e.SelectedTeam;
+        await LoadToolsAsync();
         StateHasChanged();
     });
 

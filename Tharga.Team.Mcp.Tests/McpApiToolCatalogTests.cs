@@ -11,7 +11,7 @@ namespace Tharga.Team.Mcp.Tests;
 /// <summary>What the API page tells about the MCP server: where it is and the tools a team is offered, from providers and from the SDK's own tools.</summary>
 public class McpApiToolCatalogTests
 {
-    private static readonly ClaimsPrincipal _caller = new(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, "user-1"), new Claim(TeamClaimTypes.TeamKey, "team-1")], "test"));
+    private static readonly ClaimsPrincipal _caller = new(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, "user-1"), new Claim(TeamClaimTypes.TeamKey, "another-team")], "test"));
 
     private static IApiToolCatalog Catalog(Action<IThargaMcpBuilder> configure = null)
     {
@@ -26,7 +26,7 @@ public class McpApiToolCatalogTests
         return services.BuildServiceProvider().CreateScope().ServiceProvider.GetRequiredService<IApiToolCatalog>();
     }
 
-    private static async Task<string[]> Names(IApiToolCatalog catalog) => [.. (await catalog.GetToolsAsync(_caller, TestContext.Current.CancellationToken)).Select(x => x.Name)];
+    private static async Task<string[]> Names(IApiToolCatalog catalog) => [.. (await catalog.GetToolsAsync(_caller, "team-1", TestContext.Current.CancellationToken)).Select(x => x.Name)];
 
     [Fact]
     public void TheEndpoint_IsTheOneTheHostConfigured_AlsoWhenSetAfterAddTeam()
@@ -49,9 +49,9 @@ public class McpApiToolCatalogTests
     }
 
     [Fact]
-    public async Task AProvider_IsAskedForTheCallersTeam()
+    public async Task AProvider_IsAskedForTheGivenTeam_NotTheOneTheCallersClaimsAreFor()
     {
-        var tool = Assert.Single(await Catalog(mcp => mcp.AddToolProvider<TeamTools>()).GetToolsAsync(_caller, TestContext.Current.CancellationToken));
+        var tool = Assert.Single(await Catalog(mcp => mcp.AddToolProvider<TeamTools>()).GetToolsAsync(_caller, "team-1", TestContext.Current.CancellationToken));
 
         Assert.Equal("For team-1", tool.Description);
     }
@@ -120,6 +120,6 @@ public class McpApiToolCatalogTests
     private sealed class OwnCatalog : IApiToolCatalog
     {
         public string EndpointPath => "/own";
-        public Task<ApiToolDescription[]> GetToolsAsync(ClaimsPrincipal caller, CancellationToken cancellationToken = default) => Task.FromResult<ApiToolDescription[]>([]);
+        public Task<ApiToolDescription[]> GetToolsAsync(ClaimsPrincipal caller, string teamKey, CancellationToken cancellationToken = default) => Task.FromResult<ApiToolDescription[]>([]);
     }
 }

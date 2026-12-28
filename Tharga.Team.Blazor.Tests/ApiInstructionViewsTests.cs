@@ -40,7 +40,9 @@ public class ApiInstructionViewsTests : BunitContext
 
     private void Select(string name) => _teams.Setup(x => x.GetSelectedTeamAsync()).ReturnsAsync(name == null ? null : Team(name));
 
-    private void Offer(params ApiToolDescription[] tools) => _catalog.Setup(x => x.GetToolsAsync(It.IsAny<ClaimsPrincipal>(), It.IsAny<CancellationToken>())).ReturnsAsync(tools);
+    private void Offer(params ApiToolDescription[] tools) => _catalog.Setup(x => x.GetToolsAsync(It.IsAny<ClaimsPrincipal>(), It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(tools);
+
+    private void OfferTo(string teamKey, params ApiToolDescription[] tools) => _catalog.Setup(x => x.GetToolsAsync(It.IsAny<ClaimsPrincipal>(), teamKey, It.IsAny<CancellationToken>())).ReturnsAsync(tools);
 
     private void SwitchTo(string name) => _teams.Raise(x => x.SelectedTeamChangedEvent += null, _teams.Object, new SelectedTeamChangedEventArgs(name == null ? null : Team(name)));
 
@@ -207,6 +209,19 @@ public class ApiInstructionViewsTests : BunitContext
 
         Offer(new ApiToolDescription { Name = "beta.only" });
         _authentication.Change();
+        view.WaitForAssertion(() => Assert.Contains("beta.only", view.Markup));
+        Assert.DoesNotContain("case.list", view.Markup);
+    }
+
+    [Fact]
+    public void Mcp_ListsTheToolsOfTheSelectedTeam_WithoutWaitingForNewClaims()
+    {
+        AddMcp();
+        OfferTo("Beta", new ApiToolDescription { Name = "beta.only" });
+        var view = Render<ApiMcpView>();
+
+        SwitchTo("Beta");
+
         view.WaitForAssertion(() => Assert.Contains("beta.only", view.Markup));
         Assert.DoesNotContain("case.list", view.Markup);
     }

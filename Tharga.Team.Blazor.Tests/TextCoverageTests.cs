@@ -39,6 +39,7 @@ public class TextCoverageTests
     [
         "Features/Api/ApiMcpView.razor",
         "Features/Api/ApiRestView.razor",
+        "Features/Api/ApiView.razor",
         "Features/Api/ApiCopyBlock.razor",
         "Features/User/IconSettingsView.razor",
         "Features/Team/TeamAccessRequestButton.razor",

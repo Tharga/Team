@@ -7,7 +7,7 @@ namespace Tharga.Team.Service;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>Filtered.</b> Holds the tools the caller's team is offered, and leaves out those for system administrators. It only
+/// <b>Filtered.</b> Holds the tools a team is offered, and leaves out those for system administrators. It only
 /// describes: calling a tool goes through the MCP server, which checks the call.
 /// </para>
 /// <para>
@@ -20,6 +20,6 @@ public interface IApiToolCatalog
     /// <summary>Where the MCP server is, relative to the application's address, such as <c>/mcp</c>.</summary>
     string EndpointPath { get; }
 
-    /// <summary>The tools offered to <paramref name="caller"/> in the team their claims are for, by name.</summary>
-    Task<ApiToolDescription[]> GetToolsAsync(ClaimsPrincipal caller, CancellationToken cancellationToken = default);
+    /// <summary>The tools a key of the team <paramref name="teamKey"/> is offered, by name, for <paramref name="caller"/> to read about.</summary>
+    Task<ApiToolDescription[]> GetToolsAsync(ClaimsPrincipal caller, string teamKey, CancellationToken cancellationToken = default);
 }

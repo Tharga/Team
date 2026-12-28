@@ -19,9 +19,9 @@ internal sealed class McpApiToolCatalog(
 {
     public string EndpointPath => endpoint.EndpointBasePath;
 
-    public async Task<ApiToolDescription[]> GetToolsAsync(ClaimsPrincipal caller, CancellationToken cancellationToken = default)
+    public async Task<ApiToolDescription[]> GetToolsAsync(ClaimsPrincipal caller, string teamKey, CancellationToken cancellationToken = default)
     {
-        var context = new TeamMcpContext(caller, McpScope.Team, options.Value.DeveloperRole);
+        var context = new TeamMcpContext(caller, McpScope.Team, options.Value.DeveloperRole, teamKey);
 
         var offered = tools
             .Where(x => !x.Metadata.OfType<IAuthorizeData>().Any())

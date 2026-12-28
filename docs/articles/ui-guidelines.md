@@ -50,11 +50,13 @@ Some components fill a page. Others are made to be placed in one.
 | `AuditLogView` | The audit log, in tabs of its own |
 | `SupportCasesView` | The user's support cases, in tabs of its own |
 | `UserProfileView` | The user's profile |
+| `ApiView` | [Calling the application from code](#example-the-api-page), in tabs of its own |
 | `SystemApiKeyView` | Keys that belong to no team |
 
 | Part | Place it |
 |---|---|
-| `ApiKeyView` | In a tab on the [API page](#example-the-api-page) |
+| `ApiKeyView`, `ApiRestView`, `ApiMcpView` | In a tab on the [API page](#example-the-api-page) |
+| `ApiCopyBlock` | Wherever there is [text to copy](#text-to-copy-is-a-block-of-its-own) |
 | `ScopeView`, `TenantRoleManager` | In a tab or a page about the team's access |
 | `TeamIconSettingsView`, `UserNoticeTeamDefaultsView` | Below `TeamComponent` |
 | `UserMailPreferencesView`, `UserNoticePreferencesView` | Below `UserProfileView` |
@@ -129,27 +131,16 @@ same address, but the menu and the selected team are gone.
 
 ## Text to copy is a block of its own
 
-Give a command, a prompt or a piece of configuration its own block with a copy button, and say what happened. The browser
-may refuse: there is no clipboard outside a secure page, and a user can deny the permission. Catch that, or the exception
-ends the Blazor circuit.
+Give a command, a prompt or a piece of configuration its own block with a copy button, and say what happened.
+`ApiCopyBlock` does this:
 
-```csharp
-private async Task CopyAsync()
-{
-    try
-    {
-        await Js.InvokeVoidAsync("navigator.clipboard.writeText", Text);
-        NotificationService.Notify(NotificationSeverity.Success, "Copied.");
-    }
-    catch (JSException)
-    {
-        NotificationService.Notify(NotificationSeverity.Warning, "The browser refused to copy. Select the text and copy it yourself.");
-    }
-}
+```razor
+<ApiCopyBlock Text="@_command" />
 ```
 
-The sample has this as a component,
-[`CopyBlock.razor`](https://github.com/Tharga/Team/blob/master/Tharga.Team.Sample/Components/Api/CopyBlock.razor).
+The browser may refuse: there is no clipboard outside a secure page, and a user can deny the permission. `ApiCopyBlock`
+then tells the user to copy the text themselves. If you make a copy button of your own, catch the `JSException`, or it ends
+the Blazor circuit.
 
 ## Instructions are filled in
 
@@ -160,15 +151,7 @@ Instructions can be used as they stand:
 - **The key is not there.** Name the environment variable it is kept in. Never ask the user to paste a key into the page,
   a prompt or a file, and tell an agent not to ask for it either.
 
-```csharp
-public static string McpPrompt(string baseUri, string teamName) => $"""
-    Connect to the MCP server of the team "{teamName}" in Tharga Team Sample.
-    Name it {ServerName}. It is at {baseUri}mcp, over HTTP.
-    Send the API key in the header {ApiKeyConstants.HeaderName}, read from the environment variable {KeyVariable}.
-    Do not ask me for the key, and do not write it in a file. If the variable is not set, tell me to create a key at {baseUri}api and set it myself.
-    Then list the tools the server offers, and say what you can do for the team.
-    """;
-```
+`ApiRestView` and `ApiMcpView` do this for the REST API and the MCP server.
 
 ## What the user may not use is not shown
 
@@ -195,17 +178,59 @@ shows.
 
 ## Example: the API page
 
-Everything about calling the application from code is one menu item, `/api`, with three tabs:
+Everything about calling the application from code is one menu item, `/api`. `ApiView` is the whole page:
 
-| Tab | Holds |
-|---|---|
-| Keys | `ApiKeyView`. Shown to a user who holds `apikey:manage` on the team |
-| REST | How a call is authenticated, with one command to copy. Then links to Swagger and the OpenAPI document, and to Scalar if you have it |
-| MCP | A prompt to paste to an agent, the same configuration to add by hand, and the tools the server offers. An agent skill too, if you publish one |
+```razor
+@page "/api"
+@attribute [Authorize]
+@using Microsoft.AspNetCore.Authorization
+@using Tharga.Team.Blazor.Features.Api
 
-See
-[`ApiPage.razor`](https://github.com/Tharga/Team/blob/master/Tharga.Team.Sample/Components/Pages/ApiPage.razor) and the
-tabs in [`Components/Api`](https://github.com/Tharga/Team/tree/master/Tharga.Team.Sample/Components/Api).
+<PageTitle>API</PageTitle>
+
+<ApiView />
+```
+
+| Tab | Holds | Shown when |
+|---|---|---|
+| Keys | `ApiKeyView`: the team's API keys | The application has API keys, and the user holds `apikey:manage` on the team |
+| REST | `ApiRestView`: how a call is authenticated, a command to copy, and links to Swagger and the OpenAPI document | `AddThargaControllers` is registered |
+| MCP | `ApiMcpView`: a prompt to paste to an agent, the configuration to add by hand, and the tools the server offers | `AddTeam` of Tharga.Team.Mcp is registered |
+
+**Turn a tab on or off** with `ShowKeys`, `ShowRest` and `ShowMcp`. A tab that is off is shown to nobody. Turn one on when
+the toolkit can't tell that you have it, such as a REST API with controllers of your own. Keys still needs
+`apikey:manage`, whatever you set.
+
+```razor
+<ApiView ShowRest="true" ShowMcp="false" />
+```
+
+**Put your own content in a tab** with `Keys`, `Rest` and `Mcp`. It replaces what the tab holds, so put the part there too,
+with the settings you want:
+
+```razor
+<ApiView>
+    <Keys><ApiKeyView ShowRoles="true" ShowAuditLogButton="true" /></Keys>
+    <Rest>
+        <ApiRestView KeyVariable="ACME_API_KEY" ExampleRequest="api/case?take=5" ExampleDescription="This reads the team's five latest cases:">
+            <RadzenLink Path="scalar" Text="Scalar" Icon="open_in_new" Target="_blank" rel="noopener" />
+        </ApiRestView>
+    </Rest>
+    <Mcp><ApiMcpView KeyVariable="ACME_API_KEY" ServerName="acme" KeysPath="api" /></Mcp>
+</ApiView>
+```
+
+**Or place the parts yourself**, on pages of your own. Each works without `ApiView`, and shows the same thing:
+
+```razor
+<ApiMcpView KeysPath="api-keys" />
+```
+
+Check `apikey:manage` before you show `ApiKeyView` in a tab, as [above](#what-the-user-may-not-use-is-not-shown).
+
+Names you don't set come from the application's title: "My Site" gives the server `my-site` and the variable
+`MY_SITE_API_KEY`. The implementation guide lists
+[every parameter](implementation-guide.md#component-parameter-reference).
 
 > [!WARNING]
 > **A page at `/api` shares its path with the controllers**, since routing ignores case. If your rate limiting or error
