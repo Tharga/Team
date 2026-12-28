@@ -37,6 +37,9 @@ public class TextCoverageTests
     /// <summary>Components fully migrated: these must stay at zero literal strings.</summary>
     private static readonly string[] Migrated =
     [
+        "Features/Api/ApiMcpView.razor",
+        "Features/Api/ApiRestView.razor",
+        "Features/Api/ApiCopyBlock.razor",
         "Features/User/IconSettingsView.razor",
         "Features/Team/TeamAccessRequestButton.razor",
         "Features/Support/SupportTranscript.razor",

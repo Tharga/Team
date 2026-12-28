@@ -43,6 +43,10 @@ public static class McpTeamBuilderExtensions
             builder.Options.AuthenticationSchemes.Add(ApiKeyConstants.SchemeName);
         }
 
+        // Tells the API components what the server offers. The builder's own options, so a path the host sets after this call counts too.
+        var endpoint = builder.Options;
+        builder.Services.TryAddScoped<IApiToolCatalog>(services => ActivatorUtilities.CreateInstance<McpApiToolCatalog>(services, endpoint));
+
         // Register built-in mcp:* scopes into both registries, because both routes to holding one are
         // legitimate: an access level grants it inside a team, while an app role or a system API key
         // grants it system-wide. Registering only as a team scope left it grantable but unsatisfiable —

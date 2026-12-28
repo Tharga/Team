@@ -1,0 +1,90 @@
+@using Microsoft.Extensions.DependencyInjection
+@using Microsoft.Extensions.Options
+@using Tharga.Team.Blazor.Features.Team
+@using Tharga.Team.Blazor.Framework
+@using Tharga.Team.Service
+@implements IDisposable
+@inject IServiceProvider ServiceProvider
+@inject ITeamStateService TeamStateService
+@inject IThargaTextProvider TextProvider
+@inject IOptions<ThargaBlazorOptions> BlazorOptions
+@inject NavigationManager Navigation
+
+@* How the REST API is called: authentication, a command to copy, and links to its documentation. *@
+@if (_ready)
+{
+    <RadzenStack Gap="1rem" Style="max-width: 50rem;">
+        <RadzenText TextStyle="TextStyle.Body1" class="rz-m-0">@_text.Format(ApiInstructionsText.RestAuthentication, ApiKeyConstants.HeaderName, Variable)</RadzenText>
+        @if (_team != null)
+        {
+            <RadzenText TextStyle="TextStyle.Body1" class="rz-m-0">@_text.Format(ApiInstructionsText.RestTeam, _team.Name)</RadzenText>
+        }
+
+        @if (!string.IsNullOrEmpty(Example))
+        {
+            <RadzenText TextStyle="TextStyle.Body1" class="rz-m-0">@ExampleText</RadzenText>
+            <ApiCopyBlock Text="@ApiInstructions.RestCommand(ApiInstructions.Address(Navigation.BaseUri, Example), Variable)" />
+        }
+
+        @Link(SwaggerPath ?? _controllers?.SwaggerRoutePrefix, ApiInstructionsText.Swagger, ApiInstructionsText.SwaggerDescription)
+        @Link(OpenApiPath ?? (_controllers == null ? null : DefaultOpenApiPath), ApiInstructionsText.OpenApi, ApiInstructionsText.OpenApiDescription)
+        @ChildContent
+    </RadzenStack>
+}
+
+@code {
+    private const string AuditExample = "api/audit?take=5";
+    private const string DefaultOpenApiPath = "openapi/v1.json";
+
+    private TextSet _text = TextSet.Empty;
+    private ThargaControllerOptions _controllers;
+    private ITeam _team;
+    private bool _ready;
+
+    /// <summary>The environment variable the instructions keep the key in. From the application's title when not set, such as <c>MY_SITE_API_KEY</c>.</summary>
+    [Parameter] public string KeyVariable { get; set; }
+
+    /// <summary>The path and query of the example call. Reads the team's audit log when not set; empty leaves the example out.</summary>
+    [Parameter] public string ExampleRequest { get; set; }
+
+    /// <summary>What <see cref="ExampleRequest"/> does, shown above it.</summary>
+    [Parameter] public string ExampleDescription { get; set; }
+
+    /// <summary>Where Swagger is. As registered with <c>AddThargaControllers</c> when not set; empty leaves the link out.</summary>
+    [Parameter] public string SwaggerPath { get; set; }
+
+    /// <summary>Where the OpenAPI document is. That of <c>AddThargaControllers</c> when not set; empty leaves the link out.</summary>
+    [Parameter] public string OpenApiPath { get; set; }
+
+    /// <summary>The host's own content, shown last, such as a link to more documentation.</summary>
+    [Parameter] public RenderFragment ChildContent { get; set; }
+
+    private string Variable => string.IsNullOrEmpty(KeyVariable) ? ApiInstructions.KeyVariable(BlazorOptions.Value.Title) : KeyVariable;
+
+    private string Example => ExampleRequest ?? AuditExample;
+
+    private string ExampleText => ExampleDescription ?? _text[ExampleRequest == null ? ApiInstructionsText.RestAuditExample : ApiInstructionsText.RestExample];
+
+    protected override async Task OnInitializedAsync()
+    {
+        TeamStateService.SelectedTeamChangedEvent += OnSelectedTeamChanged;
+        _controllers = ServiceProvider.GetService<ThargaControllerOptions>();
+        _text = await TextProvider.ResolveAsync(ApiInstructionsText.All);
+        _team = await TeamStateService.GetSelectedTeamAsync();
+        _ready = true;
+    }
+
+    private void OnSelectedTeamChanged(object sender, SelectedTeamChangedEventArgs e) => InvokeAsync(() =>
+    {
+        _team = e.SelectedTeam;
+        StateHasChanged();
+    });
+
+    private RenderFragment Link(string path, TextKey text, TextKey description) => string.IsNullOrEmpty(path) ? null :
+        @<RadzenStack Gap="0">
+            <RadzenLink Path="@path" Text="@_text[text]" Icon="open_in_new" Target="_blank" rel="noopener" />
+            <RadzenText TextStyle="TextStyle.Caption" class="rz-m-0">@_text[description]</RadzenText>
+        </RadzenStack>;
+
+    public void Dispose() => TeamStateService.SelectedTeamChangedEvent -= OnSelectedTeamChanged;
+}
