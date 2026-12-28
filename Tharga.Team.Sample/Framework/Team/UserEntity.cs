@@ -19,4 +19,10 @@ public record UserEntity : EntityBase, IUser
     public DateTime? LastSeen { get; init; }
 
     public string Icon { get; init; }
+
+    /// <summary>The newest release whose notes the user has seen, or null before the first visit.</summary>
+    public string LastSeenRelease { get; init; }
+
+    /// <summary>True when the user turned off the badge for new releases.</summary>
+    public bool HideReleaseBadge { get; init; }
 }

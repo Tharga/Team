@@ -28,6 +28,10 @@ features. Without a key, the Quilt4Net page has its Connection tab alone. Set on
 dotnet user-secrets set "Quilt4Net:ApiKey" "<key>" --project Tharga.Team.Sample
 ```
 
+**What is new** is counted in the title bar, listed on **About → What is new**, and turned off under **Profile**. Without
+a key, the sample shows example releases. A new user starts at version 1.0.0 so that there is something to see; in your
+own application, start them at the running version. The setting is `ReleaseNews:NewUserStartsAt`.
+
 ## Trying support
 
 - **The side panel** on the right of every page is the member's side: the assistant, and support.

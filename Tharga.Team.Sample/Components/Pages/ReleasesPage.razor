@@ -1,0 +1,46 @@
+@page "/about/releases"
+@rendermode InteractiveServer
+@attribute [Authorize]
+@using Microsoft.AspNetCore.Authorization
+@using Quilt4Net.Toolkit.Features.ReleaseNotes
+@inject ReleaseNews ReleaseNews
+
+<PageTitle>What is new</PageTitle>
+
+@if (_notes == null)
+{
+    <Loading />
+}
+else
+{
+    <RadzenStack Gap="1rem">
+        <RadzenText TextStyle="TextStyle.Body1" class="rz-m-0">@_summary</RadzenText>
+        @foreach (var note in _notes)
+        {
+            <ReleaseNote @key="note.Version" Note="@note" />
+        }
+    </RadzenStack>
+}
+
+@code {
+    private IReadOnlyList<ReleaseNoteDto> _notes;
+    private string _summary;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var news = await ReleaseNews.GetUnseenAsync();
+        if (news.HasNews)
+        {
+            _notes = news.Notes;
+            _summary = news.Truncated ? $"The latest {news.Notes.Count} releases since you were last here." : "New since you were last here.";
+            await ReleaseNews.SetSeenAsync(news);
+            return;
+        }
+
+        var current = await ReleaseNews.GetCurrentAsync();
+        _notes = current == null ? [] : [current];
+        _summary = current == null
+            ? $"You are on version {ReleaseNews.CurrentVersion}. It has no release notes."
+            : "Nothing new since you were last here. This is the version you are on.";
+    }
+}
