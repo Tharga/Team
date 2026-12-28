@@ -18,6 +18,16 @@ left and the cards on the home page list every page by area.
   dotnet run --project Tharga.Team.Sample --launch-profile https
   ```
 
+## The pages follow the UI guidelines
+
+The menu and pages are arranged as [UI guidelines](https://team.tharga.net/articles/ui-guidelines.html) describes.
+**Team → API** is its example of a page with tabs, and **Developer → Quilt4Net** shows the application's Quilt4Net
+features. Without a key, the Quilt4Net page has its Connection tab alone. Set one to see the rest:
+
+```powershell
+dotnet user-secrets set "Quilt4Net:ApiKey" "<key>" --project Tharga.Team.Sample
+```
+
 ## Trying support
 
 - **The side panel** on the right of every page is the member's side: the assistant, and support.

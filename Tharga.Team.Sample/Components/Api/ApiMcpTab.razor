@@ -1,0 +1,58 @@
+@using System.Security.Claims
+@using Tharga.Mcp
+@using Tharga.Team
+@using Tharga.Team.Mcp
+@inject IEnumerable<IMcpToolProvider> ToolProviders
+@inject NavigationManager Navigation
+
+@if (Team == null)
+{
+    <RadzenAlert AlertStyle="AlertStyle.Info" ShowIcon="true" Variant="Variant.Flat" AllowClose="false">Select a team to see how an agent connects to it.</RadzenAlert>
+}
+else
+{
+    <RadzenStack Gap="1rem" Style="max-width: 50rem;">
+        <RadzenText TextStyle="TextStyle.Body1" class="rz-m-0">
+            An AI agent reaches <strong>@Team.Name</strong> over MCP with an API key, kept in the environment variable <code>@ApiInstructions.KeyVariable</code>.
+        </RadzenText>
+
+        <RadzenText TextStyle="TextStyle.Subtitle1" class="rz-m-0">Have the agent connect itself: paste this to it</RadzenText>
+        <CopyBlock Text="@ApiInstructions.McpPrompt(Navigation.BaseUri, Team.Name)" />
+
+        <RadzenText TextStyle="TextStyle.Subtitle1" class="rz-m-0">Or add the server by hand, for example in <code>.mcp.json</code></RadzenText>
+        <CopyBlock Text="@ApiInstructions.McpConfiguration(Navigation.BaseUri)" />
+
+        <RadzenText TextStyle="TextStyle.Subtitle1" class="rz-m-0">What the server offers</RadzenText>
+        <RadzenDataGrid Data="@_tools" TItem="McpToolDescriptor" EmptyText="No tools.">
+            <Columns>
+                <RadzenDataGridColumn Title="Tool" Property="@nameof(McpToolDescriptor.Name)" Width="18rem" />
+                <RadzenDataGridColumn Title="What it does" Property="@nameof(McpToolDescriptor.Description)">
+                    <Template Context="tool"><span style="white-space: normal;">@tool.Description</span></Template>
+                </RadzenDataGridColumn>
+            </Columns>
+        </RadzenDataGrid>
+    </RadzenStack>
+}
+
+@code {
+    private McpToolDescriptor[] _tools = [];
+
+    [CascadingParameter] private Task<AuthenticationState> AuthenticationState { get; set; }
+
+    /// <summary>The selected team, which the instructions are filled in for.</summary>
+    [Parameter] public ITeam Team { get; set; }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Team == null) return;
+
+        var context = new TeamMcpContext((await AuthenticationState).User, McpScope.Team, Tharga.Team.Blazor.Framework.Roles.Developer, Team.Key);
+        var tools = new List<McpToolDescriptor>();
+        foreach (var provider in ToolProviders.Where(x => x.Scope != McpScope.System))
+        {
+            tools.AddRange(await provider.ListToolsAsync(context, CancellationToken.None));
+        }
+
+        _tools = tools.OrderBy(x => x.Name, StringComparer.Ordinal).ToArray();
+    }
+}

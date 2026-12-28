@@ -1,0 +1,13 @@
+@using Tharga.Team.Service
+@inject NavigationManager Navigation
+
+<RadzenStack Gap="1rem" Style="max-width: 50rem;">
+    <RadzenText TextStyle="TextStyle.Body1" class="rz-m-0">
+        A call is authenticated with an API key in the header <code>@ApiKeyConstants.HeaderName</code>. Keep the key in the environment
+        variable <code>@ApiInstructions.KeyVariable</code>. This reads the team's five latest audit entries, with a key that holds <code>audit:read</code>:
+    </RadzenText>
+    <CopyBlock Text="@ApiInstructions.RestCommand(Navigation.BaseUri)" />
+
+    <ExternalLink Path="swagger" Text="Swagger" Description="Every operation, which you can try with a key." />
+    <ExternalLink Path="openapi/v1.json" Text="OpenAPI document" Description="The API described for a machine, to generate a client from." />
+</RadzenStack>

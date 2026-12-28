@@ -1,0 +1,6 @@
+@page "/developer"
+@inject NavigationManager Navigation
+
+@code {
+    protected override void OnInitialized() => Navigation.NavigateTo("developer/quilt4net", replace: true);
+}
