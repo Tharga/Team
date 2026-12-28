@@ -33,16 +33,45 @@ public class TabTeamScriptTests
         Assert.Contains($"'{RequestTeam.Parameter}'", script);
     }
 
-    /// <summary>Session storage is the tab's own; local storage and the cookie are shared by every tab, which is the problem being solved.</summary>
+    /// <summary>Session storage is the tab's own, so the script reads the team there and never writes it; local storage is shared by every tab.</summary>
     [Fact]
-    public void TheModule_ReadsSessionStorage_AndWritesNothing()
+    public void TheModule_ReadsTheTeamFromSessionStorage_AndNeverWritesIt()
     {
         var script = Read(TabTeamModule);
 
         Assert.Contains("sessionStorage.getItem", script);
         Assert.DoesNotContain("setItem", script);
         Assert.DoesNotContain("localStorage", script);
-        Assert.DoesNotContain("document.cookie", script);
+    }
+
+    /// <summary>A plain request can only carry the cookie, so the tab in use puts its team there, under the name the server reads (Tharga/Team#685).</summary>
+    [Fact]
+    public void TheModule_PutsTheTeamOfTheTabInUse_InTheCookieTheServerReads()
+    {
+        var script = Read(TabTeamModule);
+
+        Assert.Contains($"'{Constants.SelectedTeamKeyCookie}'", script);
+        Assert.Contains("document.cookie = ", script);
+        Assert.Contains("path=/", script);
+        Assert.Contains("addEventListener('focus'", script);
+        Assert.Contains("addEventListener('visibilitychange'", script);
+    }
+
+    /// <summary>
+    /// A page without an interactive circuit makes plain requests too, and there Blazor calls only <c>beforeWebStart</c>; <c>blazor.server.js</c> calls
+    /// only <c>beforeStart</c>.
+    /// </summary>
+    [Theory]
+    [InlineData("beforeWebStart")]
+    [InlineData("beforeStart")]
+    public void TheInitializer_StartsTheTakeover_OnEveryKindOfPage(string hook)
+    {
+        var script = Read(Initializer);
+
+        var start = script.IndexOf($"export function {hook}(", StringComparison.Ordinal);
+        Assert.True(start >= 0, $"{hook} is not exported.");
+        var body = script[start..script.IndexOf("\n}", start, StringComparison.Ordinal)];
+        Assert.Contains("carryTabTeamInCookie()", body);
     }
 
     [Fact]

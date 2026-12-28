@@ -6,7 +6,7 @@ namespace Tharga.Team.Blazor.Framework;
 /// The team a request carries (Tharga/Team#652): the one its tab names, on the requests a tab names it on, otherwise the selected-team cookie.
 /// </summary>
 /// <remarks>
-/// <b>Every tab of a browser shares the cookie</b>, so it names whichever tab chose a team last. A tab keeps its own team in session storage and names it
+/// <b>Every tab of a browser shares the cookie</b>, so it names the team of the tab in use, which puts it there (<c>tab-team.js</c>, Tharga/Team#685). A tab keeps its own team in session storage and names it
 /// on its Blazor connection, negotiate included, and on the session activity report (<c>Tharga.Team.Blazor.lib.module.js</c>, <c>session-activity.js</c>),
 /// so a reload or a reconnect of one tab is given the claims of that tab's team. Every other request follows the cookie, whatever its address says.
 /// <para>

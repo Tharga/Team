@@ -1,5 +1,5 @@
 // Names this tab's team on its Blazor connection, read again for every connection, so a reload or a reconnect is given the claims of the tab's own team (Tharga/Team#652).
-import { withTabTeam } from './tab-team.js';
+import { carryTabTeamInCookie, withTabTeam } from './tab-team.js';
 
 function nameTheTabTeam(options) {
     if (!options) return;
@@ -14,10 +14,15 @@ function nameTheTabTeam(options) {
     };
 }
 
+export function beforeWebStart() {
+    carryTabTeamInCookie();
+}
+
 export function beforeServerStart(options) {
     nameTheTabTeam(options);
 }
 
 export function beforeStart(options) {
+    carryTabTeamInCookie();
     nameTheTabTeam(options);
 }
