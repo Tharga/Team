@@ -500,7 +500,7 @@ builder.Services.AddThargaUserNotices(o =>
 });
 
 // The Quilt4Net features the page /developer/quilt4net shows, a tab for each one registered. Only with a key, from user secrets, so the sample
-// starts without one and sends nothing; the page then shows the Connection tab alone.
+// starts without one and sends nothing; the page then shows the Connection tab, and the example releases on the Release notes tab.
 if (!string.IsNullOrEmpty(builder.Configuration["Quilt4Net:ApiKey"]))
 {
     builder.AddQuilt4NetBlazorContent();

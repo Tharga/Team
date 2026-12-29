@@ -264,11 +264,25 @@ without leaving it.
 @attribute [Authorize(Roles = Tharga.Team.Blazor.Framework.Roles.Developer)]
 @using Microsoft.AspNetCore.Authorization
 @using Quilt4Net.Toolkit.Blazor.Features.Panel
+@inject NavigationManager Navigation
 
 <PageTitle>Quilt4Net</PageTitle>
 
-<Quilt4NetPanel />
+<Quilt4NetPanel SelectedTab="@Selected" SelectedTabChanged="@Select" />
+
+@code {
+    [SupplyParameterFromQuery(Name = "tab")] private string Tab { get; set; }
+
+    private Quilt4NetPanelTabs Selected => Enum.TryParse<Quilt4NetPanelTabs>(Tab, true, out var tab) ? tab : Quilt4NetPanelTabs.Connection;
+
+    private void Select(Quilt4NetPanelTabs tab)
+        => Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("tab", tab == Quilt4NetPanelTabs.Connection ? null : tab.ToString().ToLowerInvariant()), replace: true);
+}
 ```
+
+**Each tab has an address**, such as `/developer/quilt4net?tab=heartbeat`, as [every tab does](#a-tab-has-an-address). The
+panel reports which tab the user chose and leaves the address to the page. The page must be interactive, not only the
+panel. Quilt4Net.Toolkit.Blazor 1.0.39 or later is needed.
 
 **The role is needed.** The panel can change content and send notifications, and leaves it to the application to decide
 who may open it.
@@ -283,6 +297,7 @@ Each tab appears when the application registers its feature:
 | Heartbeat | `AddQuilt4NetHeartbeatReporting` |
 | Send notification | `AddQuilt4NetNotifications` |
 | Health | `AddQuilt4NetHealth`, from the package Quilt4Net.Toolkit.Health |
+| Release notes | `AddQuilt4NetBlazorContent` |
 
 A tab also stays hidden while its area is off for the team in Quilt4Net, or when the key is known to lack its scope. So
 place the page first, and add features as you need them. The key is read from `Quilt4Net:ApiKey`; keep it in user secrets
@@ -310,9 +325,6 @@ if (!string.IsNullOrEmpty(builder.Configuration["Quilt4Net:ApiKey"]))
     </Authorized>
 </AuthorizeView>
 ```
-
-**Its tabs have no address yet.** `SelectedTab` chooses the tab that opens first, but the panel does not report a change
-of tab, so the address cannot follow it.
 
 ## Tell users what is new
 
@@ -343,6 +355,9 @@ var news = await releaseNotes.GetRangeAsync(lastSeen, CurrentVersion, new Releas
 ```
 
 With `Environment` set, only versions recorded as released there are counted. The versions must be SemVer, such as `1.4.0`.
+
+A developer can check the posted notes on the **Release notes** tab of [the Quilt4Net page](#quilt4net-under-developer), where
+versions that are not released yet show too.
 
 ### Remember what the user has seen
 
