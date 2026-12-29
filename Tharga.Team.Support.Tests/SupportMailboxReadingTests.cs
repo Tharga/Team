@@ -78,7 +78,7 @@ public class SupportMailboxReadingTests
         Assert.Contains(_log.Entries, x => x.Level == LogLevel.Error && x.Message.Contains(Hosted));
     }
 
-    /// <summary>A wrong password or a server that is down: the transport says why, the poller names the mailbox, and the password is never written.</summary>
+    /// <summary>A server that is down: a blip at first and a warning when it repeats (Tharga/Team#696), naming the mailbox and never the password.</summary>
     [Fact]
     public async Task AMailboxThatCannotBeReached_IsLoggedByName_WithoutItsPassword_WhileTheOtherIsRead()
     {
@@ -95,6 +95,11 @@ public class SupportMailboxReadingTests
         var poller = Build(mailboxes, new SupportMailClients(own, Substitute.For<IOutboundMailPolicy>()));
 
         Assert.Equal(1, await poller.PollAsync(CancellationToken.None));
+
+        Assert.DoesNotContain(_log.Entries, x => x.Level >= LogLevel.Information);
+        Assert.Contains(_log.Entries, x => x.Level == LogLevel.Debug && x.Message.Contains(Hosted));
+
+        for (var i = 1; i < MailReadHealth.WarnAfter; i++) await poller.PollAsync(CancellationToken.None);
 
         var warning = Assert.Single(_log.Entries, x => x.Level == LogLevel.Warning);
         Assert.Contains(Hosted, warning.Message);

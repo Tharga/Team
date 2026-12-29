@@ -37,15 +37,19 @@ internal sealed record MailReadFailureOutcome(LogLevel Level, int Consecutive, D
 /// <b>Why it is kept apart from the client.</b> A mail client is created and disposed for each poll, so it cannot see a streak; this is
 /// shared by mailbox, so a mailbox read once a minute on every instance is told apart from one read now and then.
 /// <para>
-/// A transient failure (a timeout, a dropped connection) is a Warning, and an Error only after <see cref="ErrorAfter"/> in a row and then
-/// every <see cref="ErrorEvery"/> after that, so a real outage is still loud and a blip is not. A refused sign-in is an Error each time it
-/// is tried, but is not tried every poll: the wait doubles from a minute up to an hour, and a changed password is tried at once.
+/// A transient failure (a timeout, a dropped connection) is Debug until there are <see cref="WarnAfter"/> in a row, then a Warning, and an
+/// Error at <see cref="ErrorAfter"/> and every <see cref="ErrorEvery"/> after that, so a real outage is still loud and a blip is not. A
+/// refused sign-in is an Error each time it is tried, but is not tried every poll: the wait doubles from a minute up to an hour, and a
+/// changed password is tried at once.
 /// </para>
 /// </remarks>
 internal sealed class MailReadHealth(TimeProvider time = null)
 {
     /// <summary>The process-wide record, which is what the mail clients of an application share.</summary>
     public static MailReadHealth Shared { get; } = new();
+
+    /// <summary>How many transient failures in a row are a Warning; fewer is a blip the next read recovers from.</summary>
+    internal const int WarnAfter = 3;
 
     /// <summary>How many transient failures in a row are an Error.</summary>
     internal const int ErrorAfter = 5;
@@ -97,42 +101,56 @@ internal sealed class MailReadHealth(TimeProvider time = null)
 
         lock (state)
         {
-            if (state.Credential != credential || state.Kind != kind)
-            {
-                state.Consecutive = 0;
-                state.RetryNotBefore = null;
-            }
+            var outcome = Count(state, credential, kind);
+            state.WasReported |= outcome.Level >= LogLevel.Warning;
 
-            state.Credential = credential;
-            state.Kind = kind;
-            state.Consecutive++;
+            return outcome;
+        }
+    }
 
-            switch (kind)
-            {
-                case MailReadFailureKind.Refused:
-                    var wait = TimeSpan.FromTicks(Math.Min(MaxBackoff.Ticks, FirstBackoff.Ticks << Math.Min(state.Consecutive - 1, 12)));
-                    state.RetryNotBefore = _time.GetUtcNow() + wait;
+    private MailReadFailureOutcome Count(State state, string credential, MailReadFailureKind kind)
+    {
+        if (state.Credential != credential || state.Kind != kind)
+        {
+            state.Consecutive = 0;
+            state.RetryNotBefore = null;
+        }
 
-                    return new MailReadFailureOutcome(LogLevel.Error, state.Consecutive, state.RetryNotBefore);
+        state.Credential = credential;
+        state.Kind = kind;
+        state.Consecutive++;
 
-                case MailReadFailureKind.Transient:
-                    var loud = state.Consecutive == ErrorAfter || (state.Consecutive > ErrorAfter && (state.Consecutive - ErrorAfter) % ErrorEvery == 0);
+        switch (kind)
+        {
+            case MailReadFailureKind.Refused:
+                var wait = TimeSpan.FromTicks(Math.Min(MaxBackoff.Ticks, FirstBackoff.Ticks << Math.Min(state.Consecutive - 1, 12)));
+                state.RetryNotBefore = _time.GetUtcNow() + wait;
 
-                    return new MailReadFailureOutcome(loud ? LogLevel.Error : LogLevel.Warning, state.Consecutive, null);
+                return new MailReadFailureOutcome(LogLevel.Error, state.Consecutive, state.RetryNotBefore);
 
-                default:
-                    return new MailReadFailureOutcome(LogLevel.Error, state.Consecutive, null);
-            }
+            case MailReadFailureKind.Transient:
+                return new MailReadFailureOutcome(LevelOfTransient(state.Consecutive), state.Consecutive, null);
+
+            default:
+                return new MailReadFailureOutcome(LogLevel.Error, state.Consecutive, null);
         }
     }
 
     /// <summary>Records a read that worked. True when the mailbox had been failing, so that a recovery can be said once.</summary>
-    public bool Succeeded(string key, out int failuresBefore)
+    /// <param name="key">The mailbox.</param>
+    /// <param name="failuresBefore">How many reads in a row had failed.</param>
+    /// <param name="wasReported">Whether any of the failures since the last good read was logged as a Warning or an Error.</param>
+    public bool Succeeded(string key, out int failuresBefore, out bool wasReported)
     {
         failuresBefore = 0;
+        wasReported = false;
         if (!_states.TryRemove(key, out var state)) return false;
 
-        lock (state) failuresBefore = state.Consecutive;
+        lock (state)
+        {
+            failuresBefore = state.Consecutive;
+            wasReported = state.WasReported;
+        }
 
         return failuresBefore > 0;
     }
@@ -155,6 +173,13 @@ internal sealed class MailReadHealth(TimeProvider time = null)
             : MailReadFailureKind.Other;
     }
 
+    private static LogLevel LevelOfTransient(int consecutive)
+    {
+        if (consecutive < WarnAfter) return LogLevel.Debug;
+
+        return consecutive >= ErrorAfter && (consecutive - ErrorAfter) % ErrorEvery == 0 ? LogLevel.Error : LogLevel.Warning;
+    }
+
     private static IEnumerable<Exception> Chain(Exception exception)
     {
         for (var x = exception; x != null; x = x.InnerException) yield return x;
@@ -166,5 +191,6 @@ internal sealed class MailReadHealth(TimeProvider time = null)
         public MailReadFailureKind Kind { get; set; }
         public int Consecutive { get; set; }
         public DateTimeOffset? RetryNotBefore { get; set; }
+        public bool WasReported { get; set; }
     }
 }

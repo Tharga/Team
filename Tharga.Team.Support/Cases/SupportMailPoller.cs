@@ -174,7 +174,7 @@ internal sealed class SupportMailPoller(
 
         if (result.Error != null)
         {
-            logger?.LogWarning("The support mailbox {Mailbox} could not be read: {Error} The other mailboxes are read as usual, and this one is tried again at its next poll.", reader.Mailbox.Name, result.Error);
+            logger?.Log(result.IsBlip ? LogLevel.Debug : LogLevel.Warning, "The support mailbox {Mailbox} could not be read: {Error} The other mailboxes are read as usual, and this one is tried again at its next poll.", reader.Mailbox.Name, result.Error);
             return 0;
         }
 

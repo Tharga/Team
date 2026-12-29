@@ -6,8 +6,8 @@ using Microsoft.Extensions.Options;
 namespace Tharga.Team.Email.Tests;
 
 /// <summary>
-/// A transient read failure is a warning and not an error, a rejected password is not retried at every poll, and every row names the mailbox
-/// (Tharga/Team#510).
+/// A transient read failure is a blip until it repeats, then a warning and then an error (Tharga/Team#696); a rejected password is not
+/// retried at every poll, and every row names the mailbox (Tharga/Team#510).
 /// </summary>
 public class MailReadHealthTests
 {
@@ -71,7 +71,7 @@ public class MailReadHealthTests
     // --- how loud a failure is ---
 
     [Fact]
-    public void ATransientFailure_IsAWarning_AndAnErrorOnlyAfterSeveralInARow()
+    public void ATransientFailure_IsQuietAtFirst_ThenAWarning_ThenAnError()
     {
         var (health, _) = Build();
 
@@ -79,8 +79,7 @@ public class MailReadHealthTests
             .Select(_ => health.Failed(Key, Credential, MailReadFailureKind.Transient).Level)
             .ToArray();
 
-        Assert.All(levels.Take(MailReadHealth.ErrorAfter - 1), x => Assert.Equal(LogLevel.Warning, x));
-        Assert.Equal(LogLevel.Error, levels[^1]);
+        Assert.Equal([LogLevel.Debug, LogLevel.Debug, LogLevel.Warning, LogLevel.Warning, LogLevel.Error], levels);
     }
 
     [Fact]
@@ -101,10 +100,10 @@ public class MailReadHealthTests
         var (health, _) = Build();
         for (var i = 0; i < 3; i++) health.Failed(Key, Credential, MailReadFailureKind.Transient);
 
-        Assert.True(health.Succeeded(Key, out var failures));
+        Assert.True(health.Succeeded(Key, out var failures, out _));
         Assert.Equal(3, failures);
         Assert.Equal(1, health.Failed(Key, Credential, MailReadFailureKind.Transient).Consecutive);
-        Assert.False(health.Succeeded("another mailbox", out _));
+        Assert.False(health.Succeeded("another mailbox", out _, out _));
     }
 
     [Fact]
@@ -209,20 +208,58 @@ public class MailReadHealthTests
     }
 
     [Fact]
-    public async Task AMailboxThatCannotBeReached_IsAWarning_NotAnError_AndItsRowNamesTheMailbox()
+    public async Task AMailboxThatCannotBeReachedSeveralTimes_IsAWarning_NotAnError_AndItsRowNamesTheMailbox()
     {
         var logger = new ScopedLogger();
         var health = new MailReadHealth();
 
-        var result = await new MailClient(Microsoft.Extensions.Options.Options.Create(Options()), logger, null, health).FetchAsync(new MailFetchPosition(7, 42), TestContext.Current.CancellationToken);
+        var options = Options();
+        for (var i = 1; i < MailReadHealth.WarnAfter; i++) health.Failed(MailReadHealth.KeyOf(options.Imap, "INBOX"), MailReadHealth.CredentialOf(options.Imap), MailReadFailureKind.Transient);
+
+        var result = await new MailClient(Microsoft.Extensions.Options.Options.Create(options), logger, null, health).FetchAsync(new MailFetchPosition(7, 42), TestContext.Current.CancellationToken);
 
         Assert.False(string.IsNullOrWhiteSpace(result.Error));
+        Assert.False(result.IsBlip);
         Assert.False(result.Deferred);
         var failure = Assert.Single(logger.Entries, x => x.Level >= LogLevel.Warning);
         Assert.Equal(LogLevel.Warning, failure.Level);
         Assert.Contains(failure.Scopes, x => x.TryGetValue("MailHost", out var host) && (string)host == "127.0.0.1");
         Assert.Contains(failure.Scopes, x => x.TryGetValue("MailUser", out var user) && (string)user == "support@example.com");
         Assert.Contains(failure.Scopes, x => x.TryGetValue("MailFolder", out var folder) && (string)folder == "INBOX");
+    }
+
+    [Theory]
+    [InlineData(1, LogLevel.Debug)]
+    [InlineData(MailReadHealth.WarnAfter - 1, LogLevel.Debug)]
+    [InlineData(MailReadHealth.WarnAfter, LogLevel.Information)]
+    [InlineData(MailReadHealth.ErrorAfter, LogLevel.Information)]
+    public async Task ARecovery_IsSaidAsLoudlyAsTheFailuresBeforeItWere(int failures, LogLevel recovery)
+    {
+        var (logger, health) = (new ScopedLogger(), new MailReadHealth());
+        var drops = failures;
+        await using var server = FakeMailServer.Mailbox([], beforeAnswering: (_, _) => drops > 0 ? throw new IOException("Dropped.") : Task.CompletedTask);
+        var options = new MailOptions { Timeout = TimeSpan.FromSeconds(5) };
+        server.Configure(options.Imap);
+        MailClient Client() => new(Microsoft.Extensions.Options.Options.Create(options), logger, null, health);
+
+        for (; drops > 0; drops--) Assert.Equal(failures - drops + 1 < MailReadHealth.WarnAfter, (await Client().FetchAsync(MailFetchPosition.Start, TestContext.Current.CancellationToken)).IsBlip);
+        var read = await Client().FetchAsync(MailFetchPosition.Start, TestContext.Current.CancellationToken);
+
+        Assert.Null(read.Error);
+        Assert.Equal(failures + 1, logger.Entries.Count);
+        Assert.Equal(recovery, logger.Entries[^1].Level);
+        Assert.Equal(recovery == LogLevel.Debug, logger.Entries.All(x => x.Level < LogLevel.Information));
+    }
+
+    [Fact]
+    public void ARecoveryFromAnError_IsSaid_AlsoWhenTheLastFailureWasABlip()
+    {
+        var (health, _) = Build();
+        health.Failed(Key, Credential, MailReadFailureKind.Other);
+        health.Failed(Key, Credential, MailReadFailureKind.Transient);
+
+        Assert.True(health.Succeeded(Key, out _, out var wasReported));
+        Assert.True(wasReported);
     }
 
     [Fact]

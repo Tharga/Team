@@ -137,6 +137,9 @@ public readonly record struct MailFetchResult(
     /// <summary>What kind of failure <see cref="Error"/> is; null when the mailbox was read or not tried.</summary>
     internal MailConnectionKind? FailureKind { get; init; }
 
+    /// <summary>Whether <see cref="Error"/> is a blip that the next read normally recovers from, which the client logged below a Warning.</summary>
+    internal bool IsBlip { get; init; }
+
     /// <summary>The mailbox was not tried, for the stated reason, and the position is unchanged.</summary>
     public static MailFetchResult NotTried(MailFetchPosition position, string error) => new(position, [], false, error) { Deferred = true };
 }

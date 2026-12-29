@@ -134,8 +134,8 @@ internal sealed class MailClient(IOptions<MailOptions> options, ILogger<MailClie
 
             await SayGoodbyeAsync(client, limit.Token);
 
-            if (_health.Succeeded(key, out var failedBefore))
-                logger?.LogInformation("The mailbox could be read again, after {Failures} failed reads in a row.", failedBefore);
+            if (_health.Succeeded(key, out var failedBefore, out var wasReported))
+                logger?.Log(wasReported ? LogLevel.Information : LogLevel.Debug, "The mailbox could be read again, after {Failures} failed reads in a row.", failedBefore);
 
             return new MailFetchResult(new MailFetchPosition(folder.UidValidity, highest), mails, rescanned);
         }
@@ -152,7 +152,7 @@ internal sealed class MailClient(IOptions<MailOptions> options, ILogger<MailClie
             }
 
             var outcome = _health.Failed(key, credential, kind);
-            var level = LevelOf(outcome);
+            var level = LevelOf(outcome, kind);
 
             switch (kind)
             {
@@ -170,7 +170,11 @@ internal sealed class MailClient(IOptions<MailOptions> options, ILogger<MailClie
                     break;
             }
 
-            return MailFetchResult.Failed(position, e.Message) with { FailureKind = MailConnectionFailure.KindOf(e) };
+            return MailFetchResult.Failed(position, e.Message) with
+            {
+                FailureKind = MailConnectionFailure.KindOf(e),
+                IsBlip = kind == MailReadFailureKind.Transient && outcome.Consecutive < MailReadHealth.WarnAfter
+            };
         }
     }
 
@@ -186,12 +190,14 @@ internal sealed class MailClient(IOptions<MailOptions> options, ILogger<MailClie
         return names;
     }
 
-    /// <summary>How loudly a failed read is logged: somebody else's mailbox warns when it starts to fail and now and then after that.</summary>
-    private LogLevel LevelOf(MailReadFailureOutcome outcome)
+    /// <summary>How loudly a failed read is logged: somebody else's mailbox warns when it has started to fail and now and then after that.</summary>
+    private LogLevel LevelOf(MailReadFailureOutcome outcome, MailReadFailureKind kind)
     {
         if (owned == null) return outcome.Level;
 
-        return outcome.Consecutive % MailReadHealth.ErrorEvery == 1 ? LogLevel.Warning : LogLevel.Debug;
+        var first = kind == MailReadFailureKind.Transient ? MailReadHealth.WarnAfter : 1;
+
+        return outcome.Consecutive >= first && (outcome.Consecutive - first) % MailReadHealth.ErrorEvery == 0 ? LogLevel.Warning : LogLevel.Debug;
     }
 
     private async Task<(List<InboundMail> Mails, uint Highest)> ReadNewerAsync(IMailFolder folder, uint from, bool includeRaw, CancellationToken cancellationToken)
@@ -433,7 +439,7 @@ internal sealed class MailClient(IOptions<MailOptions> options, ILogger<MailClie
         }
         catch (Exception e)
         {
-            logger?.LogWarning(e, "The mailbox could not be opened.");
+            logger?.LogDebug(e, "The mailbox could not be opened.");
             return new MailConnectionResult { Kind = MailConnectionFailure.KindOf(e), Error = e.Message, Folders = folders };
         }
     }
@@ -453,7 +459,7 @@ internal sealed class MailClient(IOptions<MailOptions> options, ILogger<MailClie
         }
         catch (Exception e)
         {
-            logger?.LogWarning(e, "The SMTP server could not be reached.");
+            logger?.LogDebug(e, "The SMTP server could not be reached.");
             return new MailConnectionResult { Kind = MailConnectionFailure.KindOf(e), Error = e.Message };
         }
     }
