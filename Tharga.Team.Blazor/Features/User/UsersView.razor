@@ -1,4 +1,5 @@
 ﻿@using Microsoft.Extensions.DependencyInjection
+@using Tharga.Blazor.Features.Tabs
 @using Tharga.Team
 @typeparam TMember where TMember : class, Tharga.Team.ITeamMember
 @inject IServiceProvider ServiceProvider
@@ -12,25 +13,23 @@
     [Authorize] the page that embeds this component.
 *@
 
-<RadzenTabs SelectedIndex="@_selectedTab" SelectedIndexChanged="@OnTabChangedAsync">
-    <Tabs>
-        <RadzenTabsItem Text="@_text[UsersViewText.UsersTab]">
+@if (_ready)
+{
+    <AddressTabs QueryParameter="@(_pageKeepsTab ? null : TabQueryParameter)" Selected="@_tab" SelectedChanged="@OpenAsync">
+        <AddressTab Name="@UsersViewTabs.UsersName" Text="@_text[UsersViewText.UsersTab]">
             <UsersListView TMember="TMember" ActionsTemplate="ActionsTemplate" ActionItems="ActionItems" ActionInvoked="ActionInvoked"
                            ShowAuditLogButton="ShowAuditLogButton" FocusUserKey="@_focusUserKey" TeamSelected="ShowTeamAsync" />
-        </RadzenTabsItem>
-        <RadzenTabsItem Text="@_text[UsersViewText.TeamsTab]">
+        </AddressTab>
+        <AddressTab Name="@UsersViewTabs.TeamsName" Text="@_text[UsersViewText.TeamsTab]">
             <TeamsListView TMember="TMember" TeamActionsTemplate="TeamActionsTemplate" MemberActionsTemplate="MemberActionsTemplate"
                            TeamActionItems="TeamActionItems" TeamActionInvoked="TeamActionInvoked"
                            ShowAuditLogButton="ShowAuditLogButton" FocusTeamKey="@_focusTeamKey" MemberSelected="ShowUserAsync" />
-        </RadzenTabsItem>
-        @if (_showDirectoryTab)
-        {
-            <RadzenTabsItem Text="@_text[UsersViewText.DirectoryOnlyTab]">
-                <DirectoryOnlyUsersView />
-            </RadzenTabsItem>
-        }
-    </Tabs>
-</RadzenTabs>
+        </AddressTab>
+        <AddressTab Name="@UsersViewTabs.DirectoryName" Text="@_text[UsersViewText.DirectoryOnlyTab]" Visible="@_showDirectoryTab">
+            <DirectoryOnlyUsersView />
+        </AddressTab>
+    </AddressTabs>
+}
 
 @code {
     /// <summary>
@@ -81,9 +80,12 @@
     /// </summary>
     [Parameter] public bool ShowAuditLogButton { get; set; }
 
+    /// <summary>The name of the query parameter that holds the open tab. Set another when the page uses <c>tab</c> itself, and leave it empty to leave the address alone, such as in a dialog. Not used when the page sets <see cref="SelectedTab"/> or listens to <see cref="SelectedTabChanged"/>. Default <c>tab</c>.</summary>
+    [Parameter] public string TabQueryParameter { get; set; } = "tab";
+
     /// <summary>
-    /// The open tab. Two-way bindable, so a host can open the view on a tab from a link and keep its own
-    /// address in step, for example a <c>?tab=teams</c> query parameter. Defaults to
+    /// The open tab, for a page that keeps it itself. Two-way bindable. Leave it out to have the view keep the tab in the
+    /// address, as <see cref="TabQueryParameter"/> says. Defaults to
     /// <see cref="UsersViewTab.Users"/>; <see cref="UsersViewTab.Directory"/> falls back to Users when that
     /// tab is not shown.
     /// </summary>
@@ -98,16 +100,16 @@
     /// <summary>A user to expand on the Users tab when the view opens, for a link to one user.</summary>
     [Parameter] public string FocusUserKey { get; set; }
 
-    private const int UsersTab = 0;
-    private const int TeamsTab = 1;
-    private UsersViewTab? _appliedTab;
+    private UsersViewTab _appliedTab;
     private string _appliedFocusTeamKey;
     private string _appliedFocusUserKey;
 
     // Resolved once in OnInitializedAsync; read synchronously in markup. See TextSet.
     private TextSet _text = TextSet.Empty;
     private bool _showDirectoryTab;
-    private int _selectedTab;
+    private bool _ready;
+    private bool _pageKeepsTab;
+    private string _tab;
     private string _focusUserKey;
     private string _focusTeamKey;
 
@@ -118,22 +120,29 @@
     private Task ShowTeamAsync(string teamKey)
     {
         _focusTeamKey = teamKey;
-        return OnTabChangedAsync(TeamsTab);
+        return OpenAsync(UsersViewTabs.TeamsName);
     }
 
     /// <summary>Follows a member link from a team's member list, in the opposite direction.</summary>
     private Task ShowUserAsync(string userKey)
     {
         _focusUserKey = userKey;
-        return OnTabChangedAsync(UsersTab);
+        return OpenAsync(UsersViewTabs.UsersName);
     }
 
-    private async Task OnTabChangedAsync(int index)
+    private async Task OpenAsync(string name)
     {
-        _selectedTab = index;
-        var tab = UsersViewTabs.FromIndex(index, _showDirectoryTab);
-        _appliedTab = tab;
-        await SelectedTabChanged.InvokeAsync(tab);
+        _tab = name;
+        await SelectedTabChanged.InvokeAsync(UsersViewTabs.FromName(name));
+    }
+
+    /// <inheritdoc />
+    public override Task SetParametersAsync(ParameterView parameters)
+    {
+        _pageKeepsTab |= parameters.TryGetValue<UsersViewTab>(nameof(SelectedTab), out _)
+            || parameters.TryGetValue<EventCallback<UsersViewTab>>(nameof(SelectedTabChanged), out _);
+
+        return base.SetParametersAsync(parameters);
     }
 
     // Applies the host's parameters only when they change, so a host that does not bind SelectedTab
@@ -143,7 +152,7 @@
         if (_appliedTab != SelectedTab)
         {
             _appliedTab = SelectedTab;
-            _selectedTab = UsersViewTabs.ToIndex(SelectedTab, _showDirectoryTab);
+            _tab = UsersViewTabs.ToName(SelectedTab, _showDirectoryTab);
         }
 
         if (!string.Equals(_appliedFocusTeamKey, FocusTeamKey, StringComparison.Ordinal))
@@ -172,7 +181,8 @@
         _text = await TextProvider.ResolveAsync(UsersViewText.All);
 
         // The Directory tab's presence is only known now, so map the requested tab again.
-        _selectedTab = UsersViewTabs.ToIndex(SelectedTab, _showDirectoryTab);
+        if (_pageKeepsTab) _tab = UsersViewTabs.ToName(SelectedTab, _showDirectoryTab);
+        _ready = true;
 
         await base.OnInitializedAsync();
     }

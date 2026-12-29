@@ -1294,7 +1294,7 @@ public class MyTeamService : TeamServiceRepositoryBase<TeamEntity, TeamMember>
 | `<ApiView />` | Calling the application from code, in tabs: the team's API keys, the REST API and the MCP server. See [the example page](ui-guidelines.md#example-the-api-page) |
 | `<ApiRestView />` | How a REST call is authenticated, a command to copy, and links to Swagger and the OpenAPI document. On its own, or in `<ApiView />` |
 | `<ApiMcpView />` | How an AI agent reaches the selected team over MCP: a prompt, the configuration, and the tools the server offers. On its own, or in `<ApiView />` |
-| `<AuditLogView />` | Audit log viewer (requires Step 8). `PinnedFilter` scopes it and hides the pinned controls; `InitialFilter` sets opening values the reader can change, including `ExcludedScopes` for hiding access-trace noise behind a **Show hidden** toggle |
+| `<AuditLogView />` | Audit log viewer (requires Step 8). `PinnedFilter` scopes it and hides the pinned controls; `InitialFilter` sets opening values the reader can change, including `ExcludedScopes` for hiding access-trace noise behind a **Show hidden** toggle. The open tab is in the address (`?tab=usage`); set `TabQueryParameter=""` in a dialog |
 | `Roles.TeamMember` | Role claim added to authenticated team members |
 | `Roles.Developer` | Role for developer-only UI sections |
 

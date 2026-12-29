@@ -126,7 +126,7 @@ env:
   # 4.26: reading a team no longer includes the codes of its invitations. Invitation.InviteKey is null in what ITeamManagementService,
   # ITeamDirectoryService and ITeamOversightService return, unless the caller may share that invitation: 'member:manage' in the selected
   # team and, below Administrator, holding everything it gives. A host page that makes invitation links needs that grant, and checks for null.
-  MAJOR_MINOR: '4.27'
+  MAJOR_MINOR: '4.28'
 
 permissions:
   contents: write

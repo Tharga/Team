@@ -13,20 +13,24 @@ public enum UsersViewTab
     Directory
 }
 
-/// <summary>Maps <see cref="UsersViewTab"/> to the tab index, given whether the Directory tab is shown.</summary>
+/// <summary>Maps <see cref="UsersViewTab"/> to what the tab is called in the address, given whether the Directory tab is shown.</summary>
 internal static class UsersViewTabs
 {
-    internal static int ToIndex(UsersViewTab tab, bool showDirectoryTab) => tab switch
+    internal const string UsersName = "users";
+    internal const string TeamsName = "teams";
+    internal const string DirectoryName = "directory";
+
+    internal static string ToName(UsersViewTab tab, bool showDirectoryTab) => tab switch
     {
-        UsersViewTab.Teams => 1,
-        UsersViewTab.Directory when showDirectoryTab => 2,
-        _ => 0
+        UsersViewTab.Teams => TeamsName,
+        UsersViewTab.Directory when showDirectoryTab => DirectoryName,
+        _ => UsersName
     };
 
-    internal static UsersViewTab FromIndex(int index, bool showDirectoryTab) => index switch
+    internal static UsersViewTab FromName(string name) => name switch
     {
-        1 => UsersViewTab.Teams,
-        2 when showDirectoryTab => UsersViewTab.Directory,
+        TeamsName => UsersViewTab.Teams,
+        DirectoryName => UsersViewTab.Directory,
         _ => UsersViewTab.Users
     };
 }

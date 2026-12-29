@@ -2,6 +2,7 @@
 @using Tharga.Team.Blazor.Framework
 @using Tharga.Team.Blazor.Features.Team
 @using Tharga.Blazor
+@using Tharga.Blazor.Features.Tabs
 @implements IDisposable
 @implements ISupportCasesTabHost
 @inject ISupportCaseService SupportCases
@@ -24,97 +25,102 @@ else if (_teamKey == null)
 else
 {
     <CascadingValue Value="@((ISupportCasesTabHost)this)" IsFixed="true">
-    <RadzenTabs SelectedIndex="_tab" SelectedIndexChanged="OnTabSelectedAsync" RenderMode="TabRenderMode.Client">
-        <Tabs>
-            <RadzenTabsItem Text="@_text[SupportCasesViewText.CasesTab]" data-tab="cases">
-                <RadzenStack Orientation="Orientation.Vertical" Gap="0.75rem">
-                    <SupportCaseFilter @ref="_filter" StorageKey="@StorageKey" Changed="StateHasChanged" />
+    @* Before the row, so that the host's tabs are known when it is drawn. *@
+    @ExtraTabs
+    <AddressTabs QueryParameter="@(_pageKeepsTab ? null : TabQueryParameter)" Default="@_start" Selected="@_tab" SelectedChanged="OnTabSelectedAsync" RenderMode="@TabRenderMode.Client">
+        <AddressTab Name="@CasesTab" Text="@_text[SupportCasesViewText.CasesTab]">
+            <RadzenStack Orientation="Orientation.Vertical" Gap="0.75rem">
+                <SupportCaseFilter @ref="_filter" StorageKey="@StorageKey" Changed="StateHasChanged" />
 
-                    @if (_cases.Length == 0)
+                @if (_cases.Length == 0)
+                {
+                    <RadzenText TextStyle="TextStyle.Body2">@_text[SupportCasesViewText.NothingYet]</RadzenText>
+                }
+                else if (!Shown().Any())
+                {
+                    <RadzenText TextStyle="TextStyle.Body2">@_text[SupportCasesViewText.NoneMatch]</RadzenText>
+                }
+                else
+                {
+                    foreach (var item in Shown())
                     {
-                        <RadzenText TextStyle="TextStyle.Body2">@_text[SupportCasesViewText.NothingYet]</RadzenText>
+                        <div @key="item.Id" data-case="@item.Id">
+                            <ExpandableCard Text="@CaseTitle(item)" Icon="@KindIcon(item)" AllowSaveState="false" Selected="@(item.Id == _opened)">
+                                <TopMenu>
+                                    <RadzenBadge Text="@StatusText(item)" BadgeStyle="@StatusStyle(item)" data-status="@item.Id" />
+                                    @if (UnreadIn(item.Id) is > 0 and var unread)
+                                    {
+                                        <RadzenBadge Text="@unread.ToString()" BadgeStyle="BadgeStyle.Danger" data-unread="@item.Id" />
+                                    }
+                                    <RadzenText TextStyle="TextStyle.Caption" class="rz-m-0" Style="color: var(--rz-text-secondary-color);">
+                                        @Time(item.LastMessageAt ?? item.CreatedAt)
+                                    </RadzenText>
+                                </TopMenu>
+                                <ChildContent>
+                                    <SupportCaseConversation Case="item" Unread="@UnreadIn(item.Id)" Thinking="@(_thinking == item.Id)" AssistantProgress="@(_thinking == item.Id ? _progress : null)" Declined="@(_declined == item.Id)"
+                                                             TimeTemplate="TimeTemplate" Changed="OnChangedAsync" Read="OnRead" Written="RunAssistantAsync" NoAnswerAfter="NoAnswerAfter" />
+                                </ChildContent>
+                            </ExpandableCard>
+                        </div>
                     }
-                    else if (!Shown().Any())
+                }
+            </RadzenStack>
+        </AddressTab>
+
+        <AddressTab Name="@NewCaseTab" Text="@_text[SupportCasesViewText.NewCase]">
+            <RadzenStack Orientation="Orientation.Vertical" Gap="0.75rem">
+                <RadzenStack Orientation="Orientation.Horizontal" Gap="0.75rem" AlignItems="AlignItems.Center" Wrap="FlexWrap.Wrap">
+                    @if (_offered.Length > 1)
                     {
-                        <RadzenText TextStyle="TextStyle.Body2">@_text[SupportCasesViewText.NoneMatch]</RadzenText>
+                        <RadzenSelectBar @bind-Value="_answeredBy" TValue="SupportAssistance" Size="ButtonSize.Small" aria-label="@_text[SupportCasesViewText.NewCase]">
+                            <Items>
+                                <RadzenSelectBarItem Text="@_text[SupportCasesViewText.AnsweredByAssistant]" Icon="smart_toy" Value="SupportAssistance.Assistant" />
+                                <RadzenSelectBarItem Text="@_text[SupportCasesViewText.AnsweredByHuman]" Icon="support_agent" Value="SupportAssistance.None" />
+                            </Items>
+                        </RadzenSelectBar>
                     }
                     else
                     {
-                        foreach (var item in Shown())
-                        {
-                            <div @key="item.Id" data-case="@item.Id">
-                                <ExpandableCard Text="@CaseTitle(item)" Icon="@KindIcon(item)" AllowSaveState="false" Selected="@(item.Id == _opened)">
-                                    <TopMenu>
-                                        <RadzenBadge Text="@StatusText(item)" BadgeStyle="@StatusStyle(item)" data-status="@item.Id" />
-                                        @if (UnreadIn(item.Id) is > 0 and var unread)
-                                        {
-                                            <RadzenBadge Text="@unread.ToString()" BadgeStyle="BadgeStyle.Danger" data-unread="@item.Id" />
-                                        }
-                                        <RadzenText TextStyle="TextStyle.Caption" class="rz-m-0" Style="color: var(--rz-text-secondary-color);">
-                                            @Time(item.LastMessageAt ?? item.CreatedAt)
-                                        </RadzenText>
-                                    </TopMenu>
-                                    <ChildContent>
-                                        <SupportCaseConversation Case="item" Unread="@UnreadIn(item.Id)" Thinking="@(_thinking == item.Id)" AssistantProgress="@(_thinking == item.Id ? _progress : null)" Declined="@(_declined == item.Id)"
-                                                                 TimeTemplate="TimeTemplate" Changed="OnChangedAsync" Read="OnRead" Written="RunAssistantAsync" NoAnswerAfter="NoAnswerAfter" />
-                                    </ChildContent>
-                                </ExpandableCard>
-                            </div>
-                        }
+                        <RadzenText TextStyle="TextStyle.Subtitle1" class="rz-m-0">@KindText(_answeredBy)</RadzenText>
                     }
-                </RadzenStack>
-            </RadzenTabsItem>
 
-            <RadzenTabsItem Text="@_text[SupportCasesViewText.NewCase]" data-tab="new">
-                <RadzenStack Orientation="Orientation.Vertical" Gap="0.75rem">
-                    <RadzenStack Orientation="Orientation.Horizontal" Gap="0.75rem" AlignItems="AlignItems.Center" Wrap="FlexWrap.Wrap">
-                        @if (_offered.Length > 1)
-                        {
-                            <RadzenSelectBar @bind-Value="_answeredBy" TValue="SupportAssistance" Size="ButtonSize.Small" aria-label="@_text[SupportCasesViewText.NewCase]">
-                                <Items>
-                                    <RadzenSelectBarItem Text="@_text[SupportCasesViewText.AnsweredByAssistant]" Icon="smart_toy" Value="SupportAssistance.Assistant" />
-                                    <RadzenSelectBarItem Text="@_text[SupportCasesViewText.AnsweredByHuman]" Icon="support_agent" Value="SupportAssistance.None" />
-                                </Items>
-                            </RadzenSelectBar>
-                        }
-                        else
-                        {
-                            <RadzenText TextStyle="TextStyle.Subtitle1" class="rz-m-0">@KindText(_answeredBy)</RadzenText>
-                        }
-
-                        @* Unknown renders nothing: saying "offline" when Slack would not tell us discourages asking for help that is there. *@
-                        @if (_answeredBy == SupportAssistance.None && _presence == SupportPresenceState.Online)
-                        {
-                            <RadzenBadge Text="@_text[SupportCasesViewText.SupportOnline]" BadgeStyle="BadgeStyle.Success" />
-                        }
-                        else if (_answeredBy == SupportAssistance.None && _presence == SupportPresenceState.Away)
-                        {
-                            <RadzenBadge Text="@_text[SupportCasesViewText.SupportAway]" BadgeStyle="BadgeStyle.Light" />
-                        }
-                    </RadzenStack>
-
-                    @if (ShowSubject)
+                    @* Unknown renders nothing: saying "offline" when Slack would not tell us discourages asking for help that is there. *@
+                    @if (_answeredBy == SupportAssistance.None && _presence == SupportPresenceState.Online)
                     {
-                        <RadzenTextBox @bind-Value="_subject" Placeholder="@_text[SupportCasesViewText.SubjectLabel]"
-                                       Style="width: 100%;" aria-label="@_text[SupportCasesViewText.SubjectLabel]" />
+                        <RadzenBadge Text="@_text[SupportCasesViewText.SupportOnline]" BadgeStyle="BadgeStyle.Success" />
                     }
-
-                    @* oninput as well as the binding: Radzen binds on change, so Send would stay disabled until the box lost focus. *@
-                    <RadzenTextArea Value="@_body" ValueChanged="@(v => _body = v)"
-                                    @oninput="@(e => _body = e.Value?.ToString())"
-                                    Placeholder="@_text[SupportCasesViewText.MessageLabel]" Rows="4"
-                                    Style="width: 100%;" aria-label="@_text[SupportCasesViewText.MessageLabel]" />
-
-                    <div>
-                        <RadzenButton Text="@_text[SupportCasesViewText.Send]" Icon="send" Click="RaiseAsync"
-                                      Disabled="@(string.IsNullOrWhiteSpace(_body) || _busy)" />
-                    </div>
+                    else if (_answeredBy == SupportAssistance.None && _presence == SupportPresenceState.Away)
+                    {
+                        <RadzenBadge Text="@_text[SupportCasesViewText.SupportAway]" BadgeStyle="BadgeStyle.Light" />
+                    }
                 </RadzenStack>
-            </RadzenTabsItem>
 
-            @ExtraTabs
-        </Tabs>
-    </RadzenTabs>
+                @if (ShowSubject)
+                {
+                    <RadzenTextBox @bind-Value="_subject" Placeholder="@_text[SupportCasesViewText.SubjectLabel]"
+                                   Style="width: 100%;" aria-label="@_text[SupportCasesViewText.SubjectLabel]" />
+                }
+
+                @* oninput as well as the binding: Radzen binds on change, so Send would stay disabled until the box lost focus. *@
+                <RadzenTextArea Value="@_body" ValueChanged="@(v => _body = v)"
+                                @oninput="@(e => _body = e.Value?.ToString())"
+                                Placeholder="@_text[SupportCasesViewText.MessageLabel]" Rows="4"
+                                Style="width: 100%;" aria-label="@_text[SupportCasesViewText.MessageLabel]" />
+
+                <div>
+                    <RadzenButton Text="@_text[SupportCasesViewText.Send]" Icon="send" Click="RaiseAsync"
+                                  Disabled="@(string.IsNullOrWhiteSpace(_body) || _busy)" />
+                </div>
+            </RadzenStack>
+        </AddressTab>
+
+        @foreach (var extra in _extra)
+        {
+            <AddressTab @key="extra" Name="@extra.Name" Text="@extra.Text">
+                @extra.ChildContent
+            </AddressTab>
+        }
+    </AddressTabs>
     </CascadingValue>
 }
 
@@ -145,8 +151,12 @@ else
     /// <summary>How a time is shown; the host's own date setting. Defaults to the local short date and time.</summary>
     [Parameter] public RenderFragment<DateTime> TimeTemplate { get; set; }
 
+    /// <summary>The name of the query parameter that holds the open tab. Set another when the page uses <c>tab</c> itself, and leave it empty to leave the address alone, such as in a dialog. Not used when the page sets <see cref="Tab"/> or listens to <see cref="TabChanged"/>. Default <c>tab</c>.</summary>
+    [Parameter] public string TabQueryParameter { get; set; } = "tab";
+
     /// <summary>
-    /// The tab to show by name — <see cref="CasesTab"/>, <see cref="NewCaseTab"/> or one the host added through <see cref="ExtraTabs"/> — so a host can link straight to one.
+    /// The tab to show, for a page that keeps it itself: <see cref="CasesTab"/>, <see cref="NewCaseTab"/> or the name of one the host added through <see cref="ExtraTabs"/>.
+    /// Leave it out to have the view keep the tab in the address, as <see cref="TabQueryParameter"/> says.
     /// Null or unknown picks for the reader: the cases, or where help is asked for when there are none yet.
     /// </summary>
     [Parameter] public string Tab { get; set; }
@@ -162,7 +172,7 @@ else
     /// </remarks>
     [Parameter] public RenderFragment ExtraTabs { get; set; }
 
-    /// <summary>Raised with the tab's name whenever the shown tab changes, so a host can keep its address in step.</summary>
+    /// <summary>Raised with the tab's name whenever the shown tab changes, for a page that keeps the tab itself.</summary>
     [Parameter] public EventCallback<string> TabChanged { get; set; }
 
     /// <summary>The name of the tab listing every conversation.</summary>
@@ -186,12 +196,7 @@ else
     /// </remarks>
     [Inject] private IServiceProvider Services { get; set; }
 
-    private const int CasesIndex = 0;
-    private const int NewCaseIndex = 1;
-    private const int FirstExtraIndex = 2;
-
-    private readonly List<string> _extra = [];
-    private string _wantedExtra;
+    private readonly List<SupportCasesExtraTab> _extra = [];
 
     private SupportPresenceState _presence = SupportPresenceState.Unknown;
     private SupportAssistance[] _offered = [SupportAssistance.None];
@@ -199,7 +204,9 @@ else
     private TextSet _text = TextSet.Empty;
     private bool _ready;
     private bool _busy;
-    private int _tab = CasesIndex;
+    private bool _pageKeepsTab;
+    private string _start = CasesTab;
+    private string _tab;
     private string _appliedTab;
 
     private string _teamKey;
@@ -236,7 +243,8 @@ else
         if (!string.IsNullOrWhiteSpace(CaseId) && _cases.Any(x => x.Id == CaseId)) _opened = CaseId;
 
         // A first visit has nothing to follow yet, so it starts where help is asked for.
-        if (_teamKey != null && _cases.Length == 0) _tab = NewCaseIndex;
+        if (_teamKey != null && _cases.Length == 0) _start = NewCaseTab;
+        if (_pageKeepsTab) _tab = _start;
         ApplyTab();
 
         // After _ready: presence is advisory and must never delay the form being usable.
@@ -260,6 +268,15 @@ else
         }
     }
 
+    /// <inheritdoc />
+    public override Task SetParametersAsync(ParameterView parameters)
+    {
+        _pageKeepsTab |= parameters.TryGetValue<string>(nameof(Tab), out _)
+            || parameters.TryGetValue<EventCallback<string>>(nameof(TabChanged), out _);
+
+        return base.SetParametersAsync(parameters);
+    }
+
     protected override void OnParametersSet()
     {
         if (_ready) ApplyTab();
@@ -271,59 +288,38 @@ else
         if (Tab == _appliedTab) return;
 
         _appliedTab = Tab;
-        _wantedExtra = null;
-
-        if (IndexOf(Tab) is { } index) _tab = index;
-        else if (!string.IsNullOrWhiteSpace(Tab)) _wantedExtra = Tab;
+        if (!string.IsNullOrWhiteSpace(Tab)) _tab = Tab;
     }
 
-    private int? IndexOf(string tab)
-    {
-        if (tab == CasesTab) return CasesIndex;
-        if (tab == NewCaseTab) return NewCaseIndex;
+    private bool IsThere(string tab) => new[] { CasesTab, NewCaseTab }.Concat(_extra.Select(x => x.Name)).Contains(tab, StringComparer.OrdinalIgnoreCase);
 
-        var extra = tab == null ? -1 : _extra.IndexOf(tab);
-        return extra < 0 ? null : FirstExtraIndex + extra;
+    void ISupportCasesTabHost.Add(SupportCasesExtraTab tab)
+    {
+        if (IsThere(tab.Name))
+            throw new InvalidOperationException($"A {nameof(SupportCasesExtraTab)} named '{tab.Name}' clashes with a tab that is already there; give it a name of its own.");
+
+        _extra.Add(tab);
+        Refresh();
     }
 
-    private string NameOf(int index)
+    void ISupportCasesTabHost.Remove(SupportCasesExtraTab tab)
     {
-        if (index == NewCaseIndex) return NewCaseTab;
-
-        var extra = index - FirstExtraIndex;
-        return extra >= 0 && extra < _extra.Count ? _extra[extra] : CasesTab;
+        _extra.Remove(tab);
+        Refresh();
     }
 
-    /// <remarks>
-    /// The host's tabs register as they are drawn, which is after the first render has begun, so a <see cref="Tab"/> naming one is
-    /// remembered and applied the moment that tab turns up. A name that never turns up changes nothing.
-    /// </remarks>
-    void ISupportCasesTabHost.Add(string name)
+    void ISupportCasesTabHost.Refresh() => Refresh();
+
+    private void Refresh() => _ = InvokeAsync(StateHasChanged);
+
+    /// <remarks>A tab that only stands in for one that is not there, such as a <see cref="Tab"/> with an unknown name, is not a change to report.</remarks>
+    private Task OnTabSelectedAsync(string name)
+        => name == _start && _tab != null && !IsThere(_tab) ? Task.CompletedTask : OpenAsync(name);
+
+    private async Task OpenAsync(string name)
     {
-        if (name is CasesTab or NewCaseTab || _extra.Contains(name))
-            throw new InvalidOperationException($"A {nameof(SupportCasesExtraTab)} named '{name}' clashes with a tab that is already there; give it a name of its own.");
-
-        _extra.Add(name);
-
-        if (name != _wantedExtra) return;
-
-        _tab = FirstExtraIndex + _extra.Count - 1;
-        _wantedExtra = null;
-        _ = InvokeAsync(StateHasChanged);
-    }
-
-    void ISupportCasesTabHost.Remove(string name)
-    {
-        _extra.Remove(name);
-
-        if (_tab >= FirstExtraIndex + _extra.Count) _tab = CasesIndex;
-    }
-
-    private async Task OnTabSelectedAsync(int index)
-    {
-        _tab = index;
-        _appliedTab = NameOf(index);
-        await TabChanged.InvokeAsync(_appliedTab);
+        _tab = name;
+        await TabChanged.InvokeAsync(name);
     }
 
     public void Dispose() => Notifier.CaseUpdated -= OnCaseUpdated;
@@ -387,7 +383,7 @@ else
 
             await ReloadAsync();
             _opened = raised.Id;
-            await OnTabSelectedAsync(CasesIndex);
+            await OpenAsync(CasesTab);
             StateHasChanged();
 
             // After the case is on screen: raising stays fast, and the answer lands when the model is done.

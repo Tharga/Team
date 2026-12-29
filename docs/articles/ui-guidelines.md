@@ -96,6 +96,14 @@ Keep the selected tab in the query, such as `/api?tab=mcp`. A tab can then be li
 Show the row once you know which tabs the user may see. Otherwise the second tab is open for a moment before the first
 one appears.
 
+**The components with tabs of their own do this already**: `UsersView`, `AuditLogView`, `SupportCasesView`,
+`SupportAssistantAdminView` and `ApiView`. The first four have a parameter for where that does not fit:
+
+| Where | Set |
+|---|---|
+| On a page that uses `?tab=` for something else | `TabQueryParameter="view"`, or another name |
+| In a dialog, which must leave the address of the page behind it alone | `TabQueryParameter=""` |
+
 Tharga.Blazor comes with Tharga.Team.Blazor. Keep `Name` when the text changes or is translated, since links hold it.
 
 ## Old addresses redirect

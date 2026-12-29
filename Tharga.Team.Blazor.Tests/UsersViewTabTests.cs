@@ -11,25 +11,24 @@ namespace Tharga.Team.Blazor.Tests;
 public class UsersViewTabTests
 {
     [Theory]
-    [InlineData(UsersViewTab.Users, true, 0)]
-    [InlineData(UsersViewTab.Teams, true, 1)]
-    [InlineData(UsersViewTab.Directory, true, 2)]
-    [InlineData(UsersViewTab.Teams, false, 1)]
-    [InlineData(UsersViewTab.Directory, false, 0)] // no Directory tab: fall back to Users, never a missing index
-    public void ToIndex_MapsTheTab(UsersViewTab tab, bool showDirectoryTab, int expected)
+    [InlineData(UsersViewTab.Users, true, "users")]
+    [InlineData(UsersViewTab.Teams, true, "teams")]
+    [InlineData(UsersViewTab.Directory, true, "directory")]
+    [InlineData(UsersViewTab.Teams, false, "teams")]
+    [InlineData(UsersViewTab.Directory, false, "users")] // no Directory tab: fall back to Users
+    public void ToName_MapsTheTab(UsersViewTab tab, bool showDirectoryTab, string expected)
     {
-        Assert.Equal(expected, UsersViewTabs.ToIndex(tab, showDirectoryTab));
+        Assert.Equal(expected, UsersViewTabs.ToName(tab, showDirectoryTab));
     }
 
     [Theory]
-    [InlineData(0, true, UsersViewTab.Users)]
-    [InlineData(1, true, UsersViewTab.Teams)]
-    [InlineData(2, true, UsersViewTab.Directory)]
-    [InlineData(2, false, UsersViewTab.Users)]
-    [InlineData(-1, true, UsersViewTab.Users)]
-    public void FromIndex_MapsTheIndex(int index, bool showDirectoryTab, UsersViewTab expected)
+    [InlineData("users", UsersViewTab.Users)]
+    [InlineData("teams", UsersViewTab.Teams)]
+    [InlineData("directory", UsersViewTab.Directory)]
+    [InlineData(null, UsersViewTab.Users)]
+    public void FromName_MapsTheName(string name, UsersViewTab expected)
     {
-        Assert.Equal(expected, UsersViewTabs.FromIndex(index, showDirectoryTab));
+        Assert.Equal(expected, UsersViewTabs.FromName(name));
     }
 
     [Theory]

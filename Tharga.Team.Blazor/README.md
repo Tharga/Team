@@ -253,30 +253,27 @@ badges for empty and ownerless teams. Both tabs show the record key with a copy 
 row and cross-link between a user and their teams. `<UsersView ShowAuditLogButton="true" />` adds an
 opt-in per-row audit log, pinned to that team or user.
 
-To link straight to a tab, or to one team or user, bind `SelectedTab` (`Users`, `Teams`, `Directory`) and
-set `FocusTeamKey` / `FocusUserKey`. The view stays out of routing, so the host maps them to its own
-address:
+The view keeps its open tab in the address: `/admin/users?tab=teams` opens the Teams tab, and `?tab=directory` the
+directory tab. Following a team or member link inside the view changes the address too. To link to one team or user, set
+`FocusTeamKey` / `FocusUserKey`:
 
 ```razor
 @page "/admin/users"
-@inject NavigationManager Navigation
 
-<UsersView TMember="TeamMember" SelectedTab="@CurrentTab" SelectedTabChanged="@OnTabChanged" FocusTeamKey="@Team" />
+<UsersView TMember="TeamMember" FocusTeamKey="@Team" />
 
 @code {
-    [SupplyParameterFromQuery(Name = "tab")] public string Tab { get; set; }
     [SupplyParameterFromQuery(Name = "team")] public string Team { get; set; }
-
-    private UsersViewTab CurrentTab => Enum.TryParse<UsersViewTab>(Tab, true, out var t) ? t : UsersViewTab.Users;
-
-    private void OnTabChanged(UsersViewTab tab) =>
-        Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("tab", tab == UsersViewTab.Users ? null : tab.ToString().ToLowerInvariant()), replace: true);
 }
 ```
 
-`/admin/users?tab=teams&team=<key>` then opens the Teams tab with that team expanded. Asking for
-`Directory` when that tab is not shown opens Users. Following a team or member link inside the view
-raises `SelectedTabChanged` too, so the address stays in step.
+`/admin/users?tab=teams&team=<key>` then opens the Teams tab with that team expanded. Asking for the directory tab when
+it is not shown opens Users.
+
+`TabQueryParameter` gives the query parameter another name, for a page that uses `tab` itself, and empty leaves the
+address alone. A page that keeps the tab itself binds `SelectedTab` (`Users`, `Teams`, `Directory`); the view then leaves
+the address to the page. `AuditLogView` (`log`, `usage`, `performance`), `SupportCasesView` and
+`SupportAssistantAdminView` have the same `TabQueryParameter`.
 
 With an `IUserIdentityDirectory` registered (the Entra directory registers one), the Users tab also shows
 a **Sign-in** column: how each user signs in, as chips, read for the visible page in one directory call (again when

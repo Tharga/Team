@@ -513,7 +513,7 @@
         };
 
         await DialogService.OpenAsync(_text.Format(ApiKeyViewText.AuditLogTitle, context.Name), _ =>
-            @<Tharga.Team.Blazor.Features.Audit.AuditLogView PinnedFilter="@pinned" />,
+            @<Tharga.Team.Blazor.Features.Audit.AuditLogView PinnedFilter="@pinned" TabQueryParameter="" />,
             new DialogOptions { Width = "90vw", Height = "85vh", Resizable = true, Draggable = true });
     }
 }
