@@ -32,10 +32,11 @@ Everything above goes through one transport, `IMailClient`, which never throws: 
   password.
 - **A failed read is logged by what it is** (Tharga/Team#510), and every row from a read carries the mailbox in its log scope:
   `MailHost`, `MailUser` (the mailbox's own sign-in, which tells two mailboxes on one host apart) and `MailFolder`. A **timeout or
-  a dropped connection** is a Warning, and an Error only after five in a row and then every thirty, so a blip is not an alert but
-  an outage still is. A **rejected sign-in** is an Error each time it is tried, but is not tried at every poll: the wait doubles
+  a dropped connection** is Debug the first two times in a row, since the next poll normally recovers. The third in a row is a
+  Warning and the fifth an Error, and then every thirtieth after it, so a blip is not an alert but an outage still is. A **rejected sign-in** is an Error each time it is tried, but is not tried at every poll: the wait doubles
   from a minute up to an hour, and a changed password is tried at once. A read the host asked to stop is not logged at all, and a
-  mailbox that reads again after failing says so once. The wait is kept per mailbox for the process, so it holds across the
+  mailbox that reads again after failing says so once: at Information when a failure was logged as a Warning or an Error, otherwise
+  at Debug. The wait is kept per mailbox for the process, so it holds across the
   poll-by-poll clients; `MailFetchResult.Deferred` is true for a poll that was skipped, which a poller can leave quiet.
 - **`MailOptions`** gained `FirstReadSince`, where a mailbox with no read position starts, and the file limits
   `MaxAttachmentBytes` (25 MB), `MaxAttachmentTotalBytes` (50 MB) and `MaxAttachmentCount` (20).
@@ -206,7 +207,8 @@ Setting one up:
 `ITeamMailboxHealth.CheckAsync` connects to the catch-all mailbox and opens its folder read-only, and returns a
 `MailboxHealth` (`IsConfigured`, `IsReachable`, `Error`) without throwing. Put it on your health endpoint: the
 poller only logs a failed read, so a wrong password otherwise shows as mail that never arrives. It covers the catch-all
-alone; for a team's own mailbox, ask for [its status](#its-status).
+alone; for a team's own mailbox, ask for [its status](#its-status). A failed check is logged at Debug only, since the result
+already says what is wrong.
 
 ### A team's own mail server
 
@@ -345,7 +347,8 @@ It needs an `IInboundMailContentStore` of yours, as the catch-all does, and an `
 - **After a refused sign-in** the mailbox is tried again after a minute, then after longer and longer, up to an hour. A changed
   password is tried at the next poll.
 - **A mail over 100 MB is not taken.** It stays in the mailbox, and the log says so.
-- **A team's failing mailbox is logged as a warning**, never as an error, since it is the team's to fix.
+- **A team's failing mailbox is logged as a warning**, never as an error, since it is the team's to fix. A timeout or a dropped
+  connection warns from the third in a row.
 
 #### Its status
 

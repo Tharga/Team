@@ -53,7 +53,7 @@ public class MailClientLoggingTests
     }
 
     [Fact]
-    public async Task AnSmtpServerThatCannotBeReached_IsReportedByTheCheck_WithoutNamingThePassword()
+    public async Task AnSmtpServerThatCannotBeReached_IsReportedByTheCheck_NotAsAWarning_WithoutNamingThePassword()
     {
         const string password = "app-password-123";
         var options = new MailOptions { Timeout = TimeSpan.FromMilliseconds(500) };
@@ -69,8 +69,25 @@ public class MailClientLoggingTests
         Assert.False(string.IsNullOrWhiteSpace(error));
         Assert.DoesNotContain(password, error);
         var entry = Assert.Single(logger.Entries);
-        Assert.Equal(LogLevel.Warning, entry.Level);
+        Assert.Equal(LogLevel.Debug, entry.Level);
         Assert.DoesNotContain(password, entry.Message);
+    }
+
+    [Fact]
+    public async Task AMailboxThatCannotBeOpened_IsReportedByTheCheck_NotAsAWarning()
+    {
+        var options = new MailOptions { Timeout = TimeSpan.FromMilliseconds(500) };
+        options.Imap.Host = "127.0.0.1";
+        options.Imap.Port = 1;
+        options.Imap.UseSsl = false;
+        options.Imap.UserName = "support@example.com";
+        options.Imap.Password = "pw";
+        var logger = new CapturingLogger();
+
+        var error = await new MailClient(Options.Create(options), logger).CheckReadAsync(TestContext.Current.CancellationToken);
+
+        Assert.False(string.IsNullOrWhiteSpace(error));
+        Assert.Equal(LogLevel.Debug, Assert.Single(logger.Entries).Level);
     }
 
     [Fact]

@@ -1312,7 +1312,8 @@ primary first, and returns one `SupportMailboxHealth` for each:
 - `IsHealthy` — everything that is configured works.
 
 It never throws, checks the mailboxes at the same time, and returns an empty list when no mailbox is configured. It
-is registered with `AddThargaSupportCases` whatever is configured.
+is registered with `AddThargaSupportCases` whatever is configured. A failed check is logged at Debug only, so report the
+result: an SMTP server that is down is not a warning in the log until an answer fails to go out.
 
 ```csharp
 builder.Services.AddHealthChecks().AddCheck<SupportMailboxesCheck>("support-mail");

@@ -124,7 +124,7 @@ public class OwnedMailboxReadTests
         var result = await ReadAsync(Client(server, TeamA with { ReadTimeout = TimeSpan.FromSeconds(1) }));
 
         Assert.Equal(MailConnectionKind.Unreachable, result.FailureKind);
-        Assert.Equal(LogLevel.Warning, Assert.Single(_logger.Entries).Level);
+        Assert.Equal(LogLevel.Debug, Assert.Single(_logger.Entries).Level);
     }
 
     [Fact]
@@ -227,6 +227,7 @@ public class OwnedMailboxReadTests
         var corrected = await ReadAsync(Client(server));
 
         Assert.Equal(MailConnectionKind.SignInRefused, refused.FailureKind);
+        Assert.Contains(_logger.Entries, x => x.Level == LogLevel.Warning);
         Assert.True(waiting.Deferred);
         Assert.Equal([1u], Uids(other));
         Assert.True(stillWaiting.Deferred);
@@ -241,6 +242,7 @@ public class OwnedMailboxReadTests
         for (var i = 0; i < 6; i++) await ReadAsync(Client(server));
 
         Assert.Equal(6, _logger.Entries.Count);
+        Assert.Equal(LogLevel.Warning, _logger.Entries[MailReadHealth.WarnAfter - 1].Level);
         Assert.Single(_logger.Entries, x => x.Level == LogLevel.Warning);
         Assert.DoesNotContain(_logger.Entries, x => x.Level > LogLevel.Warning);
         Assert.NotEmpty(_logger.Scopes);
