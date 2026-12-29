@@ -393,11 +393,13 @@ redraws an open panel. It can only narrow: the assistant is never offered to a t
 whose allowance is used up, whose provider refused the account, or that the host holds back still has the tab, to say why). With
 nobody to ask, or no team selected, the panel is not drawn at all.
 
-**`SupportCasesView`** has two tabs — the cases first, then where help is asked for. `Tab` names the one to
-show (`SupportCasesView.CasesTab` or `NewCaseTab`) and `TabChanged` reports a change, so a page can keep its
-address in step and link straight to either. A host can add tabs of its own after those two through `ExtraTabs`,
-each a `SupportCasesExtraTab` with a `Name` and a `Text`; the name works in `Tab` and `TabChanged` like the built-in
-ones. The host decides whether a tab is there at all, so a reader without the right to it sees none: put the condition
+**`SupportCasesView`** has two tabs — the cases first, then where help is asked for. It keeps the open one in the
+address, so `?tab=new` and `?tab=cases` open either. Without a tab in the address the cases are open, or where help is
+asked for when there are none yet. `TabQueryParameter` gives the query parameter another name, and empty leaves the
+address alone. A page that keeps the tab itself sets `Tab` (`SupportCasesView.CasesTab` or `NewCaseTab`) and listens to
+`TabChanged`; the view then leaves the address to the page. A host can add tabs of its own after those two through
+`ExtraTabs`, each a `SupportCasesExtraTab` with a `Name` and a `Text`; the name works in the address, `Tab` and
+`TabChanged` like the built-in ones. The host decides whether a tab is there at all, so a reader without the right to it sees none: put the condition
 around the tab inside `ExtraTabs`. The usual use is the back-office queue beside the customer's own cases:
 
 ```razor
@@ -2136,7 +2138,8 @@ builder.Services.AddThargaSupportAiProviders();           // or OpenAI: the kind
   /platform?model=ID`, over MCP `support.ai.use_platform_model` with `modelId`); the offered models are
   `SupportAiConnectionChoices.PlatformModels`. A decorator of your own must forward the new overload.
 - **`SupportAssistantAdminView`** is the staff page around it: a **Usage** tab and a **Configuration** tab, the second
-  only for a caller holding the catalogue scope and only where the catalogue is registered. `?tab=configuration` opens it.
+  only for a caller holding the catalogue scope and only where the catalogue is registered. `?tab=configuration` opens it. `TabQueryParameter` gives the query parameter
+  another name, and empty leaves the address alone.
 
 ### A spend allowance per team
 

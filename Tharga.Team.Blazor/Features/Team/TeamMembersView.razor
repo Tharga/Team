@@ -752,7 +752,7 @@ else
         // enclosing namespaces the way C# does, so a partially-qualified tag compiles clean and renders as an unknown HTML
         // element: an empty dialog, no exception, no log.
         await DialogService.OpenAsync(_ctx.Text.Format(TeamComponentText.AuditLogTitle, identity), _ =>
-            @<Tharga.Team.Blazor.Features.Audit.AuditLogView PinnedFilter="@pinned" />,
+            @<Tharga.Team.Blazor.Features.Audit.AuditLogView PinnedFilter="@pinned" TabQueryParameter="" />,
             new DialogOptions { Width = "90vw", Height = "85vh", Resizable = true, Draggable = true });
     }
 
@@ -774,7 +774,7 @@ else
         };
 
         await DialogService.OpenAsync(_ctx.Text.Format(TeamComponentText.AuditSubjectTitle, identity), _ =>
-            @<Tharga.Team.Blazor.Features.Audit.AuditLogView PinnedFilter="@pinned" />,
+            @<Tharga.Team.Blazor.Features.Audit.AuditLogView PinnedFilter="@pinned" TabQueryParameter="" />,
             new DialogOptions { Width = "90vw", Height = "85vh", Resizable = true, Draggable = true });
     }
 

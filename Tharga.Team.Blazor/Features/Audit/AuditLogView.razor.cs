@@ -26,6 +26,9 @@ public partial class AuditLogView : ComponentBase
     [Parameter] public string TeamKey { get; set; }
     [Parameter] public AuditCallerType? RestrictCallerType { get; set; }
 
+    /// <summary>The name of the query parameter that holds the open tab. Set another when the page uses <c>tab</c> itself, and leave it empty to leave the address alone, such as in a dialog. Default <c>tab</c>.</summary>
+    [Parameter] public string TabQueryParameter { get; set; } = "tab";
+
     /// <summary>
     /// Optional fixed filter dimensions. When set, the matching top-bar controls are hidden — the caller
     /// cannot change them — and the underlying query is forced to the pinned values regardless of
@@ -78,7 +81,9 @@ public partial class AuditLogView : ComponentBase
     private bool _initialLoadDone;
     private bool _logLoading = true;
     private bool _logAnswered;
-    private bool _chartsLoading;
+
+    /// <summary>True from the start and after a change of filter, since opening a chart then loads its data.</summary>
+    private bool _chartsLoading = true;
     private bool _chartsStale = true;
 
     // Caller name resolution
@@ -341,6 +346,7 @@ public partial class AuditLogView : ComponentBase
     private async Task OnFilterChanged()
     {
         _chartsStale = true;
+        _chartsLoading = true;
         if (_grid != null)
         {
             _grid.Reset();
@@ -386,9 +392,11 @@ public partial class AuditLogView : ComponentBase
         }
     }
 
-    private async Task OnTabChange(int tabIndex)
+    private const string LogTab = "log";
+
+    private async Task OnTabChange(string tab)
     {
-        if (tabIndex > 0 && (_chartsStale || !_chartEntries.Any()))
+        if (tab != LogTab && (_chartsStale || !_chartEntries.Any()))
         {
             await LoadChartDataAsync();
         }

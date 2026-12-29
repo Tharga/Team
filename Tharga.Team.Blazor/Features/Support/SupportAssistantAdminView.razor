@@ -1,12 +1,12 @@
 @using Tharga.Team.Blazor.Framework
 @using Tharga.Blazor
+@using Tharga.Blazor.Features.Tabs
 @using Microsoft.Extensions.DependencyInjection
 @inject IServiceProvider ServiceProvider
-@inject NavigationManager Navigation
 
 @* The platform's staff page for the support assistant: how much each team used (Usage), and which AI the platform offers (Configuration).
    The Configuration tab is shown only to a caller holding support:aicatalogue:manage, and only where the catalogue is registered
-   (AddThargaSupportPlatformAiCatalogue). ?tab=usage or ?tab=configuration selects the tab, so a link can open either. *@
+   (AddThargaSupportPlatformAiCatalogue). The open tab is in the address, such as ?tab=configuration. *@
 
 @if (!_ready)
 {
@@ -14,51 +14,35 @@
 }
 else
 {
-    <RadzenTabs SelectedIndex="@_selected" SelectedIndexChanged="OnSelectedChanged" data-admin-tabs>
-        <Tabs>
-            <RadzenTabsItem Text="@_text[SupportAssistantAdminViewText.UsageTab]">
-                <SupportAssistantUsageView />
-            </RadzenTabsItem>
-            @if (_canConfigure)
-            {
-                <RadzenTabsItem Text="@_text[SupportAssistantAdminViewText.ConfigurationTab]">
-                    <PlatformAiCatalogueView />
-                </RadzenTabsItem>
-            }
-            @if (_canLimit)
-            {
-                <RadzenTabsItem Text="@_text[SupportAssistantAdminViewText.LimitsTab]">
-                    <SupportAssistantLimitView />
-                </RadzenTabsItem>
-            }
-        </Tabs>
-    </RadzenTabs>
+    <AddressTabs QueryParameter="@TabQueryParameter" data-admin-tabs>
+        <AddressTab Name="usage" Text="@_text[SupportAssistantAdminViewText.UsageTab]">
+            <SupportAssistantUsageView />
+        </AddressTab>
+        <AddressTab Name="configuration" Text="@_text[SupportAssistantAdminViewText.ConfigurationTab]" Visible="@_canConfigure">
+            <PlatformAiCatalogueView />
+        </AddressTab>
+        <AddressTab Name="limits" Text="@_text[SupportAssistantAdminViewText.LimitsTab]" Visible="@_canLimit">
+            <SupportAssistantLimitView />
+        </AddressTab>
+    </AddressTabs>
 }
 
 @code {
     [Inject] private IThargaTextProvider TextProvider { get; set; }
 
-    /// <summary>Which tab to open: <c>usage</c>, <c>configuration</c> or <c>limits</c>. Usage when not set, or when the caller may not open the one asked for.</summary>
-    [SupplyParameterFromQuery(Name = "tab")] public string Tab { get; set; }
+    /// <summary>The name of the query parameter that holds the open tab. Set another when the page uses <c>tab</c> itself, and leave it empty to leave the address alone, such as in a dialog. Default <c>tab</c>.</summary>
+    [Parameter] public string TabQueryParameter { get; set; } = "tab";
 
     private TextSet _text = TextSet.Empty;
     private bool _ready;
     private bool _canConfigure;
     private bool _canLimit;
-    private int _selected;
-    private List<string> _tabs = ["usage"];
 
     protected override async Task OnInitializedAsync()
     {
         _text = await TextProvider.ResolveAsync(SupportAssistantAdminViewText.All);
         _canConfigure = await CanConfigureAsync();
         _canLimit = await CanLimitAsync();
-
-        _tabs = ["usage"];
-        if (_canConfigure) _tabs.Add("configuration");
-        if (_canLimit) _tabs.Add("limits");
-
-        _selected = Math.Max(0, _tabs.FindIndex(x => string.Equals(x, Tab, StringComparison.OrdinalIgnoreCase)));
         _ready = true;
     }
 
@@ -94,11 +78,5 @@ else
         {
             return false;
         }
-    }
-
-    private void OnSelectedChanged(int index)
-    {
-        _selected = index;
-        Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("tab", _tabs[Math.Clamp(index, 0, _tabs.Count - 1)]), new NavigationOptions { ReplaceHistoryEntry = true });
     }
 }

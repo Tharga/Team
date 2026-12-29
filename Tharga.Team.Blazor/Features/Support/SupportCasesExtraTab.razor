@@ -1,11 +1,8 @@
 @namespace Tharga.Team.Blazor.Features.Support
 @implements IDisposable
 
-@* One tab a host adds to SupportCasesView, through its ExtraTabs parameter. It is a RadzenTabsItem that also tells the view its
-   name, so Tab, TabChanged and a ?tab= deep link treat it the same as the built-in two. *@
-<RadzenTabsItem Text="@Text" data-tab="@Name">
-    @ChildContent
-</RadzenTabsItem>
+@* One tab a host adds to SupportCasesView, through its ExtraTabs parameter. It draws nothing itself: the
+   view draws it beside the built-in two, so Tab, TabChanged and a ?tab= deep link treat all of them the same. *@
 
 @code {
     /// <summary>
@@ -22,19 +19,29 @@
 
     [CascadingParameter] private ISupportCasesTabHost Host { get; set; }
 
-    private string _registered;
+    private bool _registered;
+    private string _drawnText;
 
     protected override void OnInitialized()
     {
         if (string.IsNullOrWhiteSpace(Name)) throw new InvalidOperationException($"{nameof(SupportCasesExtraTab)} needs a {nameof(Name)}.");
         if (Host == null) throw new InvalidOperationException($"{nameof(SupportCasesExtraTab)} belongs inside the {nameof(SupportCasesView.ExtraTabs)} of a {nameof(SupportCasesView)}.");
 
-        Host.Add(Name);
-        _registered = Name;
+        _drawnText = Text;
+        Host.Add(this);
+        _registered = true;
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (_drawnText == Text) return;
+
+        _drawnText = Text;
+        Host.Refresh();
     }
 
     public void Dispose()
     {
-        if (_registered != null) Host?.Remove(_registered);
+        if (_registered) Host.Remove(this);
     }
 }
